@@ -1,7 +1,7 @@
 import {t,getLocale} from '../i18n/index';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {Boxes,ExternalLink,LoaderCircle,Pause,Play,TrendingDown,TrendingUp,ArrowLeftRight} from 'lucide-react';
+import {Activity,Boxes,ExternalLink,Fuel,Gauge,LoaderCircle,Pause,Play,Timer,TrendingDown,TrendingUp,ArrowLeftRight,Users,type LucideIcon} from 'lucide-react';
 import {api} from '../api';
 import {displayRaw} from '../arc-wallet';
 import {researchUrl,type ExplorerRow,type LiveSnapshot} from '../chain-explorer';
@@ -57,18 +57,19 @@ export function LiveStatsStrip({live}:{live:ArcLive}){
  const {data,paused,setPaused}=live;
  const stats=record(data?.stats),gas=record(stats.gas_prices);
  const blockTime=count(stats.average_block_time),utilization=count(stats.network_utilization_percentage);
- const facts:[string,string][]=[
-  [t('Son blok'),data?.blocks[0]?.block?.toLocaleString(getLocale())||(count(stats.total_blocks)?.toLocaleString(getLocale())??'—')],
-  [t('Ort. blok süresi'),blockTime===null?'—':t('{0} sn',[(blockTime/1000).toLocaleString(getLocale(),{maximumFractionDigits:2})])],
-  [t('Bugünkü işlem'),count(stats.transactions_today)?.toLocaleString(getLocale())??'—'],
-  [t('Toplam işlem'),count(stats.total_transactions)?.toLocaleString(getLocale())??'—'],
-  [t('Toplam adres'),count(stats.total_addresses)?.toLocaleString(getLocale())??'—'],
-  [t('Ağ kullanımı'),utilization===null?'—':`%${utilization.toLocaleString(getLocale(),{maximumFractionDigits:1})}`],
-  [t('Ort. gas'),count(gas.average)===null?'—':`${count(gas.average)!.toLocaleString(getLocale(),{maximumFractionDigits:2})} Gwei`],
+ const facts:[string,string,LucideIcon][]=[
+  [t('Son blok'),data?.blocks[0]?.block?.toLocaleString(getLocale())||(count(stats.total_blocks)?.toLocaleString(getLocale())??'—'),Boxes],
+  [t('Ort. blok süresi'),blockTime===null?'—':t('{0} sn',[(blockTime/1000).toLocaleString(getLocale(),{maximumFractionDigits:2})]),Timer],
+  [t('Bugünkü işlem'),count(stats.transactions_today)?.toLocaleString(getLocale())??'—',Activity],
+  [t('Toplam işlem'),count(stats.total_transactions)?.toLocaleString(getLocale())??'—',ArrowLeftRight],
+  [t('Toplam adres'),count(stats.total_addresses)?.toLocaleString(getLocale())??'—',Users],
+  [t('Ağ kullanımı'),utilization===null?'—':`%${utilization.toLocaleString(getLocale(),{maximumFractionDigits:1})}`,Gauge],
+  [t('Ort. gas'),count(gas.average)===null?'—':`${count(gas.average)!.toLocaleString(getLocale(),{maximumFractionDigits:2})} Gwei`,Fuel],
  ];
  const state=paused?t('Duraklatıldı'):data?.mode==='cached'?t('Kayıtlı veri'):data?.mode==='saving'?t('Tasarruf modu'):t('Canlı');
  return <div className="th-strip" role="group" aria-label={t('Canlı Arc ağı')}>
-  <dl>{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
+  <div className="th-network" title="Arc Mainnet"><img src="/images/networks/arc-network.svg" alt="" width="34" height="34"/><span><b>Arc</b><small>Mainnet</small></span></div>
+  <dl>{facts.map(([label,value,Icon])=><div key={label}><dt><Icon size={13} aria-hidden="true"/>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
   <div className="th-strip-state">
    <span className={`at-live-state${paused?' is-paused':''}`}><i/>{state}{data&&!paused?` · ${Math.round(data.liveMs/1000)} sn`:''}</span>
    <button type="button" aria-label={paused?t('Canlı akışı sürdür'):t('Canlı akışı duraklat')} aria-pressed={paused} onClick={()=>setPaused(p=>!p)}>{paused?<Play size={15}/>:<Pause size={15}/>}</button>

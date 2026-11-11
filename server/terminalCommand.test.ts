@@ -126,3 +126,14 @@ test('tokenMix counts fungible transfers by symbol, skips NFTs, and breaks ties 
  expect(tokenMix(Array.from({length:9},(_,i)=>item(`T${i}`))).length).toBe(5);
  expect(tokenMix([])).toEqual([]);
 });
+
+test('search results carry a visual: token logo, address identicon, or a kind glyph',()=>{
+ const logo='https://example.com/usdc.svg';
+ const token=searchResultItems('5042',[row('token',{address:'0x'+'11'.repeat(20),title:'Some Token',symbol:'SOME'},{icon_url:logo})])[0];
+ expect(token.visual).toEqual({kind:'token',symbol:'SOME',icon:logo});
+ expect(searchResultItems('5042',[row('contract',{address:ADDRESS,title:'Pool'})])[0].visual).toEqual({kind:'address',address:ADDRESS});
+ expect(searchResultItems('5042',[row('block',{block:7})])[0].visual).toEqual({kind:'block'});
+ expect(searchResultItems('5042',[row('transaction',{hash:HASH})])[0].visual).toEqual({kind:'transaction'});
+ expect(searchResultItems('1',[row('ens_domain',{address:ADDRESS,title:'x.eth'})])[0].visual).toEqual({kind:'ens'});
+ expect(buildPaletteItems({input:ADDRESS,chain:'5042',searchRows:[],recents:[]}).find(i=>i.id.startsWith('open:'))?.visual).toEqual({kind:'address',address:ADDRESS});
+});

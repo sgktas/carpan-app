@@ -70,7 +70,9 @@ export type PaletteAction=
  |{type:'copy';value:string}
  |{type:'external';url:string}
  |{type:'search';query:string};
-export type PaletteItem={id:string;group:'actions'|'go'|'results'|'recent';label:string;labelArgs?:string[];hint?:string;hintArgs?:string[];badge?:'verified'|'lookalike';action:PaletteAction};
+/** What to draw in the result's icon slot: a token logo, an address identicon or a plain kind glyph. */
+export type PaletteVisual={kind:'token';symbol:string;icon?:unknown}|{kind:'address';address:string}|{kind:'ens'}|{kind:'block'}|{kind:'transaction'};
+export type PaletteItem={id:string;group:'actions'|'go'|'results'|'recent';visual?:PaletteVisual;label:string;labelArgs?:string[];hint?:string;hintArgs?:string[];badge?:'verified'|'lookalike';action:PaletteAction};
 export type RecentSearch={query:string;type:'address'|'hash'|'block'|'text'};
 
 const short=(value:string)=>value.length>16?`${value.slice(0,8)}…${value.slice(-4)}`:value;
@@ -79,7 +81,7 @@ const MAX_RESULTS=8;
 function addressActions(chain:string,address:string):PaletteItem[]{
  const info=chainInfo(chain);
  const items:PaletteItem[]=[
-  {id:`open:${address}`,group:'actions',label:'Adresi aç',hint:short(address),action:{type:'navigate',to:destinationUrl(chain,'address',address)}},
+  {id:`open:${address}`,group:'actions',visual:{kind:'address',address},label:'Adresi aç',hint:short(address),action:{type:'navigate',to:destinationUrl(chain,'address',address)}},
   {id:`watch:${address}`,group:'actions',label:'Adresi izle',hint:info.name,action:{type:'watch',chain,address}},
  ];
  // Alerts are an Arc-only product feature today.
@@ -128,28 +130,28 @@ export function searchResultItems(chain:string,rows:ExplorerRow[]):PaletteItem[]
   const type=String(row.data.type??'');
   const address=row.address;
   if(type==='ens_domain'){
-   if(chain==='1'&&address)items.push({id:`r:ens:${address}`,group:'results',label:row.title||short(address),hint:'ENS',action:{type:'navigate',to:destinationUrl(chain,'address',address)}});
+   if(chain==='1'&&address)items.push({id:`r:ens:${address}`,group:'results',visual:{kind:'ens'},label:row.title||short(address),hint:'ENS',action:{type:'navigate',to:destinationUrl(chain,'address',address)}});
    continue;
   }
   if(type==='token'&&address){
    const verified=arc&&VERIFIED_ASSETS.some(a=>a.address===address);
    const match=arc&&!verified?lookalikeOf(row.symbol):null;
-   items.push({id:`r:token:${address}`,group:'results',label:row.title||row.symbol||short(address),
+   items.push({id:`r:token:${address}`,group:'results',visual:{kind:'token',symbol:row.symbol||row.title||'?',icon:row.data.icon_url},label:row.title||row.symbol||short(address),
     ...(match?(match.exact?{hint:'Aynı sembol ({0}), farklı kontrat',hintArgs:[row.symbol]}:{hint:'Benzer sembol ({0}); {1} ile karışabilir',hintArgs:[row.symbol,match.asset]}):{hint:row.symbol||short(address)}),
     ...(verified?{badge:'verified' as const}:match?{badge:'lookalike' as const}:{}),
     action:{type:'navigate',to:destinationUrl(chain,'token',address)}});
    continue;
   }
   if((type==='contract'||type==='address'||type==='label')&&address){
-   items.push({id:`r:address:${address}`,group:'results',label:row.title||short(address),hint:row.title?short(address):type==='contract'?'Kontrat':'Adres',action:{type:'navigate',to:destinationUrl(chain,'address',address)}});
+   items.push({id:`r:address:${address}`,group:'results',visual:{kind:'address',address},label:row.title||short(address),hint:row.title?short(address):type==='contract'?'Kontrat':'Adres',action:{type:'navigate',to:destinationUrl(chain,'address',address)}});
    continue;
   }
   if(type==='block'&&row.block!==null){
-   items.push({id:`r:block:${row.block}`,group:'results',label:'Blok #{0}',labelArgs:[String(row.block)],action:{type:'navigate',to:destinationUrl(chain,'block',String(row.block))}});
+   items.push({id:`r:block:${row.block}`,group:'results',visual:{kind:'block'},label:'Blok #{0}',labelArgs:[String(row.block)],action:{type:'navigate',to:destinationUrl(chain,'block',String(row.block))}});
    continue;
   }
   if(type==='transaction'&&row.hash){
-   items.push({id:`r:tx:${row.hash}`,group:'results',label:'İşlem',hint:short(row.hash),action:{type:'navigate',to:destinationUrl(chain,'transaction',row.hash)}});
+   items.push({id:`r:tx:${row.hash}`,group:'results',visual:{kind:'transaction'},label:'İşlem',hint:short(row.hash),action:{type:'navigate',to:destinationUrl(chain,'transaction',row.hash)}});
   }
  }
  const rank=(item:PaletteItem)=>item.badge==='verified'?0:item.badge==='lookalike'?2:1;

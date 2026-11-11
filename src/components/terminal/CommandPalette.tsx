@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useId,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLocation,useNavigate} from 'react-router-dom';
-import {Bell,BadgeCheck,Compass,Copy,CornerDownLeft,ExternalLink,Eye,History,LoaderCircle,Search,TriangleAlert,ArrowUpRight} from 'lucide-react';
+import {ArrowLeftRight,AtSign,Bell,BadgeCheck,Boxes,Compass,Copy,CornerDownLeft,ExternalLink,Eye,History,LoaderCircle,Search,TriangleAlert,ArrowUpRight} from 'lucide-react';
 import {toast} from 'sonner';
 import {api} from '../../api';
 import {useAuth} from '../../hooks/useAuth';
@@ -9,6 +9,7 @@ import {useI18n} from '../../i18n';
 import type {ExplorerRow} from '../../chain-explorer';
 import {PALETTE_CHAINS,buildPaletteItems,classifyQuery,type PaletteChainId,type PaletteItem,type RecentSearch} from '../../terminal-command';
 import {addRecent,loadChain,loadRecents,saveChain,saveRecents} from '../../terminal-recents';
+import {AddressAvatar,TokenMark} from '../TerminalVisuals';
 import './command-palette.css';
 
 const GROUP_TITLES:Record<PaletteItem['group'],string>={actions:'Eylemler',go:'Git',results:'Sonuçlar',recent:'Son aramalar'};
@@ -16,6 +17,14 @@ const store=():Storage|null=>{try{return window.localStorage;}catch{return null;
 const noStorage={getItem:()=>null,setItem:()=>{}};
 
 function icon(item:PaletteItem){
+ const v=item.visual;
+ if(v){
+  if(v.kind==='token')return <TokenMark symbol={v.symbol} icon={v.icon} size={24}/>;
+  if(v.kind==='address')return <AddressAvatar address={v.address} size={24}/>;
+  if(v.kind==='ens')return <AtSign size={15}/>;
+  if(v.kind==='block')return <Boxes size={15}/>;
+  return <ArrowLeftRight size={15}/>;
+ }
  if(item.group==='recent')return <History size={15}/>;
  if(item.group==='go')return <Compass size={15}/>;
  switch(item.action.type){
