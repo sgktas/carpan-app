@@ -11,3 +11,8 @@ contracts/out/
 contracts/cache/
 coverage/
 .local/
+
+# Agent skills installed by third-party tooling
+.agents/
+.claude/skills/
+skills-lock.json

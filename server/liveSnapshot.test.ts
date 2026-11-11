@@ -52,5 +52,37 @@ test('rows are capped and a complete failure keeps the provider error',async()=>
  const many=Array.from({length:80},(_,i)=>row(`tx-${i}`,i));
  const capped=await liveSnapshot('5042',async(_chain,q)=>result(q.kind,'2026-11-11T10:00:00Z',many));
  expect(capped.blocks).toHaveLength(20);expect(capped.transactions).toHaveLength(50);
- await expect(liveSnapshot('5042',async()=>{throw new ExplorerError('Desteklenmeyen ağ.',400);})).rejects.toThrow('Desteklenmeyen ağ.');
+ const offline=async()=>{throw new Error('off');};
+ await expect(liveSnapshot('5042',async()=>{throw new ExplorerError('Desteklenmeyen ağ.',400);},offline)).rejects.toThrow('Desteklenmeyen ağ.');
+});
+
+const backupData={fetchedAt:'2026-11-11T10:00:05.000Z',
+ blocks:[{height:99,timestamp:'2026-11-11T10:00:04.000Z',miner:{hash:null},transactions_count:1}],
+ transactions:[{hash:'0x'+'1'.repeat(64),block_number:99,timestamp:'2026-11-11T10:00:04.000Z',from:{hash:'0x'+'a'.repeat(40)},to:{hash:'0x'+'b'.repeat(40)},value:'5',method:'0xa9059cbb',status:'ok'}]};
+
+test('Arc blocks and transactions fall back to the chain backup when the explorer fails',async()=>{
+ const snapshot=await liveSnapshot('5042',async(_chain,q)=>{
+  if(q.kind==='stats')return result('stats','2026-11-11T10:00:01Z',[],{transactions_today:'42'});
+  throw new ExplorerError('Veri kaynağı şu anda yanıt vermiyor (HTTP 503).');
+ },async()=>backupData);
+ expect(snapshot.blocks[0].block).toBe(99);
+ expect(snapshot.transactions[0].hash).toBe('0x'+'1'.repeat(64));
+ expect(snapshot.transactions[0].from).toBe('0x'+'a'.repeat(40));
+ expect(snapshot.stats).toEqual({transactions_today:'42'});
+ expect(snapshot.failed).toEqual([]);
+ expect(snapshot.source).toContain('Alchemy RPC (yedek)');
+});
+
+test('the backup is not used when the explorer works, or on other networks',async()=>{
+ let used=0;const spy=async()=>{used++;return backupData;};
+ const healthy=await liveSnapshot('5042',async(_c,q)=>result(q.kind,'2026-11-11T10:00:00Z'),spy);
+ expect(used).toBe(0);expect(healthy.source).not.toContain('Alchemy');
+ await expect(liveSnapshot('8453',async()=>{throw new ExplorerError('down');},spy)).rejects.toThrow('down');
+ expect(used).toBe(0);
+});
+
+test('a failing backup keeps the original section errors',async()=>{
+ const snapshot=await liveSnapshot('5042',async(_c,q)=>{if(q.kind==='blocks')throw new ExplorerError('blok yok');return result(q.kind,'2026-11-11T10:00:00Z');},async()=>{throw new Error('alchemy down');});
+ expect(snapshot.failed).toEqual([{section:'blocks',error:'blok yok'}]);
+ expect(snapshot.blocks).toEqual([]);
 });
