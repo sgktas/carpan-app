@@ -86,3 +86,11 @@ test('a failing backup keeps the original section errors',async()=>{
  expect(snapshot.failed).toEqual([{section:'blocks',error:'blok yok'}]);
  expect(snapshot.blocks).toEqual([]);
 });
+
+test('stored Arc blocks and transactions are replaced by the live chain backup when it works',async()=>{
+ const stored=(kind:ExplorerQuery['kind'])=>({...result(kind,'2026-11-11T09:00:00Z'),source:'Blockscout PRO · kayıtlı veri (kaynak hatası) · Arc Mainnet',cached:true});
+ const snapshot=await liveSnapshot('5042',async(_c,q)=>q.kind==='stats'?result('stats','2026-11-11T10:00:01Z',[],{transactions_today:'1'}):stored(q.kind),async()=>backupData);
+ expect(snapshot.blocks[0].block).toBe(99);expect(snapshot.source).toContain('Alchemy RPC (yedek)');
+ const kept=await liveSnapshot('5042',async(_c,q)=>stored(q.kind),async()=>{throw new Error('off');});
+ expect(kept.blocks[0].id).toBe('blocks-1');expect(kept.source).toContain('kayıtlı veri');
+});

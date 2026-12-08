@@ -1,5 +1,6 @@
 import {alchemyLiveBackup} from './alchemyLive';
-import {explorerRequest,discoveryPolicy,cacheHit} from './explorerBudget';
+import {alchemyArcTransferItems} from './alchemyFeeds';
+import {explorerRequest,discoveryPolicy,cacheHit,isStoredSource} from './explorerBudget';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import snapshot from './blockscout-networks.json';
 import type {Database} from 'bun:sqlite';
@@ -152,13 +153,22 @@ export function arcResearchQuery(chain:string,q:ExplorerQuery):ExplorerQuery{
  if(!TREASURY_CHAINS.some(network=>network.id===chain))throw new ExplorerError('Unsupported research network. Choose Arc, Base, Arbitrum or Ethereum Mainnet.',400);
  return q;
 }
-export async function explorerData(chain:string,q:ExplorerQuery,background=false,liveTtl?:number):Promise<ExplorerResult>{
+export async function explorerData(chain:string,q:ExplorerQuery,background=false,liveTtl?:number,transferBackup:typeof alchemyArcTransferItems=alchemyArcTransferItems):Promise<ExplorerResult>{
  q=arcResearchQuery(chain,q);
  const network=(await networkDirectory()).networks.find(n=>n.id===chain);if(!network)throw new ExplorerError('Bu ağ güncel PRO destek listesinde yok.',400);
  const next=q.cursor?decodeExplorerCursor(chain,q):{};const id=JSON.stringify([chain,q,liveTtl?'live':'']);const old=cache.get(id);if(old&&old.until>Date.now()){cacheHit();return old.value;}
  const policy=discoveryPolicy(),ttl=liveTtl??(background?(chain==='5042'?policy.arcMs:policy.otherMs):60000);
  const value=(async()=>{const block=chain==='5042'&&['block','blockTransactions','blockInternals'].includes(q.kind)&&q.block?await resolveBlockReference(q.block):null,path=explorerPath(block?{...q,block}:q,next);
-  const {payload:result,source,fetchedAt,cached}=await upstream(network,path,ttl,background),normalized=normalizeExplorerPayload(result,chain,q,next);
+  let up:Awaited<ReturnType<typeof upstream>>|null=null,failure:unknown=null;
+  try{up=await upstream(network,path,ttl,background);}catch(error){failure=error;}
+  // Arc's first page of the token-transfer feed has a last-resort live source: Alchemy's Transfers API (display only).
+  // It is tried when the explorer failed or could only return stored data; stored data stays the final fallback.
+  const backupEligible=chain==='5042'&&q.kind==='transfers'&&!q.address&&!q.cursor&&(!q.type||q.type==='ERC-20');
+  if(backupEligible&&(failure||(up&&isStoredSource(up.source)))){
+   try{up={payload:{items:await transferBackup(q.token?{token:q.token}:{})},source:'Alchemy RPC (yedek)',fetchedAt:Date.now(),cached:false};}catch{/* keep the stored page or the original error */}
+  }
+  if(!up)throw failure;
+  const {payload:result,source,fetchedAt,cached}=up,normalized=normalizeExplorerPayload(result,chain,q,next);
   return {network,kind:q.kind,items:normalized.items,detail:normalized.detail,...('page' in normalized?{page:normalized.page}:{}),nextCursor:normalized.next?encodeExplorerCursor(chain,q,normalized.next):null,fetchedAt:new Date(fetchedAt).toISOString(),cached,policy:discoveryPolicy(),source:`${source} · ${network.name}`};})();
  cache.set(id,{until:Date.now()+Math.min(ttl>0?ttl:60000,60000),value});if(cache.size>300)cache.delete(cache.keys().next().value!);value.catch(()=>cache.delete(id));return value;
 }
@@ -176,16 +186,18 @@ export async function liveSnapshot(chain:string,load:typeof explorerData=explore
  const results=await Promise.allSettled(sections.map(kind=>load(chain,{kind},false,ttl)));
  const ok=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]);
  const rejected=(kind:typeof sections[number])=>results[sections.indexOf(kind)].status==='rejected';
+ const stored=(kind:typeof sections[number])=>{const r=results[sections.indexOf(kind)];return r.status==='fulfilled'&&isStoredSource(r.value.source);};
+ const needs=(kind:typeof sections[number])=>rejected(kind)||stored(kind);
  // Arc only: when the explorer cannot supply blocks or transactions, the newest ones come straight from the chain via Alchemy.
  let spare:Awaited<ReturnType<typeof alchemyLiveBackup>>|null=null;
- if(chain==='5042'&&(rejected('blocks')||rejected('transactions'))){try{spare=await backup();}catch{spare=null;}}
+ if(chain==='5042'&&(needs('blocks')||needs('transactions'))){try{spare=await backup();}catch{spare=null;}}
  if(!ok.length&&!spare){const first=results[0] as PromiseRejectedResult;throw first.reason instanceof ExplorerError?first.reason:new ExplorerError('Canlı zincir verisi alınamadı.');}
  const pick=(kind:typeof sections[number])=>{const r=results[sections.indexOf(kind)];return r.status==='fulfilled'?r.value:null;};
- const fromSpare=(kind:'blocks'|'transactions')=>spare&&rejected(kind)?spare[kind].map((row,i)=>normalizeExplorerRow(row,chain,kind,i)):null;
+ const fromSpare=(kind:'blocks'|'transactions')=>spare&&needs(kind)?spare[kind].map((row,i)=>normalizeExplorerRow(row,chain,kind,i)):null;
  const spareBlocks=fromSpare('blocks'),spareTransactions=fromSpare('transactions');
  const failed=sections.flatMap((kind,i)=>results[i].status==='rejected'&&!(kind==='blocks'&&spareBlocks)&&!(kind==='transactions'&&spareTransactions)?[{section:kind,error:(results[i] as PromiseRejectedResult).reason instanceof Error?(results[i] as PromiseRejectedResult).reason.message:'Alınamadı'}]:[]);
  const fetchedAt=[...ok.map(r=>Date.parse(r.fetchedAt)),...(spareBlocks||spareTransactions?[Date.parse(spare!.fetchedAt)]:[])].filter(Number.isFinite);
- return {network:ok[0]?.network||await arcNetworkFallback(chain),blocks:(pick('blocks')?.items||spareBlocks||[]).slice(0,20),transactions:(pick('transactions')?.items||spareTransactions||[]).slice(0,50),stats:pick('stats')?.detail||null,
+ return {network:ok[0]?.network||await arcNetworkFallback(chain),blocks:(spareBlocks||pick('blocks')?.items||[]).slice(0,20),transactions:(spareTransactions||pick('transactions')?.items||[]).slice(0,50),stats:pick('stats')?.detail||null,
   fetchedAt:new Date(fetchedAt.length?Math.min(...fetchedAt):Date.now()).toISOString(),source:spareBlocks||spareTransactions?(ok.length?`${ok[0].source} + Alchemy RPC (yedek)`:'Alchemy RPC (yedek)'):ok[0].source,liveMs:ttl,mode:policy.mode,failed};
 }
 // Legacy discovery requests are also restricted to Arc Mainnet; no multichain sweep.

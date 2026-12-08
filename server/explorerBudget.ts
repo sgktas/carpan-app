@@ -44,6 +44,9 @@ export class ExplorerBudget{
   if(!response.ok)this.bump('errors',purpose,endpoint);
  }
  exhausted(){this.status();this.db.query('UPDATE explorer_api_usage SET remaining=0 WHERE day=?').run(this.day());}
+ /** A cut-off, revoked or unclassified-402 PRO plan is skipped until `until`, then probed again. Separate from credit accounting. */
+ markProUnavailable(reason:string,ms=900000){this.db.query("INSERT INTO explorer_budget_meta(name,value) VALUES('pro_unavailable',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").run(JSON.stringify({reason:reason.slice(0,300),until:this.clock()+ms}));}
+ proUnavailable(){const row=this.db.query("SELECT value FROM explorer_budget_meta WHERE name='pro_unavailable'").get() as {value:string}|null;if(!row)return null;try{const v=JSON.parse(row.value) as {reason?:unknown;until?:unknown};return typeof v.until==='number'&&v.until>this.clock()?String(v.reason||'PRO unavailable'):null;}catch{return null;}}
  restrict(chain:string,error:string){this.db.query('INSERT INTO explorer_plan_restrictions VALUES(?,?,?) ON CONFLICT(chain) DO UPDATE SET error=excluded.error,checked_at=excluded.checked_at').run(chain,error.slice(0,500),this.clock());}
  restriction(chain:string){return (this.db.query('SELECT error FROM explorer_plan_restrictions WHERE chain=? AND checked_at>?').get(chain,this.clock()-3600000) as {error:string}|null)?.error||null;}
  bump(field:'public_calls'|'cache_hits'|'errors',purpose?:ExplorerPurpose,endpoint='unknown'){this.status();this.db.query(`UPDATE explorer_api_usage SET ${field}=${field}+1 WHERE day=?`).run(this.day());if(purpose&&field!=='public_calls')this.detail(purpose,endpoint,field);}
@@ -57,40 +60,60 @@ export function requestIntervalMs(value=process.env.BLOCKSCOUT_MIN_REQUEST_INTER
 /** Shared live-feed freshness. Clamped to 2–60 seconds so every viewer reads one server snapshot. */
 export function liveIntervalMs(value=process.env.BLOCKSCOUT_LIVE_TTL_MS){return Math.min(60000,Math.max(2000,positive(value,5000)));}
 let paceMs=400;
-export function initExplorerBudget(db:Database){paceMs=requestIntervalMs();budget=new ExplorerBudget(db,positive(process.env.BLOCKSCOUT_DAILY_CREDIT_BUDGET,80000),positive(process.env.BLOCKSCOUT_CREDIT_RESERVE,20000),positive(process.env.BLOCKSCOUT_ESTIMATED_REQUEST_CREDITS,20));return budget;}
+export function initExplorerBudget(db:Database){paceMs=requestIntervalMs();publicMs=publicIntervalMs();budget=new ExplorerBudget(db,positive(process.env.BLOCKSCOUT_DAILY_CREDIT_BUDGET,80000),positive(process.env.BLOCKSCOUT_CREDIT_RESERVE,20000),positive(process.env.BLOCKSCOUT_ESTIMATED_REQUEST_CREDITS,20));return budget;}
 export function explorerBudgetStatus(){return budget?.status()||null;}
-export function discoveryPolicy(){const s=budget?.status();const mode=s?.mode||'cached';const live=liveIntervalMs();return {mode,arcMs:mode==='normal'?60000:mode==='saving'?180000:600000,otherMs:mode==='normal'?300000:mode==='saving'?900000:1800000,pollMs:mode==='normal'?60000:mode==='saving'?180000:600000,liveMs:mode==='normal'?live:mode==='saving'?Math.max(live,30000):300000};}
+/** Why PRO is not in use right now, or null when it is. */
+export function explorerFallbackReason(){if(blockscoutProDisabled())return 'disabled';if(!process.env.BLOCKSCOUT_PRO_API_KEY?.trim())return null;return budget?.proUnavailable()||null;}
+export function discoveryPolicy(){const s=budget?.status();const fallback=explorerFallbackReason();const raw=s?.mode||'cached';const mode=fallback&&raw==='normal'?'saving':raw;const live=liveIntervalMs();return {mode,arcMs:mode==='normal'?60000:mode==='saving'?180000:600000,otherMs:mode==='normal'?300000:mode==='saving'?900000:1800000,pollMs:mode==='normal'?60000:mode==='saving'?180000:600000,liveMs:mode==='normal'?live:mode==='saving'?Math.max(live,30000):300000};}
 export function cacheHit(){budget?.bump('cache_hits');}
 let queue=Promise.resolve(),lastStart=0,cooldown=0;
 async function pace(){let release!:()=>void;const old=queue;queue=new Promise<void>(r=>release=r);await old;const wait=Math.max(0,lastStart+paceMs-Date.now());if(wait)await new Promise(r=>setTimeout(r,wait));lastStart=Date.now();release();}
 const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 (Windows NT 10.0; Microsoft Windows 10.0.26200; tr-TR) PowerShell/7.6.5'};
+/** True for an answer served from stored data because every live source failed (see stale/finish below). */
+export const isStoredSource=(source:string)=>source.includes('kayıtlı veri');
+/** PRO can be switched off without removing the key, to rehearse or force the public fallback. */
+export const blockscoutProDisabled=(env:Record<string,string|undefined>=process.env)=>env.BLOCKSCOUT_PRO_DISABLED==='true';
+/** Public explorers are free but rate limited: they get their own, slower queue. */
+export function publicIntervalMs(value=process.env.BLOCKSCOUT_PUBLIC_INTERVAL_MS){return Math.max(200,positive(value,500));}
+let publicQueue=Promise.resolve(),publicLastStart=0,publicMs=500,publicCooldown=0;
+async function publicPace(){let release!:()=>void;const old=publicQueue;publicQueue=new Promise<void>(r=>release=r);await old;const wait=Math.max(0,publicLastStart+publicMs-Date.now());if(wait)await new Promise(r=>setTimeout(r,wait));publicLastStart=Date.now();release();}
+type ExplorerFetch=(url:string,init:RequestInit)=>Promise<Response>;
+let explorerFetch:ExplorerFetch=(url,init)=>fetch(url,init);
+/** Test seam only. */
+export function setExplorerFetchForTests(fn:ExplorerFetch|null){explorerFetch=fn||((url,init)=>fetch(url,init));}
+const PRO_RETRY_MS=15*60000;
 async function performRequest(primary:string,publicUrl:string,key:string|undefined,ttl=60000,background=false,allowStale=true,purpose:ExplorerPurpose=background?'discovery':'research'){
  const endpoint=explorerEndpoint(primary),cost=explorerRequestCost(primary,budget?.cost||20);
  const saved=budget?.read(publicUrl,ttl,purpose,endpoint);if(saved)return {...saved,cached:true};
- const stale=()=>{const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri`,cached:true};throw new Error('API bütçesi korunuyor; bu sorgunun kayıtlı verisi yok. Daha sonra yeniden dene.');};
- await pace();
+ const stale=()=>{const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri (kaynak hatası)`,cached:true};throw new Error('Veri kaynağı şu anda yanıt vermiyor ve bu sorgunun kayıtlı verisi yok. Daha sonra yeniden dene.');};
  const isPro=new URL(primary).origin==='https://api.blockscout.com';
  const chain=new URL(primary).pathname.split('/')[1];
- const restricted=isPro?budget?.restriction(chain):null;
- if(restricted)throw new Error(restricted);
- const usePro=isPro&&!!key&&Date.now()>cooldown&&!!budget?.take(background,cost,purpose,endpoint);
- // Exhausted budgets serve stored results. Public fallback is only for a failed authorized request.
- if(isPro&&!usePro)return stale();
- const call=async(url:string,pro:boolean)=>{if(!pro)budget?.bump('public_calls');let response:Response;try{response=await fetch(url,{headers:{...headers,...(pro?{Authorization:`Bearer ${key}`}:{})},signal:AbortSignal.timeout(12000),redirect:'error'});}catch(e){budget?.bump('errors',purpose,endpoint);throw e;}if(pro)budget?.observe(response,purpose,endpoint);else if(!response.ok)budget?.bump('errors',purpose,endpoint);return response;};
- let response:Response;let source=usePro?'Blockscout PRO':'Blockscout Explorer';
- try{response=await call(isPro?(usePro?primary:publicUrl):primary,usePro);}catch(e){if(!usePro)throw e;await pace();response=await call(publicUrl,false);source='Blockscout Explorer · PRO kaynağı alınamadı';}
- if(usePro&&response.status===402){
+ const call=async(url:string,pro:boolean)=>{if(pro)await pace();else{await publicPace();budget?.bump('public_calls');}let response:Response;try{response=await explorerFetch(url,{headers:{...headers,...(pro?{Authorization:`Bearer ${key}`}:{})},signal:AbortSignal.timeout(12000),redirect:'error'});}catch(e){budget?.bump('errors',purpose,endpoint);throw e;}if(pro)budget?.observe(response,purpose,endpoint);else if(!response.ok)budget?.bump('errors',purpose,endpoint);return response;};
+ const finish=async(response:Response,source:string)=>{
+  if(!response.ok){const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri (kaynak hatası)`,cached:true};throw new Error(`Veri kaynağı şu anda yanıt vermiyor (HTTP ${response.status}).`);}
+  const payload=await response.json(),fetchedAt=Date.now();budget?.write(publicUrl,payload,source);return {payload,source,fetchedAt,cached:false};
+ };
+ // The free public explorer is the fallback whenever PRO cannot be used: no credits, a reserved budget,
+ // a revoked or cut-off plan, a chain outside the plan, or a PRO outage. It never spends PRO credits.
+ // A rate-limited public explorer is left alone for a minute; stored data (or a later backup) answers meanwhile.
+ const viaPublic=async(label:string)=>{if(Date.now()<publicCooldown)return stale();let response:Response;try{response=await call(publicUrl,false);}catch{return stale();}if(response.status===429)publicCooldown=Date.now()+60000;return finish(response,`Blockscout Explorer · ${label}`);};
+ if(!isPro){let response:Response;try{response=await call(primary,false);}catch(e){const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri (kaynak hatası)`,cached:true};throw e;}return finish(response,'Blockscout Explorer');}
+ if(budget?.restriction(chain))return viaPublic('genel (plan dışı ağ)');
+ if(!key||blockscoutProDisabled()||budget?.proUnavailable())return viaPublic('genel (PRO yedeği)');
+ if(Date.now()<=cooldown||!budget?.take(background,cost,purpose,endpoint))return viaPublic('genel (PRO bütçesi korunuyor)');
+ let response:Response;
+ try{response=await call(primary,true);}catch{return viaPublic('genel (PRO kaynağı alınamadı)');}
+ if(response.status===402){
   let message='';try{const body=await response.clone().json();message=String(body.error||body.message||'');}catch{}
-  if(/featured chain|requires.*plans?|plan.*required/i.test(message)){
-   const reason=`Bu ağ mevcut Blockscout planında kullanılamıyor: ${message}`;budget?.restrict(chain,reason);throw new Error(reason);
-  }
-  if(/^(out of credits|credits exhausted|insufficient credits|not enough credits)[.!]?$/i.test(message)){budget?.exhausted();return stale();}
-  // An unclassified 402 is not evidence of an empty account, and is not bypassed.
-  throw new Error(`Blockscout erişim kısıtı (HTTP 402): ${message||'Nedeni belirtilmedi'}`);
+  if(/featured chain|requires.*plans?|plan.*required/i.test(message)){budget?.restrict(chain,`Bu ağ mevcut Blockscout planında kullanılamıyor: ${message}`);return viaPublic('genel (plan dışı ağ)');}
+  if(/^(out of credits|credits exhausted|insufficient credits|not enough credits)[.!]?$/i.test(message))budget?.exhausted();
+  // Any other 402 is not evidence of an empty account (remaining stays as observed); PRO is retried later.
+  budget?.markProUnavailable(`HTTP 402${message?`: ${message}`:''}`,PRO_RETRY_MS);
+  return viaPublic('genel (PRO yedeği)');
  }
- if(usePro&&(response.status===429||response.status>=500)){if(response.status===429)cooldown=Date.now()+60000;await pace();response=await call(publicUrl,false);source='Blockscout Explorer · PRO kaynağı alınamadı';}
- if(!response.ok){const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri (kaynak hatası)`,cached:true};throw new Error(`Veri kaynağı şu anda yanıt vermiyor (HTTP ${response.status}).`);}
- const payload=await response.json(),fetchedAt=Date.now();budget?.write(publicUrl,payload,source);return {payload,source,fetchedAt,cached:false};
+ if(response.status===401||response.status===403){budget?.markProUnavailable(`HTTP ${response.status}`,PRO_RETRY_MS);return viaPublic('genel (PRO yedeği)');}
+ if(response.status===429||response.status>=500){if(response.status===429)cooldown=Date.now()+60000;return viaPublic('genel (PRO kaynağı alınamadı)');}
+ return finish(response,'Blockscout PRO');
 }
 
 const pending=new Map<string,Promise<Awaited<ReturnType<typeof performRequest>>>>();

@@ -45,5 +45,19 @@ test('live snapshot reads both contracts with the live TTL; a transmitter failur
  expect(calls.map(c=>c.address).sort()).toEqual([ARC_BRIDGES[0].address,ARC_BRIDGES[1].address].sort());
  expect(calls.every(c=>c.ttl===snapshot.liveMs)).toBe(true);
  expect(snapshot.rows).toHaveLength(1);expect(snapshot.failed[0].section).toBe('transmitter');
- await expect(liveBridgeFlow(async()=>{throw new ExplorerError('down');})).rejects.toThrow('down');
+ await expect(liveBridgeFlow(async()=>{throw new ExplorerError('down');},async()=>{throw new Error('alchemy off');})).rejects.toThrow('down');
+});
+
+test('when the explorer cannot supply TokenMessenger logs, receipt logs from the Alchemy backup are decoded',async()=>{
+ const snapshot=await liveBridgeFlow(async()=>{throw new ExplorerError('HTTP 503');},async()=>({messenger:[burn(tx(1),10,5_000_000n,3),mint(tx(2),12,2_000_000n)],transmitter:[received(tx(2),12,6)]}));
+ expect(snapshot.source).toContain('Alchemy RPC (yedek)');expect(snapshot.rows.map(r=>r.network)).toEqual(['Base','Arbitrum']);
+ expect(snapshot.liveMs).toBeGreaterThanOrEqual(30000);expect(snapshot.failed).toEqual([]);
+});
+
+test('stored explorer logs do not pre-empt the live Alchemy backup; they stay the final fallback',async()=>{
+ const stored=(items:ExplorerRow[])=>({...result(items),source:'Blockscout PRO · kayıtlı veri (kaynak hatası) · Arc Mainnet',cached:true});
+ const fresh=await liveBridgeFlow(async()=>stored([burn(tx(1),10,1n,3)]),async()=>({messenger:[burn(tx(9),20,9n,6)],transmitter:[],fetchedAt:'2026-12-08T10:00:00.000Z'}));
+ expect(fresh.source).toContain('Alchemy RPC (yedek)');expect(fresh.rows[0].network).toBe('Base');expect(fresh.fetchedAt).toBe('2026-12-08T10:00:00.000Z');
+ const kept=await liveBridgeFlow(async()=>stored([burn(tx(1),10,1n,3)]),async()=>{throw new Error('alchemy off');});
+ expect(kept.source).toContain('kayıtlı veri');expect(kept.rows[0].network).toBe('Arbitrum');
 });
