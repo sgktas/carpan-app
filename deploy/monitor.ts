@@ -2,6 +2,8 @@ import { Database } from 'bun:sqlite';
 import { existsSync, readFileSync, renameSync, statfsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listBackups, productionPaths } from './backup-tools';
+import { offsiteConfigured } from './offsite-config';
+import { notifyOperations } from './operations-alert';
 
 export type MonitorFacts = { apiHealthy: boolean; head: number | null; processed: number | null;
   observedAt: string | null; backupAt: number | null; restoreAt: number | null; diskFreeRatio: number };
@@ -19,12 +21,25 @@ export function assessOperations(facts: MonitorFacts, now = Date.now()) {
   return { ok: issues.length === 0, issues, lag: validIndex ? Math.max(0, facts.head! - facts.processed!) : null };
 }
 
+export type OffsiteStatus = 'not_configured' | 'missing' | 'ok' | 'stale' | 'failed';
+/** Reads the marker of deploy/offsite-backup.ts. An unconfigured off-site backup is a choice, not a failure. */
+export function offsiteStatus(root: string, env: Record<string, string | undefined> = process.env, now = Date.now()): OffsiteStatus {
+  if (!offsiteConfigured(env)) return 'not_configured';
+  try {
+    const marker = JSON.parse(readFileSync(join(root, 'offsite-backup.json'), 'utf8')) as { ok?: unknown; snapshotAt?: unknown };
+    if (marker.ok !== true) return 'failed';
+    const snapshot = typeof marker.snapshotAt === 'string' ? Date.parse(marker.snapshotAt) : NaN;
+    return Number.isFinite(snapshot) && now - snapshot <= 30 * 3_600_000 && snapshot <= now + 60_000 ? 'ok' : 'stale';
+  } catch { return 'missing'; }
+}
+
 /** Publish a fresh failure even when a source cannot be read; never serialize its exception. */
-export function createOperationsReport(readFacts: () => MonitorFacts, now = Date.now()) {
+export function createOperationsReport(readFacts: () => MonitorFacts, now = Date.now(), offsiteBackup: OffsiteStatus = 'not_configured') {
   let assessment: ReturnType<typeof assessOperations>;
   try { assessment = assessOperations(readFacts(), now); }
   catch { assessment = { ok: false, issues: ['monitor_read_failed'], lag: null }; }
-  return { checkedAt: new Date(now).toISOString(), ...assessment, offsiteBackup: 'not_configured' };
+  if (offsiteBackup !== 'ok' && offsiteBackup !== 'not_configured') assessment = { ...assessment, ok: false, issues: [...assessment.issues, `offsite_backup_${offsiteBackup}`] };
+  return { checkedAt: new Date(now).toISOString(), ...assessment, offsiteBackup };
 }
 
 export function publishOperationsStatus(root: string, report: ReturnType<typeof createOperationsReport>) {
@@ -57,8 +72,9 @@ if (import.meta.main) {
     return { apiHealthy, head: state?.last_observed_head ?? null, processed: state?.last_processed_block ?? null,
       observedAt: state?.head_observed_at ?? null, backupAt: latest?.time ?? null, restoreAt,
       diskFreeRatio: disk.blocks > 0 ? disk.bavail / disk.blocks : NaN };
-  }, now);
+  }, now, offsiteStatus('/opt/carpan/shared', process.env, now));
   publishOperationsStatus('/opt/carpan/shared', report);
-  console.log(JSON.stringify(report));
+  // After the status file, so a slow email provider cannot delay it.
+  console.log(JSON.stringify({ ...report, alert: await notifyOperations('/opt/carpan/shared', report) }));
   if (!report.ok) process.exitCode = 1;
 }

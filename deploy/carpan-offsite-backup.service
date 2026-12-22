@@ -1,0 +1,19 @@
+[Unit]
+Description=Carpan encrypted off-site copy of the newest backup
+After=network-online.target carpan-backup.service carpan-restore-check.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=carpan
+Group=carpan
+WorkingDirectory=/opt/carpan/current
+EnvironmentFile=/opt/carpan/shared/production.env
+ExecStart=/usr/local/bin/bun run deploy/offsite-backup.ts
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/carpan/shared
+TimeoutStartSec=1800

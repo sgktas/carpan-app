@@ -22,7 +22,9 @@
     "arc:indexer": "bun run server/arcIndexer.ts",
     "repo:check": "node scripts/repository-guard.mjs",
     "repo:prepare": "node scripts/prepare-repository.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "release:check": "bun --no-env-file run scripts/release.ts check",
+    "release": "bun --no-env-file run scripts/release.ts publish"
   },
   "dependencies": {
     "@circle-fin/adapter-solana-kit": "1.7.0",

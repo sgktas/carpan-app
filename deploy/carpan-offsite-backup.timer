@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Carpan off-site backup
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Europe/Istanbul
+Persistent=true
+RandomizedDelaySec=300
+Unit=carpan-offsite-backup.service
+
+[Install]
+WantedBy=timers.target
