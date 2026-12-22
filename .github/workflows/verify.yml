@@ -16,4 +16,5 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=critical
       - run: npm run verify

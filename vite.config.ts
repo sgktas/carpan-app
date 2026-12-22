@@ -11,13 +11,13 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0',
+    // Local only: the dev server can read project files, so other devices must not reach it.
+    host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    allowedHosts: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3001',
+        target: 'http://127.0.0.1:3001',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
