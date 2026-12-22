@@ -1,0 +1,185 @@
+/* Light-mode surfaces for functional workspaces; cinematic artwork has its own palette. */
+html[data-theme=light] .ca-api{color:var(--ink)}
+html[data-theme=light] .ca-api>section{background:var(--surface);border-color:var(--border);box-shadow:0 10px 32px #2439560a}
+html[data-theme=light] .ca-api-icon{background:var(--surface-strong);border-color:var(--border);color:var(--accent)}
+html[data-theme=light] .ca-api :is(p,.ca-api-status,.ca-api-details span,.ca-api-note){color:var(--muted)}
+html[data-theme=light] .ca-api-details{border-color:var(--border)}
+html[data-theme=light] .ca-api-back{color:var(--accent)}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-no-project{background:#f4f7fb;border-color:#c4d1e0}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-project p,.arc-contract-project span,.arc-contract-no-project p){color:#526178}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-project a,.arc-contract-no-project a){color:#315c9a!important}
+
+html[data-theme=light] .cp-legal{color:var(--ink)}
+html[data-theme=light] .cp-legal :is(.cp-legal-kicker,a){color:var(--accent)}
+html[data-theme=light] .cp-legal :is(header>p,section p){color:var(--muted)}
+html[data-theme=light] .cp-legal header a[aria-current=page]{color:var(--ink)}
+html[data-theme=light] .cp-legal :is(header nav,section){border-color:var(--border)}
+html[data-theme=light] .cp-legal article{background:var(--surface);border-color:var(--border);box-shadow:0 8px 28px #2439560a}
+
+html[data-theme=light] .cc-main :is(.cc-workflow,.cc-workflow>div,.cc-request,.cc-meta,.cc-proofs,.cc-proofs article,.cc-create footer){border-color:var(--border)}
+html[data-theme=light] .cc-main :is(.cc-workflow>div,.cc-request p,.cc-request small,.cc-amount>span,.cc-meta,.cc-proof-facts,.cc-explain,.cc-search,label){color:var(--muted)}
+html[data-theme=light] .cc-main :is(.cc-request,.cc-request strong,.cc-request b,.cc-amount>strong,.cc-proofs strong){color:var(--ink)}
+html[data-theme=light] .cc-main .cc-search input{background:var(--surface-muted);color:var(--ink);border-color:var(--border)}
+html[data-theme=light] .cc-main .cc-workflow b{background:var(--surface-strong);border-color:var(--border);color:var(--accent);box-shadow:none}
+html[data-theme=light] .cc-main .cc-request[aria-pressed=true]{background:#edf1ff;box-shadow:inset 3px 0 var(--accent)}
+html[data-theme=light] .cc-main .cc-request:not(:disabled):hover{background:var(--surface-muted);border-color:var(--border)}
+html[data-theme=light] .cc-main .cc-amount{background:var(--surface-muted);border-color:var(--border)}
+html[data-theme=light] .cc-main :is(.cc-amount small,.cc-meta a,.cc-share a){color:var(--accent)}
+html[data-theme=light] .cc-main .cc-meta b{color:var(--ink-2)}
+html[data-theme=light] :is(.cc-main,.cc-payment) .cc-status{color:#4d3a83;background:#f0ecfa;border-color:#d7cdec}
+html[data-theme=light] :is(.cc-main,.cc-payment) .cc-status:is(.paid,.accepted){color:#136b48;background:#e8f7f0;border-color:#a9d8c1}
+html[data-theme=light] :is(.cc-main,.cc-payment) .cc-status:is(.review,.partial,.overpaid){color:#805309;background:#fff5e6;border-color:#ead0a2}
+html[data-theme=light] :is(.cc-main,.cc-payment) .cc-status:is(.cancelled,.rejected){color:#5c6574;background:#edf1f5;border-color:#cdd5df}
+html[data-theme=light] .cc-payment{color:var(--ink)}
+html[data-theme=light] .cc-payment :is(h1,h2,h3,strong,.cc-amount strong){color:var(--ink)}
+html[data-theme=light] .cc-payment :is(label,p,dt,.cc-manual-payment summary){color:var(--muted)}
+html[data-theme=light] .cc-payment :is(.cc-amount,.cc-checkout-review,.cc-payment-evidence){background:var(--surface);border-color:var(--border);color:var(--ink)}
+html[data-theme=light] .cc-payment :is(dl,.cc-checkout,.cc-manual-payment){border-color:var(--border)}
+html[data-theme=light] .cc-payment :is(a,.cc-network-summary){color:var(--accent)!important}
+
+html[data-theme=light] .fi-pilot{--surface:#fff;--surface-muted:#f4f6fa;--border:#d9e1eb;--ink:#172132;--ink-2:#344158;--subtle:#627188;--muted:#526178;--accent:#315ca8;--danger:#a52242;--warning:#825d09;--success:#14724a;color:var(--ink)}
+html[data-theme=light] .fi-main{color:var(--ink)}
+html[data-theme=light] .fi-pilot :is(.fi-collection-entry,.fi-network,.fi-id-preview,.fi-callout,.fi-invoice-detail){background:var(--surface);border-color:var(--border);color:var(--ink)}
+html[data-theme=light] .fi-pilot :is(.fi-heading,.fi-evidence){border-color:var(--border)}
+html[data-theme=light] .fi-pilot :is(.fi-heading p,.fi-kicker,.fi-side-kicker,.fi-evidence p,.fi-contract>span,.fi-collection-entry small,.fi-back){color:var(--muted)}
+html[data-theme=light] .fi-pilot :is(a,.fi-evidence a,.fi-contract a,.fi-chain-facts a){color:var(--accent)}
+html[data-theme=light] .fi-pilot :is(input:not([type=checkbox]),select,textarea){background:var(--surface-muted);color:var(--ink);border-color:var(--border);color-scheme:light}
+html[data-theme=light] .fi-pilot :is(.fi-secondary,.fi-copy,.fi-tabs button){background:var(--surface-strong);color:var(--ink);border-color:var(--border)}
+html[data-theme=light] .fi-pilot .fi-tabs button.active{background:#e4edfb;color:#214f95;border-color:#a8c2e9}
+
+html[data-theme=light] .fo-console button:not(:disabled):hover{background:#e5edfa;border-color:#abc0dc;color:var(--ink)}
+html[data-theme=light] .fo-console .fo-primary{background:var(--fo-action);border-color:var(--fo-action);color:#fff}
+html[data-theme=light] .fo-console .fo-primary:not(:disabled):hover{background:#194b99;border-color:#194b99;color:#fff}
+html[data-theme=light] .fo-console :is(input:not([type=checkbox]),select){color-scheme:light}
+html[data-theme=light] .fo-console :is(.fo-alert,.fo-bulk,.fo-ledger-footer,.fo-ledger-actions,.fo-empty-icon){background:var(--surface-muted);border-color:var(--border);color:var(--ink)}
+html[data-theme=light] .fo-console .fo-alert{background:#fff0f2;border-color:#e6b8c0;color:#8c2133}
+html[data-theme=light] .fo-console .fo-table-scroll th{background:var(--surface-strong);color:var(--muted);border-color:var(--border)}
+html[data-theme=light] .fo-console .fo-table-scroll tbody>tr:not(.fo-detail-row):nth-of-type(even){background:#f8fafd}
+html[data-theme=light] .fo-console .fo-table-scroll tbody>tr:is(.fo-row-open,.fo-row-selected){background:#eaf1fc}
+html[data-theme=light] .fo-console .fo-table-scroll .fo-detail-row>td{background:#f4f7fb;color:var(--ink);border-color:var(--border)}
+html[data-theme=light] .fo-console .fo-status-approved{color:#136b48;background:#e8f7f0;border-color:#a9d8c1}
+
+html[data-theme=light] .arc-tool{background:var(--bg);color:var(--ink)}
+html[data-theme=light] .arc-tool :is(.arc-tool-intro h1,.arc-tool-card-title h2,.arc-tool-address,.arc-tool-balance strong,.arc-tool-preview h3,.arc-tool-brand){color:var(--ink)}
+html[data-theme=light] .arc-tool :is(.arc-tool-card,.arc-tool-tabs,.arc-tool-preview){background:var(--surface);border-color:var(--border);box-shadow:0 8px 28px #2439560a}
+html[data-theme=light] .arc-tool .arc-tool-form input{background:var(--surface-muted);color:var(--ink);border-color:var(--border);color-scheme:light}
+html[data-theme=light] .arc-tool .arc-tool-tabs button.active{background:var(--surface-strong);color:var(--ink)}
+html[data-theme=light] .arc-tool .arc-tool-brand img{filter:brightness(0)}
+
+html[data-theme=light] .aw-terminal-v3 :is(.af-module .af-toolbar input,.af-module .af-toolbar select,.cx-root input,.cx-root select){background:var(--surface-muted);color:var(--ink);border-color:var(--border);color-scheme:light}
+html[data-theme=light] .aw-terminal-v3 :is(.af-module .af-legend,.af-module .af-detail>code,.af-module .af-detail-totals span,.af-module .af-edge-summary,.cx-root .cx-detail>div){background:var(--surface);color:var(--ink);border-color:var(--border)}
+html[data-theme=light] .aw-terminal-v3 .cx-root .cx-detail>div:nth-child(2n){background:var(--surface-muted)}
+html[data-theme=light] .aw-terminal-v3 :is(.cx-root .cx-profile h1,.cx-root .cx-tabs button){color:var(--ink)}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-canvas-top button{background:var(--surface);color:var(--ink);border-color:var(--border)}
+html[data-theme=light] .aa-assets :is(input,select,button){background:var(--surface-muted);color:var(--ink);border-color:var(--border);color-scheme:light}
+
+/* Market workspace: preserve visual hierarchy and source/status semantics in light mode. */
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-market-workspace{background:#fff;border-color:#d8e1ee;color:#172132;box-shadow:0 8px 28px #2439560a}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-token-badge{background:#eaf0f8!important;border:1px solid #c7d4e5!important;color:#263d60!important;box-shadow:none}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-pair-badges .em-token-badge{box-shadow:0 0 0 3px #fff}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-refresh,.em-button,.em-chart-inspection button){background:#edf2f9!important;border-color:#cad6e5!important;color:#304d77!important;box-shadow:none}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-refresh,.em-button,.em-chart-inspection button):not(:disabled):hover{background:#e2ecfa!important;border-color:#91add3!important;color:#183e75!important}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-refresh svg{color:currentColor;stroke:currentColor}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-navigation button,.em-token-side button,.em-ranges button,.em-chart-mode button){color:#42546e;border-color:transparent}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-navigation button{background:#f6f8fc;border-color:#d3ddeb}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-navigation button,.em-token-side button,.em-ranges button,.em-chart-mode button)[aria-pressed=true]{background:#e5efff;color:#1c4d91;border-color:#9ebce4;box-shadow:none}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-navigation button>span{background:#eef3fa;color:#42546e}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-asset-card,.em-market-feature,.em-feature-heading,.em-feature-aside,.em-evidence,.em-stats>div){background:#fff;border-color:#d8e1ee;color:#172132;box-shadow:0 4px 18px #24395608}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-asset-card.is-selected{background:#edf4ff;border-color:#8cadd8;box-shadow:none}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-asset-card:disabled{background:#f5f7fa;border-color:#d8e1ee;color:#42546e}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-asset-card:not(:disabled):hover{background:#f5f9ff;border-color:#93b2d8;box-shadow:0 5px 20px #2439560c}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-chart-panel,.em-chart-preview,.em-search,.em-sort,.em-token-side){background:#f7f9fc;border-color:#d8e1ee;color:#344158}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-chart-label,.em-source,.em-source time,.em-note,.em-asset-card small,.em-asset-card footer>span:not(.em-change),.em-chart-timeframe>span,.em-chart-reading dt,.em-chart-reading>time,.em-chart-currency,.em-chart-inspection,.em-facts dt){color:#526178}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-market-heading h2,.em-asset-card strong,.em-feature-heading h3,.em-feature-price>strong,.em-stats strong,.em-chart-reading dd,.em-panel-title h3,.em-facts dd,.em-evidence code,.em-table-identity strong,.em-price){color:#172132}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-table-scroll,.em-market-table th,.em-market-table td,.em-feature-heading,.em-feature-aside,.em-chart-toolbar,.em-chart-inspection,.em-proof-block,.em-token-proof){border-color:#dbe3ee}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-market-table th{background:#edf2f8;color:#42546e}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-market-table td{background:#fff;color:#172132}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-market-table tr:nth-child(even) td{background:#f8fafd}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-market-table tr.is-selected td{background:#eaf2fe}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-market-table tr:hover td{background:#edf4fc}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-positive){color:#14724a!important}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-negative){color:#b22649!important}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-status{background:#eaf7ef;border-color:#b5ddc7;color:#176b44}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.em-status.stale,.em-stale){background:#fff7e8;border-color:#e4cea2;color:#76510a}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-status.unavailable{background:#fff0f2;border-color:#e6b8c0;color:#9d2940}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-status.loading{background:#edf2f8;border-color:#d3ddeb;color:#526178}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-chart svg text{fill:#526178}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-candle.up line{stroke:#188657}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-candle.up rect{fill:#188657}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-candle.down line{stroke:#c1415d}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-candle.down rect{fill:#c1415d}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-price-line{stroke:#188657}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-chart svg .em-last-price text{fill:#fff}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-chart svg .em-cursor-label text{fill:#fff}
+
+/* Address dossier identity and live feed metadata. */
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-address-mark{background:linear-gradient(145deg,#f4f8ff,#e3ebf6);border-color:#bfcee1;box-shadow:inset 0 1px #fff,0 3px 9px #264b7610}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-address-mark svg{stroke:#426da2;opacity:.36}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-address-mark b{color:#233d64}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-feed-network,.at-feed-time,.at-feed-state,.at-dossier-identity .at-source-tag,.at-dossier-address,.at-dossier-total small,.at-dossier-facts span){color:#526178}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-feed-state i{background:#14825b;box-shadow:0 0 0 3px #14825b18}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-dossier-directions{background:#f7f9fc;border-color:#dbe3ee}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-dossier-directions :is(span,b){color:#42546e}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-dossier-bars{border-color:#dbe3ee;background:repeating-linear-gradient(to top,transparent 0,transparent 22px,#dde5ef 23px,#dde5ef 24px)}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .em-chart-reading dd{color:#172132!important}
+
+/* Flow research uses the same quiet light materials as the surrounding workspace. */
+html[data-theme=light] .aw-terminal-v3 .af-module :is(.af-search,.af-start,.af-canvas,.af-detail){background:#fff;border-color:#d4deea;color:#1c2a40;box-shadow:0 8px 28px #1f38500c}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-search:focus-within{border-color:#759ed4;box-shadow:0 0 0 3px #477bc51b}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-start>svg{background:#eaf2fc;border-color:#c5d8ee;color:#315e99;box-shadow:none}
+html[data-theme=light] .aw-terminal-v3 .af-module :is(.af-stats span,.af-coverage,.af-legend,.af-canvas-top){color:#526178;border-color:#dbe4ef}
+html[data-theme=light] .aw-terminal-v3 .af-module :is(.af-heading h1>svg,.af-stats strong,.af-detail>strong,.af-detail-totals strong,.af-edge-summary strong){color:#1c2a40}
+html[data-theme=light] .aw-terminal-v3 .af-module :is(.af-canvas-top,.af-legend){background:#f4f7fb;border-color:#dbe4ef}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-graph{background:radial-gradient(ellipse at 50% 40%,#d6e7f54d,transparent 73%),#f8fafd}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-graph #af-grid circle{fill:#adc2d9}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-graph #af-arrow path{fill:#557ba7}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node rect{fill:#fff;stroke:#b3c5da}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node.root rect{fill:#eff3fb;stroke:#9184bd}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node.selected rect{fill:#e8f1fd;stroke:#527fb8}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node text{fill:#1c2a40}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node .af-node-sub{fill:#526178}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node circle{fill:#477db4}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-node.root circle{fill:#745dae}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-edge path{stroke:#5486bb;opacity:.48}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-edge:is(.active,:hover,:focus) path{stroke:#325c91;opacity:.9}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-edge .af-edge-hit{stroke:transparent;opacity:1}
+html[data-theme=light] .aw-terminal-v3 .af-module :is(.af-detail>code,.af-detail-totals span,.af-edge-summary){background:#f2f6fb;border-color:#d4deea;color:#42546e}
+html[data-theme=light] .aw-terminal-v3 .af-module .af-loading{background:#f8fafd;color:#526178}
+
+/* Active research filters retain enough contrast on pale surfaces. */
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-ranking button,.aw-chart-controls button,.aw-transfer-tabs button)[aria-pressed=true],
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-filter-chip,.at-filter-chip.blue,.aw-chip){background:#e8f0fc;border-color:#a7c2e1;color:#274f7f}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.aw-button,.at-module-search button,.cp-button--ghost):not(:disabled):hover{background:#eaf1fa;border-color:#9cb7da;color:#203f69}
+
+/* Terminal hover states must not inherit the dark workspace's fixed colors. */
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card):not(:disabled):hover{background:linear-gradient(145deg,#fff,#edf4fc);border-color:#a3bddb;box-shadow:0 10px 28px #2444651a;transform:none}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-feed-table,.aw-table) tbody tr:hover{background:#eaf2fc}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-feed-chain,.at-time){color:#315c88!important}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-time,.aw-text):hover{color:#173d70!important}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-address-dossier.at-card-loading{background:#f8fafd;color:#526178!important}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-address-dossier.at-card-loading>strong{color:#172132}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-address-dossier.at-card-loading>svg{background:#eaf2fc;border-color:#c5d8ee;color:#315e99}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 .at-section-title button:not(:disabled):hover{background:#e8f0fa;color:#234d7c}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.aw-chart-controls button,.aw-transfer-tabs button):not(:disabled):hover{background:#e6effa;color:#234d7c}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-card:hover{background:#edf4fc;border-color:#b8cce3}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-tabs button,.arc-radar-refresh,.arc-radar-more,.arc-radar-explorer,.arc-radar-card-bottom button):not(:disabled):hover{background:#e6effa;border-color:#a8bfd9;color:#234d7c!important}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-card-bottom button.remove:not(:disabled):hover{background:#fff0f2;border-color:#e6b8c0;color:#8c2133!important}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-coverage summary:hover{color:#234d7c}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-address-line>a:hover{background:#dcebf9;border-color:#9dbbd9;color:#234d7c!important}
+html[data-theme=light] .arc-tool .arc-tool-tabs button:hover:not(:disabled){background:#e9eff8;color:#274e7e}
+
+/* Contract radar and the personal following view, including empty states. */
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-board,.arc-radar-feed){background:#fff;border-color:#d4deea;box-shadow:0 8px 28px #2038500a}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-toolbar,.arc-radar-coverage){background:#f3f6fb;border-color:#d4deea;color:#42546e}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-feed-heading h2,.arc-radar-empty strong,.arc-radar-login-prompt strong,.arc-radar-verified-name,.arc-radar-address){color:#172132!important}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-kicker,.arc-radar-empty,.arc-radar-login-prompt,.arc-radar-card-top time,.arc-radar-meta,.arc-radar-deploy-tag,.arc-radar-card-bottom>a,.arc-radar-card-bottom>span,.arc-radar-small-note){color:#526178}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-empty>svg,.arc-radar-login-prompt>svg){color:#4773a2}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-search,.arc-radar-add-form,.arc-radar-add-form input,.arc-radar-refresh,.arc-radar-more){background:#f7f9fc;border-color:#cbd6e4;color:#172132;box-shadow:none}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-search input::placeholder{color:#526178}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-add-form label,.arc-radar-address-shortcut small){color:#526178}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-card:nth-child(odd){background:#fff;border-color:#dce4ee}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-card:nth-child(even){background:#f7f9fc;border-color:#dce4ee}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-card:hover{background:#eaf2fc}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 :is(.arc-radar-explorer,.arc-radar-address-shortcut,.arc-radar-card-bottom button,.arc-radar-tabs button.active){background:#eaf2fc;border-color:#c1d3e7;color:#234d7c!important}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-card-bottom button.following{background:#e8f7f0;border-color:#a9d8c1;color:#136b48!important}
+html[data-theme=light] .arc-radar.aw-terminal.aw-terminal-v3 .arc-radar-error{background:#fff0f2;border-color:#e6b8c0;color:#8c2133}

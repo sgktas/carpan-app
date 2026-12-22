@@ -1,0 +1,86 @@
+/* Product storytelling: three equally accessible entry points below the cinematic hero. */
+/* Göktaş Teknoloji reference: quieter surfaces, compact labels and pill actions. */
+html .rvx-home-content .rvx-products--editorial .rvx-products-heading h2{font-weight:600;letter-spacing:-.055em}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card h3{font-weight:600;letter-spacing:-.045em}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open{border-radius:999px}
+html .rvx-home-content--premium .bridge-home-copy>a{border-radius:999px}
+html[data-theme=light] body .rvx-page--immersive .rvx-header.is-scrolled{background:#f8f9fbf2;border-bottom-color:#dce3ed;box-shadow:0 8px 28px #20385012}
+html .rvx-home-content .rvx-products--editorial .rvx-products-heading h2{font-size:clamp(38px,4vw,58px);line-height:1.08;letter-spacing:-.045em}
+html .rvx-home-content .rvx-products--editorial .rvx-products-heading>p{font-size:16px;line-height:1.7}
+html .rvx-home-content .rvx-products--editorial .rvx-product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card,
+html .rvx-home-content .rvx-products--editorial .product-finance{display:flex;grid-column:auto;min-height:0;border-radius:20px;background:linear-gradient(155deg,#1b1d25 0%,#111218 65%);box-shadow:inset 0 1px #ffffff12,0 20px 48px #0003}
+html .rvx-home-content .rvx-products--editorial .rvx-product-story,
+html .rvx-home-content .rvx-products--editorial .product-finance .rvx-product-story{display:block;padding:28px 28px 0}
+html .rvx-home-content .rvx-products--editorial .rvx-product-top{font-size:12px;letter-spacing:.06em;color:#d7dae6}
+html .rvx-home-content .rvx-products--editorial .rvx-product-top>svg{width:42px;height:42px;padding:10px;border:1px solid #ffffff20;border-radius:13px;background:#ffffff08}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card h3,
+html .rvx-home-content .rvx-products--editorial .product-finance h3{font-size:clamp(28px,2.35vw,37px);line-height:1.1;letter-spacing:-.04em;margin:24px 0 14px}
+html .rvx-home-content .rvx-products--editorial .rvx-product-story>p{min-height:5.2em;font-size:14px;line-height:1.7}
+html .rvx-home-content .rvx-products--editorial :is(.rvx-finance-art,.rvx-terminal-art,.rvx-ecosystem-art){height:290px;min-height:290px;margin:22px 18px 0;border:1px solid #ffffff0d;border-radius:14px}
+html .rvx-home-content .rvx-products--editorial .rvx-finance-art .rvx-request-sheet{top:51px;left:7%;width:66%;padding:13px}
+html .rvx-home-content .rvx-products--editorial .rvx-finance-art .rvx-proof-sheet{top:105px;right:7%;width:65%;padding:13px}
+html .rvx-home-content .rvx-products--editorial .rvx-finance-art .rvx-sheet-lines{padding:10px 0 8px;gap:5px}
+html .rvx-home-content .rvx-products--editorial .rvx-finance-art .rvx-proof-code{padding:10px 0}
+html .rvx-home-content .rvx-products--editorial .rvx-finance-art .rvx-match-sheet{left:13%;right:7%;bottom:12px;padding:8px 11px}
+html .rvx-home-content .rvx-products--editorial .rvx-ecosystem-art .rvx-research-dossier{left:35px;right:18px;top:48px}
+html .rvx-home-content .rvx-products--editorial .rvx-ecosystem-art .rvx-research-spine{left:22px}
+html .rvx-home-content .rvx-products--editorial .rvx-ecosystem-art .rvx-research-source{left:35px;right:13px;top:135px}
+html .rvx-home-content .rvx-products--editorial .rvx-ecosystem-art .rvx-research-source--proof{left:43px;right:21px;top:201px}
+html .rvx-home-content .rvx-products--editorial .rvx-product-bottom{padding:0 28px 26px;margin-top:auto}
+html .rvx-home-content .rvx-products--editorial .rvx-product-capabilities{gap:7px;margin:19px 0 18px}
+html .rvx-home-content .rvx-products--editorial .rvx-product-capabilities span{padding:5px 9px!important;border:1px solid #ffffff1c!important;border-radius:7px;background:#ffffff08;font-size:11px;line-height:1.35;color:#ccd0dc}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open{min-height:48px;padding:0 15px;border:1px solid #ffffff26;border-radius:11px;background:#ffffff0a;color:#f7f7fa;font-size:13px}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open:hover{border:1px solid var(--product-accent);background:#ffffff12}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open>svg{padding:0;border:0;background:none}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open:hover>svg{background:none}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card{background:linear-gradient(155deg,#fff,#f3f6fb);border-color:#d6dfeb;box-shadow:0 16px 40px #1c365b10}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-top{color:#40516a}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-top>svg{background:#edf2f9;border-color:#ced9e8}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-capabilities span{background:#edf2f8;border-color:#d5dfeb!important;color:#41516a}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open{background:#fff;border-color:#cdd8e7;color:#1b2a40}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open:hover{background:#edf2fa;border-color:#8498b5}
+html .rvx-home-content--premium .bridge-home-card{border-radius:20px;padding:42px 46px;box-shadow:inset 0 1px #ffffff0d,0 18px 40px #0002}
+html .rvx-home-content--premium .bridge-home-copy>a{min-height:48px;border-radius:11px;transition:transform .2s,border-color .2s,background .2s}
+html .rvx-home-content--premium .bridge-home-copy>a:focus-visible{outline:2px solid #a18af3;outline-offset:4px}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){html .rvx-home-content--premium .bridge-home-copy>a:hover{transform:translateY(-2px)}}
+@media(max-width:1100px){html .rvx-home-content .rvx-products--editorial .rvx-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html .rvx-home-content .rvx-products--editorial .rvx-product-story>p{min-height:0}}
+@media(max-width:760px){html .rvx-home-content .rvx-products--editorial .rvx-product-grid{grid-template-columns:1fr}html .rvx-home-content .rvx-products--editorial .rvx-product-card h3,html .rvx-home-content .rvx-products--editorial .product-finance h3{font-size:36px}html .rvx-home-content .rvx-products--editorial .rvx-product-story,html .rvx-home-content .rvx-products--editorial .product-finance .rvx-product-story{padding:26px 24px 0}html .rvx-home-content .rvx-products--editorial .rvx-product-bottom{padding:0 24px 24px}html .rvx-home-content--premium .bridge-home-card{padding:28px 24px}}
+@media(prefers-reduced-motion:reduce){html .rvx-home-content--premium .bridge-home-copy>a{transition:none}}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open,
+html .rvx-home-content--premium .bridge-home-copy>a{border-radius:999px}
+/* Göktaş Teknoloji's typography and understated panel treatment. */
+html .rvx-home-content--premium :is(.rvx-products-heading h2,.rvx-section-head h2,.rvx-how h2,.rvx-join h2,.bridge-home-copy h2,.carpan-accounting-copy h2){font-family:Manrope,'DM Sans',sans-serif;font-weight:600;letter-spacing:-.055em}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card h3{font-family:Manrope,'DM Sans',sans-serif;font-weight:600}
+html .rvx-home-content--premium :is(.rvx-project,.bridge-home-card,.carpan-accounting-branch--editorial,.rvx-join){border-color:#ffffff1f;background:linear-gradient(145deg,#191720,#100f16);box-shadow:inset 0 1px #ffffff0a,0 18px 42px #0002}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card{background:linear-gradient(150deg,#1c1a24,#121118 72%);border-color:#ffffff24}
+html[data-theme=light] body .rvx-home-content--premium :is(.rvx-project,.bridge-home-card,.carpan-accounting-branch--editorial,.rvx-join),html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card{background:linear-gradient(145deg,#fff,#f5f5f9);border-color:#d9dce5;box-shadow:0 14px 36px #26304e0d}
+/* Connected editorial grid, adapted from the reference studio. */
+html .rvx-home-content .rvx-products--editorial .rvx-product-grid{gap:0;border-top:1px solid #ffffff24;border-bottom:1px solid #ffffff24}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card{border:0;border-radius:0;background:transparent;box-shadow:none}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card+.rvx-product-card{border-left:1px solid #ffffff24}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card:hover{border-color:#ffffff24;box-shadow:none;background:#ffffff08}
+html .rvx-home-content .rvx-products--editorial .rvx-product-story,html .rvx-home-content .rvx-products--editorial .product-finance .rvx-product-story{padding:38px 32px 0}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card h3{font-size:clamp(28px,2.3vw,36px);min-height:2.3em}
+html .rvx-home-content .rvx-products--editorial :is(.rvx-finance-art,.rvx-terminal-art,.rvx-ecosystem-art){margin:16px 22px 0;border-color:#ffffff12;background-color:#111018}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open{background:#e6f4ed;color:#15261e;border-color:#e6f4ed;padding:0 20px}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open:hover{background:#fff;color:#15261e;border-color:#fff}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-grid{border-color:#cbd1d7}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card{background:transparent;box-shadow:none}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card+.rvx-product-card{border-left:1px solid #cbd1d7}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card:hover{background:#ffffffa8}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open{background:#17392e;color:#fff;border-color:#17392e}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open:hover{background:#285849;color:#fff;border-color:#285849}
+@media(max-width:1100px){html .rvx-home-content .rvx-products--editorial .rvx-product-grid{grid-template-columns:1fr 1fr}html .rvx-home-content .rvx-products--editorial .rvx-product-card:nth-child(3){border-left:0;border-top:1px solid #ffffff24}}
+@media(max-width:760px){html .rvx-home-content .rvx-products--editorial .rvx-product-grid{grid-template-columns:1fr}html .rvx-home-content .rvx-products--editorial .rvx-product-card+.rvx-product-card,html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card+.rvx-product-card{border-left:0;border-top:1px solid var(--border)}html .rvx-home-content .rvx-products--editorial .rvx-product-card h3{min-height:0}}
+/* React Bits inspired bento surfaces; keep the content and links intact. */
+html .rvx-home-content .rvx-products--editorial .rvx-product-grid{gap:18px;border:0}
+html .rvx-home-content .rvx-products--editorial .rvx-product-card,html .rvx-home-content .rvx-products--editorial .rvx-product-card+.rvx-product-card{border:1px solid #ffffff26;border-radius:24px;background:radial-gradient(ellipse at 85% 0%,#bfa9fa18,transparent 48%),linear-gradient(155deg,#1d1c27,#101116);box-shadow:0 16px 42px #0004}
+html .rvx-home-content .rvx-products--editorial .product-terminal{background:radial-gradient(ellipse at 85% 0%,#88beea20,transparent 48%),linear-gradient(155deg,#1b2029,#101116)}
+html .rvx-home-content .rvx-products--editorial .product-community{background:radial-gradient(ellipse at 85% 0%,#9ce2bd1c,transparent 48%),linear-gradient(155deg,#1b2422,#101116)}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card,html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card+.rvx-product-card{border:1px solid #d9e0ec;background:linear-gradient(150deg,#fff,#f0f3f9);box-shadow:0 16px 36px #263b5c14}
+html .rvx-home-content--premium .bridge-glare{display:flow-root;border:0;overflow:visible}
+html .rvx-home-content--premium .bridge-glare .glare-hover__glare{inset:56px 0 80px;overflow:hidden;border-radius:24px}
+@media(prefers-reduced-motion:reduce){html .rvx-home-content--premium .glare-hover__glare{display:none}}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card .rvx-product-open{color:#fff!important}
+html:not([data-theme=light]) body .rvx-home-content .rvx-products--editorial .rvx-product-card .rvx-product-open{color:#15261e!important}

@@ -28,6 +28,17 @@ html .rvx-home-content .rvx-products--editorial .rvx-product-open>svg{box-sizing
 html .rvx-home-content .rvx-products--editorial .rvx-product-open:hover{background:none;border:0;box-shadow:none;color:#fff}
 html .rvx-home-content .rvx-products--editorial .rvx-product-open:hover>svg{transform:none;background:#2b2d36;border-color:var(--product-accent)}
 html .rvx-home-content .rvx-products--editorial .rvx-product-open:focus-visible{outline:2px solid var(--product-accent);outline-offset:6px}
+/* Restrained React Bits lighting: keep the workflow illustrations and copy legible. */
+html .rvx-home-content .rvx-products--editorial .spotlight-card__light{pointer-events:none}
+html .rvx-home-content .rvx-products--editorial .rvx-product-open>svg{transition:transform .2s ease,background .2s ease,border-color .2s ease}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  html .rvx-home-content .rvx-products--editorial .rvx-product-open:hover>svg{transform:translate(3px,-3px)}
+}
+@media (prefers-reduced-motion:reduce){
+  html .rvx-home-content .rvx-products--editorial .spotlight-card__light,
+  html .rvx-home-content .rvx-products--editorial .spotlight-card__edge{display:none}
+  html .rvx-home-content .rvx-products--editorial .rvx-product-open>svg{transition:none}
+}
 html .rvx-home-content .rvx-products--editorial .rvx-product-bottom{padding:0 38px 30px;margin-top:auto}
 html .rvx-home-content .rvx-products--editorial .rvx-product-bottom .rvx-product-capabilities{margin:16px 0 12px}
 /* These renderings explain workflows with no sample financial values. */

@@ -439,3 +439,27 @@
 }
 
 .carpan-auth-wallet-choice{display:flex;align-items:flex-start;gap:10px;margin:8px 0 18px;color:#d3cde0;font-size:13px;line-height:1.5}.carpan-auth-wallet-choice input{margin-top:4px;accent-color:#c4aaf4;flex:none}.carpan-auth-wallet-choice small{display:block;color:#a49bb4;font-size:11px;margin-top:3px}
+
+/* The form keeps its familiar layout on the light cinematic scene. */
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic {
+  --surface:#fff; --surface-strong:#edf1f7; --surface-muted:#f1f4f8;
+  --ink:#172132; --ink-2:#344158; --muted:#526178;
+  --border:#d2dce9; --border-strong:#b9c7d8;
+  color:#172132; color-scheme:light;
+}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic :is(.carpan-auth-form h1,.carpan-auth-email label){color:#172132}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic :is(.carpan-auth-form-intro>p,.carpan-auth-hint,.carpan-auth-note,.carpan-auth-switch,.carpan-auth-divider,.carpan-auth-wallet-choice,.carpan-auth-wallet-choice small){color:#526178}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic :is(.carpan-auth-back,.carpan-auth-motion,.carpan-auth-provider,.carpan-auth-email input){background:#fffffff0;border-color:#bdcada;color:#172132;box-shadow:none}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic :is(.carpan-auth-back,.carpan-auth-motion,.carpan-auth-provider):hover:not(:disabled){background:#eef2f8;border-color:#98adc8;color:#172132}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-provider:disabled{background:#eef1f6;border-color:#d4dce7;color:#647188}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-provider small{border-color:#cbd5e1;color:#59687e}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-wallet-row .carpan-login-change{border-color:#bdcada;color:#5943a2}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-wallet-row .carpan-login-change:hover{background:#e8edf7;color:#3e2b76}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-email input::placeholder{color:#75839a}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-divider::before,
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-divider::after{background:#cbd5e1}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-submit:disabled{background:#e6eaf1;border-color:#cdd6e1;color:#6b7789}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic :is(.carpan-auth-switch button,.carpan-auth-legal a){color:#5943a2}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-auth-success{color:#176b49}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-login-error{background:#fff0f2;border-color:#e6b8c0;color:#8c2133}
+html[data-theme=light] .carpan-login-dialog.carpan-auth-cinematic .carpan-login-error button{color:#7e2440}

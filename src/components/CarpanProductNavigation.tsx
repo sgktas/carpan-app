@@ -7,6 +7,7 @@ export function CarpanProductNavigation(){
     <Link className="carpan-product-trigger" to="/finance">{t("Finans")}</Link>
     <Link className="carpan-product-trigger" to="/arc">{t("Terminal")}</Link>
     <Link className="carpan-product-trigger" to="/ecosystem">{t("Ecosystem")}</Link>
+    <Link className="carpan-product-trigger" to="/bridge">{t("Köprü")}</Link>
     <Link className="carpan-product-trigger" to="/developers">API</Link>
   </nav>;
 }

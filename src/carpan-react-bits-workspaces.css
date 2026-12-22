@@ -1,0 +1,75 @@
+/* Shared visual details across the three workspaces. Transaction controls keep their existing behavior. */
+html body .carpan-data-workspace :is(.cf-panel,.eco-panel,.ecp-project-card,.at-entity-card,.at-contract-card){border-radius:16px;box-shadow:inset 0 1px #ffffff0a,0 10px 28px #00000012}
+html body .carpan-data-workspace :is(.ecp-project-card,.at-entity-card,.at-contract-card){transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ html body .carpan-data-workspace :is(.ecp-project-card,.at-entity-card,.at-contract-card):hover{transform:translateY(-3px);box-shadow:inset 0 1px #ffffff0d,0 16px 34px #00000020}
+}
+html[data-theme=light] body .carpan-data-workspace :is(.cf-panel,.eco-panel,.ecp-project-card,.at-entity-card,.at-contract-card){box-shadow:0 10px 28px #2439560d}
+html body .carpan-data-workspace :is(.aw-button,.cf-journey-card,.ecp-project-card a,.at-entity-card a):focus-visible{outline:2px solid #9280de;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){html body .carpan-data-workspace :is(.ecp-project-card,.at-entity-card,.at-contract-card){transition:none}}
+html[data-theme=light] body .carpan-data-workspace .eco-search{background:#f7f9fc!important;color:#53647a!important;border-color:#cdd6e2!important}
+/* Apply the same typography without changing transaction controls or data tables. */
+html body .carpan-data-workspace :is(h1,h2,h3){font-family:Manrope,'DM Sans',sans-serif;letter-spacing:-.035em}
+html body .carpan-data-workspace :is(.cf-panel,.eco-panel,.ecp-project-card,.at-entity-card,.at-contract-card){border-radius:18px}
+html body .carpan-data-workspace :is(.ecp-project-card,.at-entity-card,.at-contract-card){border-color:var(--ws-border,var(--at-border))}
+
+/* The workspaces share the homepage's subtle depth while keeping data legible. */
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-feed-panel,.at-entity-card,.at-contract-card,.cf-panel,.eco-panel,.ecp-project-card){
+  border:1px solid var(--ws-border);
+  border-radius:18px;
+  box-shadow:inset 0 1px #ffffff0b,0 12px 32px #0002;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card){
+  background:linear-gradient(145deg,#1d2029,var(--ws-card) 70%);
+  transition:border-color .2s ease,box-shadow .2s ease,background-color .2s ease;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card):hover{
+  border-color:#8799b9;
+  background:linear-gradient(145deg,#252b38,var(--ws-card) 80%);
+  box-shadow:inset 0 1px #ffffff10,0 16px 35px #0003;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.aw-button,.cf-journey-card,.ecp-view-controls button){border-radius:10px}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.cf-panel h2,.eco-panel h2,.at-section-title h2){font-family:Manrope,'DM Sans',sans-serif;font-weight:600;letter-spacing:-.035em}
+html[data-theme=light] body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-feed-panel,.at-entity-card,.at-contract-card,.cf-panel,.eco-panel,.ecp-project-card){
+  border-color:var(--ws-border);
+  box-shadow:0 12px 32px #263b5c0c;
+}
+html[data-theme=light] body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card){background:linear-gradient(145deg,#fff,#f4f7fb)}
+html[data-theme=light] body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card):hover{
+  background:linear-gradient(145deg,#fff,#eaf1fa);border-color:#a3bddb;box-shadow:0 16px 35px #263b5c19;
+}
+@media(prefers-reduced-motion:reduce){html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card){transition:none}}
+
+/* Studio-inspired workspace surfaces: readable operational data, softer panels. */
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 {
+  --studio-panel-border: #393641;
+  --studio-panel-shadow: 0 20px 52px #00000024, inset 0 1px #ffffff0b;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.cf-panel,.eco-panel,.at-feed-panel,.at-entity-card,.at-contract-card,.ecp-project-card){
+  border-color:var(--studio-panel-border);
+  border-radius:20px;
+  box-shadow:var(--studio-panel-shadow);
+}
+html:not([data-theme=light]) body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card){
+  background:radial-gradient(ellipse at 90% 0%,#a18add0b,transparent 48%),linear-gradient(150deg,#1d1b25,#121218 76%);
+}
+html:not([data-theme=light]) body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card):hover{
+  background:radial-gradient(ellipse at 90% 0%,#b9a2ef1b,transparent 52%),linear-gradient(150deg,#26232f,#17171e 76%);
+  border-color:#81738f;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.ecp-project-identity strong,.at-entity-copy h3,.at-contract-card h3){
+  font-family:Manrope,'DM Sans',sans-serif;font-weight:600;letter-spacing:-.035em;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.ecp-project-description,.cf-journey-content p){font-family:'DM Sans',sans-serif;line-height:1.75}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.ecp-project-card,.at-entity-card,.at-contract-card){
+  transition:background .25s ease,border-color .25s ease,box-shadow .25s ease;
+}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.ecp-categories button,.ecp-token-links a,.ecp-project-research){border-radius:999px}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 .ecp-categories button{padding-inline:15px;min-height:38px}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 .ecp-project-research{padding:8px 12px;border:1px solid var(--ws-border);background:var(--ws-input)}
+html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 .ecp-project-research:hover{border-color:var(--ws-accent)}
+html[data-theme=light] body .carpan-data-workspace.aw-terminal.aw-terminal-v3{--studio-panel-border:#d7dee9;--studio-panel-shadow:0 15px 42px #283e5c12,inset 0 1px #fff}
+html[data-theme=light] body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card){background:linear-gradient(150deg,#fff,#f3f5f9 80%)}
+html[data-theme=light] body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.at-entity-card,.at-contract-card,.ecp-project-card):hover{background:linear-gradient(150deg,#fff,#eaf0f7);border-color:#aabbd0}
+@media(max-width:650px){html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.cf-panel,.eco-panel,.at-feed-panel,.at-entity-card,.at-contract-card,.ecp-project-card){border-radius:16px}html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 .ecp-categories button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){html body .carpan-data-workspace.aw-terminal.aw-terminal-v3 :is(.ecp-project-card,.at-entity-card,.at-contract-card){transition:none}}

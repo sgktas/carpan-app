@@ -3,6 +3,8 @@
 .carpan-loading-emblem{animation:carpan-loader-orbit 2.4s linear infinite;transform-origin:50% 50%;filter:drop-shadow(0 6px 18px rgba(12,18,28,.22))}
 .carpan-loading-emblem img{filter:brightness(0) invert(1)}
 .carpan-loading-placeholder{min-height:100dvh;background:radial-gradient(ellipse at 50% 45%,rgba(130,133,158,.06),transparent 60%),#08090b}
+html[data-theme=light] .carpan-loading-placeholder{background:radial-gradient(ellipse at 50% 45%,rgba(118,140,174,.08),transparent 60%),#f4f6fa}
+html[data-theme=light] .carpan-loading-emblem img{filter:brightness(0)}
 @keyframes carpan-loader-orbit{to{transform:rotate(360deg)}}
 @keyframes carpan-loader-reveal{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.carpan-loading-overlay,.carpan-loading-emblem{animation:none}}

@@ -26,3 +26,13 @@ html .carpan-notification-panel>nav>a{display:flex;align-items:center;justify-co
 .carpan-notification-error{color:#e5aeb5;padding:0 20px 12px;font-size:11px;line-height:1.7;margin:0}
 .carpan-notification-loading{padding:26px 20px;color:#a6adbc;font-size:12px;margin:0}
 @media(max-width:700px){html .carpan-notification-panel{right:-38px;width:340px}.carpan-notification-panel>header{padding:18px}.carpan-notification-list>a{padding:14px 18px}}
+
+/* The menu is a floating surface and needs its own light-mode palette. */
+html[data-theme=light] .carpan-notification-panel{background:#fff;color:#172132;border-color:#cbd6e4;box-shadow:0 18px 50px #24395624;color-scheme:light}
+html[data-theme=light] .carpan-notification-panel :is(header,nav,.carpan-notification-list>a){border-color:#e1e7ef}
+html[data-theme=light] .carpan-notification-panel :is(header small,.carpan-notification-summary,.carpan-notification-list small,.carpan-notification-list time,.carpan-notification-empty p,.carpan-notification-loading){color:#526178}
+html[data-theme=light] .carpan-notification-panel :is(button,.carpan-notification-list>a){color:#26364d!important}
+html[data-theme=light] .carpan-notification-panel :is(button:hover,.carpan-notification-list>a:hover){background:#edf2f8;color:#172132!important}
+html[data-theme=light] .carpan-notification-panel>nav>a{color:#51419b!important}
+html[data-theme=light] .carpan-notification-empty button{background:#e6edfa;color:#172132!important}
+html[data-theme=light] .carpan-notification-error{color:#a52842}

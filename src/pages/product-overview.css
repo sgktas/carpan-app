@@ -3,3 +3,12 @@
 .carpan-workspace .cp-overview-actions .aw-button{display:inline-flex;align-items:center;gap:12px;min-height:48px;padding:13px 20px;border-radius:10px;font-size:14px}
 .carpan-workspace .cp-overview-actions .aw-button.primary{background:linear-gradient(115deg,#dfd0ff,#b498f2);color:#181221;border-color:#c3abff;box-shadow:inset 0 1px #ffffff70,0 4px 20px #9873e021}
 .carpan-workspace .cp-overview-actions .aw-button.primary:not(:disabled):hover{background:linear-gradient(115deg,#eadfff,#c3abff);color:#181221;border-color:#dfd0ff}
+
+/* Keep the product explanation and cards readable in the light workspace. */
+html[data-theme=light] .carpan-workspace .cp-overview{color:#172132}
+html[data-theme=light] .carpan-workspace .cp-overview :is(p,.cp-overview-flow li p){color:#526178}
+html[data-theme=light] .carpan-workspace .cp-overview :is(.cp-overview-kicker,h1 em,.cp-overview-products article>span,.cp-overview-flow li>span,.cp-overview-arc svg){color:#60499f}
+html[data-theme=light] .carpan-workspace .cp-overview :is(.cp-overview-products article,.cp-overview-arc article){background:linear-gradient(145deg,#fff,#f8f9fc);border-color:#d5dfea;box-shadow:0 8px 28px #2439560a}
+html[data-theme=light] .carpan-workspace .cp-overview :is(.cp-overview-products a,.cp-overview-boundaries a){color:#513b9f}
+html[data-theme=light] .carpan-workspace .cp-overview :is(.cp-overview-flow li,.cp-overview-boundaries){border-color:#dce3ed}
+html[data-theme=light] .carpan-workspace .cp-overview-actions .aw-button:not(.primary){background:#fff;border-color:#cbd6e4;color:#172132}

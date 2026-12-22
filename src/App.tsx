@@ -25,6 +25,7 @@ const IncomingPage = pageLazy(() => import('./pages/IncomingPage').then(m => ({ 
 const AdminPage = pageLazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
 const EscrowTestPage = import.meta.env.DEV ? pageLazy(() => import('./pages/EscrowTestPage').then(m => ({ default: m.EscrowTestPage }))) : null;
 const ArcToolsPage = pageLazy(() => import('./pages/ArcToolsPage').then(m => ({ default: m.ArcToolsPage })));
+const BridgePage = pageLazy(() => import('./pages/BridgePage').then(m => ({ default: m.BridgePage })));
 const FinancePage = pageLazy(() => import('./pages/FinancePage').then(m => ({ default: m.FinancePage })));
 const CollectionsPage = pageLazy(() => import('./pages/CollectionsPage').then(m => ({ default: m.CollectionsPage })));
 const FinanceInvoicesPage = pageLazy(() => import('./pages/FinanceInvoicesPage').then(m => ({ default: m.FinanceInvoicesPage })));
@@ -91,6 +92,7 @@ export default function App() {
           <Route path="/arc/addresses/:address" element={<ArcAddressPage />} />
           <Route path="/arc/contracts/:address" element={<ArcContractPage />} />
           <Route path="/arc/tools" element={<ArcToolsPage />} />
+          <Route path="/bridge" element={<BridgePage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/finance/collections" element={<CollectionsPage />} />
           <Route path="/finance/invoices" element={<FinanceInvoicesPage />} />

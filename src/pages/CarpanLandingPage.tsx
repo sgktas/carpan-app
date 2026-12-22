@@ -1,3 +1,4 @@
+import {BridgeHomeCard} from '../components/BridgeHomeCard';
 import {CarpanHomeLink} from '../components/CarpanHomeLink';
 import {t as translateText} from '../i18n/index';
 /* carpan-localized */
@@ -24,6 +25,9 @@ import './refvox-landing.css';
 import './carpan-hero.css';
 import './carpan-immersive.css';
 import './carpan-home-editorial.css';
+import './carpan-landing-light.css';
+import './carpan-react-bits-revision.css';
+import './carpan-home-surface-finish.css';
 
 function Brand() {
   return <span className="rvx-brand"><CarpanEmblem size={44}/><span className="rvx-brand-name">{BRAND.wordmark}</span></span>;
@@ -179,6 +183,7 @@ useEffect(() => { let current = true; setProjectsLoading(true); setProjectError(
       </section>
       <div className="rvx-wrap rvx-home-content rvx-home-content--premium">
       <ProductCards/>
+      <BridgeHomeCard/>
       <section className="rvx-community-section" aria-label={t("Ekosistemi keşfet")}>
       <section className="rvx-explore rvx-directory-explore" id="discover"><div className="rvx-section-head"><div><span className="rvx-kicker">{t("ECOSYSTEM / PROJELER")}</span><h2>{t("Arc’ta kim, ne inşa ediyor?")}</h2><p>{t("Projeyi tanı. Kaynaklarını ve Arc adreslerini incele.")}</p></div><Link to="/ecosystem">{t("Proje kataloğu")}<ArrowUpRight size={16}/></Link></div>
         {projectsLoading ? <div className="rvx-empty" role="status">{t("Projeler yükleniyor…")}</div> : projectError ? <div className="rvx-empty" role="alert">{t("Projeler yüklenemedi.")}<button className="rvx-button" onClick={() => setProjectRetry(n => n + 1)}>{translateText("Yeniden dene")}</button></div> : projects.length === 0 ? <div className="rvx-empty rvx-community-empty"><strong>{t("İlk proje kayıtlarına yer açıyoruz.")}</strong><p>{t("Arc üzerinde geliştirdiğin projeyi gönder. İncelenip yayımlanan kayıtlar burada görünür.")}</p><Link to="/projects">{t("Proje öner")}<ArrowUpRight size={15}/></Link></div> :

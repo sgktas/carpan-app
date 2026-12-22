@@ -343,3 +343,24 @@
 }
 
 @media(max-width:420px){.carpan-settings-tabs{gap:0}.carpan-settings-tabs button{padding:11px 10px;font-size:12px;white-space:nowrap}}
+
+/* Account settings and session management on light surfaces. */
+html[data-theme=light] .carpan-settings-intro>span{color:#60499f}
+html[data-theme=light] .carpan-settings-tabs{border-color:#dce3ed}
+html[data-theme=light] .carpan-settings-tabs button{color:#526178}
+html[data-theme=light] .carpan-settings-tabs button:hover{color:#453277;background:#f0edf9}
+html[data-theme=light] .carpan-settings-tabs button[aria-current=page]{color:#513b92;border-bottom-color:#7055bc;background:linear-gradient(0deg,#eeeafa,transparent)}
+html[data-theme=light] .carpan-settings-card h2,html[data-theme=light] .carpan-sessions-heading{border-color:#dce3ed;background:linear-gradient(125deg,#f3f0fa,transparent 75%)}
+html[data-theme=light] .carpan-settings-row>span:first-child,html[data-theme=light] .carpan-settings-row small,html[data-theme=light] .carpan-sessions-heading p,html[data-theme=light] .carpan-sessions-note,html[data-theme=light] .carpan-session-details dt{color:#526178}
+html[data-theme=light] .carpan-session-details>strong,html[data-theme=light] .carpan-session-details dd,html[data-theme=light] .carpan-sessions-overview>span,html[data-theme=light] .carpan-session-confirm>strong{color:#172132}
+html[data-theme=light] .carpan-settings-row>button,html[data-theme=light] .carpan-settings-edit button,html[data-theme=light] .carpan-session-action,html[data-theme=light] .carpan-session-refresh{color:#513b92;border-color:#c4b5df;background:#f5f2fb;box-shadow:none}
+html[data-theme=light] .carpan-settings-row>button:hover:not(:disabled),html[data-theme=light] .carpan-settings-edit button:hover:not(:disabled),html[data-theme=light] .carpan-session-action:hover:not(:disabled),html[data-theme=light] .carpan-session-refresh:hover:not(:disabled){color:#39276d;border-color:#9e8bc7;background:#ebe5f8}
+html[data-theme=light] .carpan-settings-edit input{color:#172132;background:#f8fafd;border-color:#bcc9da;box-shadow:none;color-scheme:light}
+html[data-theme=light] .carpan-settings-connections>a{color:#5943a2}
+html[data-theme=light] .carpan-settings-status.is-verified,html[data-theme=light] .carpan-settings-success,html[data-theme=light] .carpan-sessions-message.is-success{color:#14724a}
+html[data-theme=light] .carpan-settings-error,html[data-theme=light] .carpan-sessions-message.is-error{color:#a52242}
+html[data-theme=light] :is(.carpan-settings-row .is-danger,.carpan-session-action.is-danger){color:#9a2945;background:#fff1f3;border-color:#e1adba}
+html[data-theme=light] .carpan-sessions-list>li{border-color:#dce3ed}
+html[data-theme=light] .carpan-session-icon{color:#60499f;border-color:#d4cae7;background:#f5f2fb}
+html[data-theme=light] .carpan-session-confirm{border-color:#cbbce4;background:#f8f6fc}
+html[data-theme=light] .carpan-session-confirm :is(small,p){color:#526178}

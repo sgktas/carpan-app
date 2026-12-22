@@ -1,0 +1,105 @@
+/* Each theme uses its own artwork while retaining the same composition and motion. */
+html[data-theme=light] body .rvx-page--immersive .rvx-header:not(.is-scrolled){background:linear-gradient(180deg,rgba(248,249,251,.86),rgba(248,249,251,.34) 64%,rgba(248,249,251,0))!important;border-bottom-color:transparent;backdrop-filter:none;box-shadow:none}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio{--hero-accent:#6440a4;--hero-light:100,64,164;background:#f6f7f9;color:#172132}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio.hero-module-1{--hero-accent:#286a96;--hero-light:40,106,150}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio.hero-module-2{--hero-accent:#187458;--hero-light:24,116,88}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio h1{color:#172132;text-shadow:none}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio h1 em{color:var(--hero-accent);background:linear-gradient(110deg,#344158,var(--hero-accent));background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-copy>p{color:#42516a}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-copy .rvx-hero-note{color:#526178}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-actions .primary{background:var(--hero-accent);border-color:var(--hero-accent);color:#fff;box-shadow:0 7px 22px rgba(var(--hero-light),.18)}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-actions .secondary{color:#253249;background:#ffffffbd;border-color:#a9b7ca}
+html[data-theme=light] body .rvx-page--immersive .carpan-cinema-shade{background:linear-gradient(90deg,#f6f7f9f5 0%,#f6f7f9e3 23%,#f6f7f980 43%,#f6f7f900 66%),linear-gradient(0deg,#f6f7f9 0%,#f6f7f900 23%,#f6f7f900 80%,#f6f7f980)}
+html[data-theme=light] body .rvx-page--immersive .carpan-cinema-aura{mix-blend-mode:multiply;opacity:.35}
+html[data-theme=light] body .rvx-page--immersive .carpan-cinema-trails{stroke:var(--hero-accent);opacity:.33;filter:none}
+html[data-theme=light] body .rvx-page--immersive .carpan-cinema-particles i{box-shadow:none}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-controls button{color:#344158;background:#ffffffe0;border-color:#bdc8d8}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-controls .rvx-module-control{color:#526178;background:transparent;border-color:transparent}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-controls .is-active{color:var(--hero-accent);background:rgba(var(--hero-light),.1);border-color:rgba(var(--hero-light),.35)}
+html[data-theme=light] body .rvx-page--immersive .rvx-hero-platform{color:#526178}
+@media(max-width:760px){html[data-theme=light] body .rvx-page--immersive .carpan-cinema-shade{background:linear-gradient(180deg,#f6f7f9 0%,#f6f7f9 40%,#f6f7f9e0 51%,#f6f7f900 71%,#f6f7f900 85%,#f6f7f9 98%)}}
+@media(max-width:760px){html[data-theme=light] body .rvx-page--immersive .rvx-hero--studio .rvx-hero-copy .rvx-hero-note{background:#f6f7f9e8;border-radius:7px;padding:5px 7px;width:fit-content;max-width:100%;line-height:1.5}}
+html[data-theme=light] body .rvx-page .rvx-nav .carpan-product-trigger{color:#344158}
+html[data-theme=light] body .rvx-page .rvx-nav .carpan-product-trigger:hover{color:#172132}
+html[data-theme=light] body .rvx-page .rvx-nav .carpan-signin-button{background:#fff;border-color:#cbd6e4;color:#172132}
+html[data-theme=light] body .rvx-page .rvx-nav .carpan-signin-button:hover{background:#edf2f8;border-color:#aebdd0}
+
+/* Light surfaces and ink for every product card, including their workflow illustrations. */
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial{color:#172132}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-products-heading h2 em{color:#526178}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-products-heading>p,.rvx-kicker,.rvx-product-top,.rvx-product-story>p,.rvx-product-capabilities span){color:#526178}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card{--product-accent:#6550b6;background:linear-gradient(145deg,#fff,#f8f9fc 70%);border-color:#dce3ed;box-shadow:0 12px 30px #263b5c0d}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .product-terminal{--product-accent:#245b8b}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .product-community{--product-accent:#287455}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card:hover{border-color:#aebdd0;box-shadow:0 16px 35px #263b5c14}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-product-card h3,.rvx-product-open,.rvx-product-open:hover){color:#172132}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-capabilities span{border-color:#cbd6e4}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open>svg{color:var(--product-accent);background:#edf1f7;border-color:#cbd6e4}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open:hover>svg{background:#e4e9f2}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-finance-art,.rvx-terminal-art,.rvx-ecosystem-art){background:radial-gradient(ellipse at 50% 50%,#dbe6f682,transparent 70%),#f2f5fa;border-color:#dce3ed;color:#344158}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-art-caption,.rvx-art-caption span:last-child,.rvx-art-footnote){color:#526178}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-request-sheet,.rvx-proof-sheet,.rvx-match-sheet,.rvx-network-node,.rvx-research-dossier,.rvx-research-source,.rvx-research-source--proof){background:linear-gradient(140deg,#fff,#edf2f8);border-color:#c7d3e2;box-shadow:0 8px 20px #253c5b14;color:#344158}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-sheet-top,.rvx-match-sheet strong,.rvx-research-dossier strong,.rvx-research-source strong){color:#172132}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-sheet-description,.rvx-sheet-top b,.rvx-sheet-token,.rvx-sheet-evidence,.rvx-match-sheet small,.rvx-research-dossier small,.rvx-research-source small){color:#526178}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-sheet-token,.rvx-sheet-evidence){border-color:#dce3ed}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-sheet-lines i,.rvx-dossier-lines i){background:#b9c6d8}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-match-icon,.rvx-research-mark){color:var(--product-accent);border-color:#c9d4e1;background:#e9eff7}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-finance-connection i{background:#edf0f7;border-color:#9683c5}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-network-links path{stroke:#91a9bf}
+
+/* Home cards and links use the same pale materials as the rest of light mode. */
+html[data-theme=light] body .rvx-home-content--premium .rvx-project-cover{background:#edf2f8!important;border-color:#dce3ed;color:#344158}
+html[data-theme=light] body .rvx-home-content--premium .rvx-project-cover>span:not(.eco-logo){color:#526178}
+html[data-theme=light] body .rvx-home-content--premium .rvx-project-content>div>span{color:#526178}
+html[data-theme=light] body .rvx-home-content--premium .rvx-empty{background:#fff;border-color:#dce3ed;color:#526178;box-shadow:0 8px 25px #2439560a}
+html[data-theme=light] body .rvx-home-content--premium .rvx-section-head>a:hover{background:#e5ebf4;color:#172132}
+html[data-theme=light] body .rvx-home-content--premium .rvx-steps b{background:#edf2f8;color:#344158;border-color:#cbd6e4;box-shadow:none}
+html[data-theme=light] body .rvx-home-content--premium .carpan-accounting-screen{background:#e8edf5;border-color:#c4d0df;box-shadow:8px 10px 0 -5px #d4dce8,0 22px 38px #263b5c25}
+html[data-theme=light] body .rvx-home-content--premium .carpan-accounting-screen:after{background:linear-gradient(100deg,#ffffff20,transparent 60%)}
+html[data-theme=light] body .rvx-home-content--premium .carpan-accounting-media img{filter:brightness(.95) saturate(.9);opacity:1}
+html[data-theme=light] body .rvx-home-content--premium .carpan-accounting-media:after{background:#52617830}
+html[data-theme=light] body .rvx-home-content--premium .carpan-accounting-copy>a small{color:#526178;border-color:#cbd6e4}
+html[data-theme=light] body .rvx-home-content--premium .rvx-join .rvx-button.primary:hover{background:#513b9f;border-color:#513b9f;color:#fff}
+html[data-theme=light] body .bridge-home-card{background:linear-gradient(115deg,#fff,#f4f7fb);border-color:#dce3ed;color:#172132}
+html[data-theme=light] body .bridge-home-card .bridge-network-icon{background:#fff;border-color:#dce3ed}
+html[data-theme=light] body .bridge-home-copy>a{color:#172132;background:#edf2f8;border-color:#cbd6e4}
+
+/* MotionSites-inspired editorial material: one quiet light surface system below the cinematic scene. */
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card{
+  background:linear-gradient(145deg,#fff 0%,#f9fafc 100%);
+  border-color:#d5dde8;
+  box-shadow:inset 0 1px 0 #fff,0 6px 22px #263b5c0a;
+  transition:border-color .24s ease,box-shadow .24s ease;
+}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-card:hover{
+  border-color:#aebdd0;
+  box-shadow:inset 0 1px 0 #fff,0 12px 32px #263b5c17;
+}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-story>p{
+  color:#45556c;line-height:1.72;max-width:39ch;
+}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-finance-art,.rvx-terminal-art,.rvx-ecosystem-art){
+  background:linear-gradient(145deg,#f1f4f9,#e9eef5);border-color:#d9e1eb;
+}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-request-sheet,.rvx-proof-sheet,.rvx-match-sheet,.rvx-network-node,.rvx-research-dossier,.rvx-research-source){
+  background:linear-gradient(155deg,#fff,#f7f9fc);border-color:#cbd6e4;
+  box-shadow:0 5px 16px #253c5b16,inset 0 1px 0 #fff;
+}
+html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open>svg{
+  transition:transform .24s cubic-bezier(.22,1,.36,1),background .24s ease,border-color .24s ease;
+}
+@media(hover:hover){
+  html[data-theme=light] body .rvx-home-content .rvx-products--editorial .rvx-product-open:hover>svg{transform:translate(2px,-2px)}
+}
+html[data-theme=light] body .rvx-home-content--premium :is(.rvx-project,.carpan-accounting-branch--editorial,.bridge-home-card,.rvx-join){
+  border-color:#d5dde8;box-shadow:inset 0 1px 0 #fff,0 6px 22px #263b5c0a;
+}
+html[data-theme=light] body .rvx-home-content--premium .bridge-home-copy>a{
+  min-height:44px;border-radius:999px;transition:background .24s ease,border-color .24s ease,color .24s ease;
+}
+html[data-theme=light] body .rvx-home-content--premium .bridge-home-copy>a:hover{background:#e5ebf4;border-color:#aebdd0}
+html[data-theme=light] body .rvx-home-content--premium .bridge-home-copy>a:focus-visible{outline:2px solid #6550b6;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){
+  html[data-theme=light] body .rvx-home-content .rvx-products--editorial :is(.rvx-product-card,.rvx-product-open>svg),
+  html[data-theme=light] body .rvx-home-content--premium .bridge-home-copy>a{transition:none}
+}

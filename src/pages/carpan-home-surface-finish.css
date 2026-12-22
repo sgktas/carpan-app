@@ -1,0 +1,83 @@
+/* Below-hero surfaces: layered panels and quiet interactive highlights. */
+html .rvx-page .rvx-home-content--premium .rvx-explore{padding-block:78px 86px}
+html .rvx-page .rvx-home-content--premium .rvx-section-head{margin-bottom:38px}
+html .rvx-page .rvx-home-content--premium .rvx-section-head h2,
+html .rvx-page .rvx-home-content--premium .rvx-how h2,
+html .rvx-page .rvx-home-content--premium .rvx-join h2{font-family:Manrope,'DM Sans',sans-serif;font-weight:600;letter-spacing:-.045em}
+html .rvx-page .rvx-home-content--premium .rvx-section-head h2{font-size:clamp(34px,3.7vw,52px)}
+html .rvx-page .rvx-home-content--premium .rvx-section-head>a{border-radius:999px;min-height:46px;padding:12px 19px;transition:background .24s,border-color .24s,transform .24s}
+html .rvx-page .rvx-home-content--premium .rvx-project{border-radius:22px;background:linear-gradient(145deg,#1b1a23,#111117);border-color:#ffffff25;box-shadow:0 16px 35px #0003;transition:border-color .24s,box-shadow .24s,transform .24s}
+html .rvx-page .rvx-home-content--premium .rvx-project-cover{height:190px;min-height:190px;background:radial-gradient(ellipse at 50% 55%,#a996e41d,transparent 60%),linear-gradient(145deg,#1d1c28,#101116);border-color:#ffffff12}
+html .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-1{background:radial-gradient(ellipse at 50% 55%,#93c8e61d,transparent 60%),linear-gradient(145deg,#1a2029,#101116)}
+html .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-2{background:radial-gradient(ellipse at 50% 55%,#a5ddc01c,transparent 60%),linear-gradient(145deg,#1b2422,#101116)}
+html .rvx-page .rvx-home-content--premium .rvx-project-cover .eco-logo{width:76px;height:76px;min-width:76px;border-radius:20px}
+html .rvx-page .rvx-home-content--premium .rvx-project-content h3{font-family:Manrope,'DM Sans',sans-serif;font-weight:600;letter-spacing:-.035em}
+html .rvx-page .rvx-home-content--premium .rvx-project-content p{font-size:14px;line-height:1.7}
+html .rvx-page .rvx-home-content--premium .rvx-how{padding-block:92px;gap:clamp(42px,6vw,90px)}
+html .rvx-page .rvx-home-content--premium .rvx-steps{gap:10px}
+html .rvx-page .rvx-home-content--premium .rvx-steps:before{display:none}
+html .rvx-page .rvx-home-content--premium .rvx-steps article,
+html .rvx-page .rvx-home-content--premium .rvx-steps article:last-child{min-height:0;padding:22px 24px 22px 86px;border:1px solid #ffffff1c;border-radius:18px;background:linear-gradient(130deg,#1b1c24,#111218)}
+html .rvx-page .rvx-home-content--premium .rvx-steps b{top:22px;left:24px;background:#262231;border-color:#b4a4db55;color:#dbd2f1}
+html .rvx-page .rvx-home-content--premium .rvx-steps h3{font-family:Manrope,'DM Sans',sans-serif;font-weight:600;font-size:20px;margin:3px 0 8px}
+html .rvx-page .rvx-home-content--premium .rvx-steps p{font-size:14px;line-height:1.7}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-branch--editorial{border-radius:24px;background:radial-gradient(ellipse at 25% 60%,#9d83d721,transparent 45%),linear-gradient(135deg,#1a1922,#101116);border-color:#ffffff20}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-copy h2{font-family:Manrope,'DM Sans',sans-serif;font-weight:600;font-size:clamp(30px,3vw,42px);letter-spacing:-.045em}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-copy p{font-size:14px;line-height:1.75}
+html .rvx-page .rvx-home-content--premium .rvx-join{border-radius:24px;background:radial-gradient(ellipse at 100% 0%,#b6a0ed25,transparent 55%),linear-gradient(130deg,#1d1b27,#111217);border-color:#ffffff29}
+html .rvx-page .rvx-home-content--premium .rvx-join .rvx-button.primary{border-radius:999px;padding-inline:25px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){html .rvx-page .rvx-home-content--premium .rvx-project:hover{transform:translateY(-4px);border-color:#b4a9d566;box-shadow:0 22px 46px #0004}html .rvx-page .rvx-home-content--premium .rvx-section-head>a:hover{transform:translateY(-2px)}}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project{background:linear-gradient(145deg,#fff,#f5f6fa);border-color:#d8dfeb;box-shadow:0 12px 32px #263b5c10}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project-cover{background:radial-gradient(ellipse at 50% 55%,#bba9e742,transparent 65%),#eef2f8!important;border-color:#dce3ed}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-1{background:radial-gradient(ellipse at 50% 55%,#9ac5e83d,transparent 65%),#eef2f8!important}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-2{background:radial-gradient(ellipse at 50% 55%,#9fd2b73d,transparent 65%),#eef2f8!important}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-steps article{background:linear-gradient(130deg,#fff,#f3f5fa);border-color:#d8e0eb;box-shadow:0 8px 25px #263b5c0a}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-steps b{background:#eeeafa;color:#493c78;border-color:#c9bddf}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .carpan-accounting-branch--editorial{background:radial-gradient(ellipse at 25% 60%,#ded5f455,transparent 45%),linear-gradient(135deg,#fff,#f3f5fa);border-color:#d8e0eb}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-join{background:radial-gradient(ellipse at 100% 0%,#dcd2f45c,transparent 55%),linear-gradient(130deg,#fff,#f3f5fa);border-color:#d8e0eb}
+@media(max-width:760px){html .rvx-page .rvx-home-content--premium .rvx-explore{padding-block:50px 55px}html .rvx-page .rvx-home-content--premium .rvx-section-head h2{font-size:33px}html .rvx-page .rvx-home-content--premium .rvx-project-cover{height:100%;min-height:185px}html .rvx-page .rvx-home-content--premium .rvx-project-cover .eco-logo{width:48px;height:48px;min-width:48px;border-radius:12px}html .rvx-page .rvx-home-content--premium .rvx-how{padding-block:58px;gap:32px}html .rvx-page .rvx-home-content--premium .rvx-steps article,html .rvx-page .rvx-home-content--premium .rvx-steps article:last-child{padding:20px 18px 20px 72px}html .rvx-page .rvx-home-content--premium .rvx-steps b{left:16px;top:20px}html .rvx-page .rvx-home-content--premium .rvx-steps p{font-size:13px}}
+@media(prefers-reduced-motion:reduce){html .rvx-page .rvx-home-content--premium :is(.rvx-project,.rvx-section-head>a){transition:none}}
+
+/* Studio-inspired editorial rhythm. The hero and all product routes stay intact. */
+html .rvx-page .rvx-home-content--premium .rvx-explore{padding-block:clamp(74px,8vw,120px);border-top:1px solid #ffffff20}
+html .rvx-page .rvx-home-content--premium .rvx-section-head{align-items:end;gap:28px;margin-bottom:46px}
+html .rvx-page .rvx-home-content--premium .rvx-section-head h2{max-width:850px;font:600 clamp(38px,4.7vw,68px)/1.04 Manrope,'DM Sans',sans-serif;letter-spacing:-.055em;margin:20px 0}
+html .rvx-page .rvx-home-content--premium .rvx-section-head p{font-size:16px;line-height:1.7;color:#b8b6c2}
+html .rvx-page .rvx-home-content--premium .rvx-section-head>a{min-height:50px;padding:13px 22px;border-radius:999px;background:#f2f5f3;color:#14151a;border-color:#f2f5f3;font-size:13px;font-weight:600}
+html .rvx-page .rvx-home-content--premium .rvx-section-head>a:hover{background:#d8f4e6;color:#10261d;border-color:#d8f4e6}
+html .rvx-page .rvx-home-content--premium .rvx-project-grid{gap:0;border-block:1px solid #ffffff26}
+html .rvx-page .rvx-home-content--premium .rvx-project{border:0;border-radius:0;background:transparent;box-shadow:none;transition:background .25s ease}
+html .rvx-page .rvx-home-content--premium .rvx-project+.rvx-project{border-left:1px solid #ffffff26}
+html .rvx-page .rvx-home-content--premium .rvx-project-cover,html .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-1,html .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-2{height:220px;min-height:220px;background:radial-gradient(ellipse at 50% 55%,#c6b1ed14,transparent 65%);border-bottom:1px solid #ffffff14}
+html .rvx-page .rvx-home-content--premium .rvx-project-cover .eco-logo{width:88px;height:88px;min-width:88px;border-radius:22px}
+html .rvx-page .rvx-home-content--premium .rvx-project-content{padding:30px 30px 34px}
+html .rvx-page .rvx-home-content--premium .rvx-project-content h3{font-size:25px}
+html .rvx-page .rvx-home-content--premium .rvx-project-content p{font-size:14px;line-height:1.75;min-height:4.9em}
+html .rvx-page .rvx-home-content--premium .rvx-project-content>div{font-size:12px;border-color:#ffffff1a}
+html .rvx-page .rvx-home-content--premium .rvx-project-content :is(a,button){font-size:13px}
+html .rvx-page .rvx-home-content--premium .rvx-how{padding-block:clamp(80px,8vw,120px);border-top:1px solid #ffffff20}
+html .rvx-page .rvx-home-content--premium .rvx-how h2{font-size:clamp(38px,4.4vw,64px);line-height:1.06;letter-spacing:-.055em}
+html .rvx-page .rvx-home-content--premium .rvx-steps{gap:0;border-block:1px solid #ffffff26}
+html .rvx-page .rvx-home-content--premium .rvx-steps article,html .rvx-page .rvx-home-content--premium .rvx-steps article:last-child{padding:28px 22px 28px 75px;border:0;border-radius:0;background:transparent;box-shadow:none}
+html .rvx-page .rvx-home-content--premium .rvx-steps article+article{border-top:1px solid #ffffff20}
+html .rvx-page .rvx-home-content--premium .rvx-steps b{top:28px;left:0;width:46px;height:46px;border-radius:50%;border-color:#c5b4ef66;background:#bba5f016;color:#dcd0f8}
+html .rvx-page .rvx-home-content--premium .rvx-steps h3{font-size:22px}
+html .rvx-page .rvx-home-content--premium .rvx-steps p{font-size:15px;line-height:1.7}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-branch--editorial{gap:clamp(36px,6vw,90px);padding:clamp(30px,4vw,58px);border-radius:28px;background:radial-gradient(ellipse at 20% 50%,#ab9ad626,transparent 50%),linear-gradient(140deg,#1d1b26,#101016)}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-copy h2{font-size:clamp(35px,4vw,55px);line-height:1.08}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-copy p{font-size:15px}
+html .rvx-page .rvx-home-content--premium .carpan-accounting-copy>a{display:inline-flex;align-items:center;min-height:48px;padding:12px 18px;border:1px solid #ffffff40;border-radius:999px;color:#f3f4f7!important}
+html .rvx-page .rvx-home-content--premium .rvx-join{padding:clamp(42px,5vw,72px);border-radius:28px;background:radial-gradient(ellipse at 85% 15%,#b3a0e52d,transparent 55%),#17151f}
+html .rvx-page .rvx-home-content--premium .rvx-join h2{font-size:clamp(38px,4.2vw,60px);line-height:1.06}
+html .rvx-page .rvx-home-content--premium .rvx-join p{font-size:15px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){html .rvx-page .rvx-home-content--premium .rvx-project:hover{transform:none;background:#ffffff0b;box-shadow:none}}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium :is(.rvx-explore,.rvx-how,.rvx-project-grid,.rvx-steps){border-color:#cdd5df}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project{background:transparent;box-shadow:none}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project+.rvx-project,html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-steps article+article{border-color:#cdd5df}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project-cover,html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-1,html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project-cover.cover-2{background:radial-gradient(ellipse at 50% 55%,#d9d0eb88,transparent 68%)!important;border-color:#dde3eb}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-steps article{background:transparent;box-shadow:none}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-section-head p{color:#526178}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-section-head>a{background:#1c2d29;border-color:#1c2d29;color:#fff}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .carpan-accounting-branch--editorial,html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-join{background:radial-gradient(ellipse at 20% 50%,#e0d9f07a,transparent 50%),#f8f9fc;border-color:#d8e0eb}
+html[data-theme=light] body .rvx-page .rvx-home-content--premium .carpan-accounting-copy>a{color:#394571!important;border-color:#acb8ca}
+@media(max-width:760px){html .rvx-page .rvx-home-content--premium .rvx-explore{padding-block:62px}html .rvx-page .rvx-home-content--premium .rvx-section-head h2{font-size:38px}html .rvx-page .rvx-home-content--premium .rvx-project-grid{grid-template-columns:1fr}html .rvx-page .rvx-home-content--premium .rvx-project{display:grid;grid-template-columns:96px minmax(0,1fr)}html .rvx-page .rvx-home-content--premium .rvx-project+.rvx-project,html[data-theme=light] body .rvx-page .rvx-home-content--premium .rvx-project+.rvx-project{border-left:0;border-top:1px solid var(--border)}html .rvx-page .rvx-home-content--premium .rvx-project-cover{height:100%;min-height:185px;border-bottom:0;border-right:1px solid #ffffff18}html .rvx-page .rvx-home-content--premium .rvx-project-cover .eco-logo{width:48px;height:48px;min-width:48px}html .rvx-page .rvx-home-content--premium .rvx-project-content{padding:24px 18px}html .rvx-page .rvx-home-content--premium .rvx-project-content h3{font-size:20px}html .rvx-page .rvx-home-content--premium .rvx-project-content p{min-height:0;font-size:13px}html .rvx-page .rvx-home-content--premium .rvx-how{padding-block:65px}html .rvx-page .rvx-home-content--premium .rvx-how h2{font-size:38px}html .rvx-page .rvx-home-content--premium .rvx-steps article,html .rvx-page .rvx-home-content--premium .rvx-steps article:last-child{padding:22px 4px 22px 60px}html .rvx-page .rvx-home-content--premium .rvx-steps b{top:22px;left:0;width:40px;height:40px}html .rvx-page .rvx-home-content--premium .carpan-accounting-branch--editorial{padding:25px}html .rvx-page .rvx-home-content--premium .rvx-join{padding:36px 26px}}

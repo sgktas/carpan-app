@@ -689,6 +689,16 @@
   color: #949d98;
 }
 
+/* Older account pages remain accessible directly; apply the light palette there too. */
+html[data-theme=light] .carpan-social-intro .cp-page-header p{color:#526178!important}
+html[data-theme=light] .carpan-social-page :is(.carpan-social-card,.carpan-social-entitlement,.carpan-project-card),
+html[data-theme=light] .carpan-social-dialog .carpan-social-dialog-panel{background:linear-gradient(145deg,#fff,#f8f9fc);border-color:#d5dfea!important;box-shadow:0 8px 28px #2439560a;color:#172132}
+html[data-theme=light] .carpan-social-page .carpan-social-stat{background:#f5f8fc!important}
+html[data-theme=light] .carpan-social-page .carpan-project-card:hover{border-color:#a7bed9!important;box-shadow:0 12px 30px #24395614}
+html[data-theme=light] .carpan-social-page .carpan-project-card>button{color:#344158!important}
+html[data-theme=light] :is(.carpan-social-page,.carpan-social-dialog) :is(input:not([type=checkbox]),select,textarea){background:#f8fafd!important;border-color:#bcc9da!important;color:#172132!important;box-shadow:none;color-scheme:light}
+html[data-theme=light] :is(.carpan-social-page,.carpan-social-dialog) :is(input,textarea)::placeholder{color:#63728a}
+
 .carpan-social-page .cp-button--primary,
 .carpan-social-dialog .cp-button--primary {
   border-color: #a0f2d3;

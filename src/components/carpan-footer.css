@@ -96,6 +96,16 @@ html .carpan-footer--refined .carpan-footer-bottom {
 html .carpan-footer--refined .carpan-footer-bottom .carpan-footer-legal { gap: 20px; }
 html .carpan-footer--refined .carpan-footer-bottom .carpan-footer-legal a { color: #aeb0b9; }
 html .carpan-footer--refined a:hover { color: #fff; }
+/* Light theme must override the refined footer's own dark palette. */
+html[data-theme=light] footer.carpan-footer.carpan-footer--refined{background:#f4f6fa;color:#526178;border-color:#dce3ed}
+html[data-theme=light] .carpan-footer--refined .carpan-footer-brand{color:#172132!important}
+html[data-theme=light] .carpan-footer--refined .carpan-footer-grid nav[data-workspace] h3,
+html[data-theme=light] .carpan-footer--refined .carpan-footer-grid nav h3{color:#172132}
+html[data-theme=light] .carpan-footer--refined :is(.carpan-footer-intro>.carpan-footer-tagline,.carpan-footer-intro>.carpan-footer-description,.carpan-footer-grid nav a,.carpan-footer-grid nav p,.carpan-footer-grid nav p span,.carpan-footer-chain,.carpan-footer-bottom,.carpan-footer-bottom .carpan-footer-legal a){color:#526178}
+html[data-theme=light] .carpan-footer--refined .carpan-footer-bottom{border-color:#dce3ed}
+html[data-theme=light] .carpan-footer--refined .carpan-footer-connections .carpan-footer-icon,
+html[data-theme=light] .carpan-footer--refined .carpan-footer-connections .carpan-footer-icon.is-mail{background:#fff;border-color:#cbd6e4;color:#344158}
+html[data-theme=light] .carpan-footer--refined :is(a,.carpan-footer-connections .carpan-footer-icon):hover{color:#513b9f}
 html .carpan-footer--refined :is(a,button):focus-visible {
   outline: 2px solid #c8cad1;
   outline-offset: 4px;

@@ -2,6 +2,7 @@
 import { t } from '../i18n/index';
 import { ArrowDownLeft, ArrowUpRight, Check, FileText, GitBranch, Link2, Search, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import SpotlightCard from './react-bits/SpotlightCard';
 import './product-cards.css';
 
 /** Workflow illustrations only: no invented balances, records or live activity. */
@@ -9,13 +10,11 @@ export function ProductCards() {
   return <section className="rvx-products rvx-products--editorial" aria-labelledby="carpan-products-title">
     <div className="rvx-products-heading"><div><span className="rvx-kicker">{t('BİR HESAP. ÜÇ ÇALIŞMA ALANI.')}</span><h2 id="carpan-products-title">{t('Arc’ta ne yapmak')}<br/><em>{t('istiyorsun?')}</em></h2></div><p>{t('Ödemelerini düzenle, zinciri araştır, Arc ekosistemini keşfet. İhtiyacın olan yerden başla.')}</p></div>
     <div className="rvx-product-grid">
-      <article className="rvx-product-card product-finance">
+      <SpotlightCard role="article" className="rvx-product-card product-finance" spotlightColor="#b8a2ff" intensity={0.1} borderGlow={0.2} proximity={0} flare={false}>
         <div className="rvx-product-story">
           <div className="rvx-product-top"><span>{t('Finans')}</span><Wallet size={19}/></div>
           <h3>{t('USDC’nin')}<br/>{t('hesabını tut.')}</h3>
           <p>{t('Giriş ve çıkışlarını incele. Tahsilat taleplerini gelen ödemeyle eşleştir.')}</p>
-          <div className="rvx-product-capabilities"><span>{t('Tahsilatlar')}</span><span>{t('Nakit akışı')}</span><span>{t('USDC köprüsü')}</span></div>
-          <Link className="rvx-product-open" to="/finance">{t('Finans çalışma alanı')}<ArrowUpRight size={19}/></Link>
         </div>
         <div className="rvx-workflow-art rvx-finance-art" role="img" aria-label={t('Tahsilat akışı şeması')}>
           <div className="rvx-art-caption"><span>{t('TAHSİLAT AKIŞI')}</span><span>{t('ŞEMA')}</span></div>
@@ -24,8 +23,9 @@ export function ProductCards() {
           <div className="rvx-proof-sheet"><div className="rvx-sheet-top"><ArrowDownLeft size={19}/><span>{t('Arc işlem kanıtı')}</span><b>02</b></div><span className="rvx-sheet-description">{t('Alıcı · USDC · işlem ücreti')}</span><div className="rvx-proof-code" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><div className="rvx-sheet-evidence"><ShieldCheck size={17}/><span>{t('Kanıtı doğrula.')}</span></div></div>
           <div className="rvx-match-sheet"><span className="rvx-match-icon"><Check size={18}/></span><div><small>03</small><strong>{t('İncele ve faturayla eşleştir')}</strong></div></div>
         </div>
-      </article>
-      <article className="rvx-product-card product-terminal">
+        <div className="rvx-product-bottom"><div className="rvx-product-capabilities"><span>{t('Tahsilatlar')}</span><span>{t('Nakit akışı')}</span><span>{t('USDC köprüsü')}</span></div><Link className="rvx-product-open" to="/finance">{t('Finans çalışma alanı')}<ArrowUpRight size={19}/></Link></div>
+      </SpotlightCard>
+      <SpotlightCard role="article" className="rvx-product-card product-terminal" spotlightColor="#9ac8ed" intensity={0.1} borderGlow={0.2} proximity={0} flare={false}>
         <div className="rvx-product-story">
           <div className="rvx-product-top"><span>{t('Terminal')}</span><Search size={19}/></div>
           <h3>{t('Bir hareketten')}<br/>{t('izini sür.')}</h3>
@@ -41,8 +41,8 @@ export function ProductCards() {
           <div className="rvx-art-footnote"><GitBranch size={15}/>{t('Akışı aç, zincir kanıtına ulaş')}</div>
         </div>
         <div className="rvx-product-bottom"><div className="rvx-product-capabilities"><span>{t('Transferler')}</span><span>{t('Akış haritası')}</span><span>{t('Alarmlar')}</span></div><Link className="rvx-product-open" to="/arc">{t('Terminali keşfet')}<ArrowUpRight size={19}/></Link></div>
-      </article>
-      <article className="rvx-product-card product-community">
+      </SpotlightCard>
+      <SpotlightCard role="article" className="rvx-product-card product-community" spotlightColor="#9ed6bd" intensity={0.1} borderGlow={0.2} proximity={0} flare={false}>
         <div className="rvx-product-story">
           <div className="rvx-product-top"><span>{t('Ecosystem')}</span><Users size={19}/></div>
           <h3>{t('Projeyi tanı.')}<br/>{t('Kanıtına ulaş.')}</h3>
@@ -56,7 +56,7 @@ export function ProductCards() {
           <div className="rvx-research-source rvx-research-source--proof"><ShieldCheck size={18}/><div><strong>{t('Resmî kaynaklar · Arc adresleri')}</strong><small>{t('Projeyi kaydet, Terminal’de araştır')}</small></div><ArrowUpRight size={16}/></div>
         </div>
         <div className="rvx-product-bottom"><div className="rvx-product-capabilities"><span>{t('Projeler')}</span><span>{t('Tokenlar')}</span><span>{t('Takip listesi')}</span></div><Link className="rvx-product-open" to="/ecosystem">{t('Ekosistemi keşfet')}<ArrowUpRight size={19}/></Link></div>
-      </article>
+      </SpotlightCard>
     </div>
   </section>;
 }

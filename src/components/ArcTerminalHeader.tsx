@@ -17,8 +17,8 @@ export function ArcTerminalHeader({active='overview'}:{active?:string}) {
   const triggerRef=useRef<HTMLButtonElement>(null);
   const {t}=useI18n();
   const location=useLocation();
-  const overviewModule=['about','api','account','dashboard'].includes(active);
-  const financeModule=active==='finance'||active==='bridge'||active==='collections'||active==='invoices';
+  const overviewModule=['about','api','account','dashboard','bridge'].includes(active);
+  const financeModule=active==='finance'||active==='collections'||active==='invoices';
   const ecosystemModule=location.pathname.startsWith('/ecosystem')||location.pathname.startsWith('/onchain/projects');
   const communityModule=ecosystemModule||['/projects','/referral-center','/my-links','/participations','/incoming'].includes(location.pathname);
   const terminalModule=!(overviewModule||ecosystemModule||communityModule||financeModule);
@@ -36,7 +36,7 @@ export function ArcTerminalHeader({active='overview'}:{active?:string}) {
   <header className="at-header" data-module={financeModule?'finance':communityModule?'social':['dashboard','account'].includes(active)?'account':'terminal'}>
     <CarpanHomeLink className="at-brand" aria-label={BRAND.name}><CarpanEmblem size={30}/><span><strong>{BRAND.wordmark}</strong></span></CarpanHomeLink>
     <nav className="at-navigation" aria-label={overviewModule||ecosystemModule?t("Carpan çalışma alanları"):communityModule?t("Ekosistem modülleri"):financeModule?t("Finans modülleri"):t("Terminal modülleri")}>
-      {overviewModule||ecosystemModule?<><Link to="/finance">{t("Finans")}</Link><Link to="/arc">{t("Terminal")}</Link><Link to="/ecosystem" aria-current={ecosystemModule?'page':undefined}>{t("Ecosystem")}</Link><Link to="/developers" aria-current={active==='api'?'page':undefined}>API</Link></>:communityModule?<>
+      {overviewModule||ecosystemModule?<><Link to="/finance">{t("Finans")}</Link><Link to="/arc">{t("Terminal")}</Link><Link to="/ecosystem" aria-current={ecosystemModule?'page':undefined}>{t("Ecosystem")}</Link><Link to="/bridge" aria-current={active==='bridge'?'page':undefined}>{t("Köprü")}</Link><Link to="/developers" aria-current={active==='api'?'page':undefined}>API</Link></>:communityModule?<>
         <Link to="/ecosystem" aria-current={location.pathname.startsWith('/ecosystem')?'page':undefined}>{t('Ecosystem')}</Link>
         <Link to="/referral-center" aria-current={location.pathname==='/referral-center'?'page':undefined}>{t('Referans merkezi')}</Link>
         <Link to="/my-links" aria-current={location.pathname==='/my-links'?'page':undefined}>{t('Kartlarım')}</Link>
@@ -44,7 +44,7 @@ export function ArcTerminalHeader({active='overview'}:{active?:string}) {
       </>:financeModule?<>
         <Link to="/finance" aria-current={active==='finance'?'page':undefined}>{t('Finans paneli')}</Link>
         <Link to="/finance/collections" aria-current={active==='collections'||active==='invoices'?'page':undefined}>{t('Tahsilatlar')}</Link>
-        <Link to="/arc?view=bridge&environment=mainnet" aria-current={active==='bridge'?'page':undefined}>{t('USDC köprüsü')}</Link>
+        <Link to="/bridge">{t('USDC köprüsü')}</Link>
       </>:<TerminalGroupLinks active={active}/>}
     </nav>
     <button ref={triggerRef} type="button" className="at-header-search" aria-haspopup="dialog" aria-label={t('Komut paleti')} onClick={()=>setPaletteOpen(true)}><Search size={16}/><span>{t('Adres, işlem, blok veya token ara')}</span><kbd>/</kbd></button>

@@ -77,3 +77,15 @@
 .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-event-main small,.arc-contract-event time){color:#a8bbcf}
 .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-event>svg{color:#98caea}
 @media(prefers-reduced-motion:reduce){.arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-actions button,.arc-contract-event){transition:none}}
+
+/* Contract details use the same light palette as Terminal. */
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-hero{background:linear-gradient(130deg,#fff,#f1f6fb);border-color:#d1deeb;box-shadow:0 8px 28px #2038500a}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-hero>.arc-radar-kicker,.arc-contract-address-line,.arc-contract-context,.arc-contract-panel dt,.arc-contract-event-main small,.arc-contract-event time){color:#526178}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-address-line>a{background:#e8f1fb;border-color:#c5d8eb;color:#275b89!important}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-panel,.arc-contract-activity,.arc-contract-project){background:#fff;border-color:#d4deea;box-shadow:0 8px 28px #20385008}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-panel h2,.arc-contract-activity h2,.arc-contract-panel dd,.arc-contract-project strong,.arc-contract-event){color:#172132}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-panel dd a{color:#315c9a!important}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-pill{background:#edf2f8;border-color:#cbd6e4;color:#42546e}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 :is(.arc-contract-actions button.is-following,.arc-contract-pill.verified){background:#e8f7f0;border-color:#a9d8c1;color:#136b48}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-event{border-color:#dce4ee}
+html[data-theme=light] .arc-contract-page.aw-terminal.aw-terminal-v3 .arc-contract-event-icon{background:#eaf2fc;border-color:#c5d8ee;color:#315e99}

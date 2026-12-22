@@ -212,6 +212,19 @@ html .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eu-subs
 html .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eu-notifications article { background:#05060840; border-color:#ffffff15; }
 html .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eu-notifications article.unread { border-left-color:var(--ws-action); }
 
+/* Project research, announcements and market controls on light surfaces. */
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.eco-overview-copy,.ecp-project-bottom .ecp-project-research){color:#344158}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.eco-arc-context,.eco-evidence-panel .eco-address,.eu-funding-round,.eu-subscriptions article,.eu-notifications article,.em-chart-preview,.em-token-proof code){background:#f4f7fb;border-color:#d7e1ed;box-shadow:none}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eco-evidence-panel .eco-address code{background:#fff;border-color:#d7e1ed;color:#42546e}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.eco-address .eco-terminal-link,.eco-next-step>div a,.em-feature-aside .em-button){background:#edf2f8;border-color:#c6d3e3;color:#234c7c}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.ecp-view-controls button[aria-pressed=true],.eu-kind-filters button[aria-pressed=true]){background:#e8f0fc;border-color:#a7c2e1;color:#274f7f}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.eco-stage.mainnet,.eu-update.active .eu-state){background:#e8f7f0;border-color:#a9d8c1;color:#136b48}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eco-stage.announced{background:#fff5e6;border-color:#ead0a2;color:#805309}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eco-error{background:#fff0f2;border-color:#e6b8c0;color:#8c2133}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.eu-date-rail,.eco-capabilities span,.eco-source-number,.eu-milestone-marker){background:#f4f7fb;border-color:#d7e1ed}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem :is(.eu-update-footer,.eu-date-rail,.eco-sources-panel .eco-source,.eu-upcoming-compact .eu-update,.em-chart-toolbar){border-color:#dce4ee}
+html[data-theme=light] .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .eu-milestone:not(:last-child)::after{background:#d7e1ed}
+
 @media(min-width:1550px) {
   html .carpan-data-workspace.aw-terminal.aw-terminal-v3.carpan-ecosystem .ecp-project-grid.directory { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
