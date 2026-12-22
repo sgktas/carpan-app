@@ -71,7 +71,7 @@ export function LiveStatsStrip({live}:{live:ArcLive}){
   <div className="th-network" title="Arc Mainnet"><img src="/images/networks/arc-network.svg" alt="" width="34" height="34"/><span><b>Arc</b><small>Mainnet</small></span></div>
   <dl>{facts.map(([label,value,Icon])=><div key={label}><dt><Icon size={13} aria-hidden="true"/>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
   <div className="th-strip-state">
-   <span className={`at-live-state${paused?' is-paused':''}`}><i/>{state}{data&&!paused?` · ${Math.round(data.liveMs/1000)} sn`:''}</span>
+   <span className={`at-live-state${paused?' is-paused':''}`}><i/>{state}{data&&!paused?` · ${t('{0} sn',[Math.round(data.liveMs/1000)])}`:''}</span>
    <button type="button" aria-label={paused?t('Canlı akışı sürdür'):t('Canlı akışı duraklat')} aria-pressed={paused} onClick={()=>setPaused(p=>!p)}>{paused?<Play size={15}/>:<Pause size={15}/>}</button>
   </div>
  </div>;
