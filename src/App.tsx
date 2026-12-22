@@ -7,7 +7,16 @@ import { Layout } from './components/Layout';
 import { CarpanFooter } from './components/CarpanFooter';
 import { CarpanLoginProvider } from './components/CarpanLogin';
 import { RouteScroll } from './components/RouteScroll';
-import { CarpanLandingPage } from './pages/CarpanLandingPage';
+// Shared styles that used to arrive with the landing page; other pages still rely on their load order.
+import './pages/refvox-landing.css';
+import './pages/carpan-hero.css';
+import './pages/carpan-immersive.css';
+import './pages/carpan-home-editorial.css';
+import './pages/carpan-landing-light.css';
+import './pages/carpan-react-bits-revision.css';
+import './pages/carpan-home-surface-finish.css';
+import { entryRedirect } from './home-entry';
+import { parseReferralIntent, rememberReferralIntent } from './referral-intent';
 import {CarpanLoadingOverlay, CarpanPageLoading} from './components/CarpanLoadingOverlay';
 import {withPageLoading} from './hooks/usePageLoading';
 const pageLazy: typeof React.lazy = factory => React.lazy(() => Promise.resolve().then(() => withPageLoading(factory)));
@@ -35,13 +44,13 @@ const ArcContractPage = pageLazy(() => import('./pages/ArcContractPage').then(m 
 const ArcAddressPage = pageLazy(() => import('./pages/ArcWalletPage').then(m => ({ default: m.ArcWalletPage })));
 
 const EcosystemPage = pageLazy(() => import('./pages/EcosystemPage').then(m => ({ default: m.EcosystemPage })));
-function ArcEntryRoute() {
+function TerminalEntryRoute() {
   const location = useLocation();
-  const paymentRequest = new URLSearchParams(location.search);
-  if (paymentRequest.has('to') && paymentRequest.has('amount')) {
-    return <Navigate to={`/arc/tools${location.search}`} replace />;
-  }
-  return <ArcRadarPage />;
+  const { user } = React.useContext(AuthContext)!;
+  const referral = parseReferralIntent(location.search);
+  React.useEffect(() => { rememberReferralIntent(referral); }, [referral?.projectId, referral?.linkId]);
+  const target = entryRedirect(location.search, location.hash, Boolean(user));
+  return target ? <Navigate to={target} replace /> : <ArcRadarPage />;
 }
 
 function LegacyAccountRoute(){
@@ -76,7 +85,7 @@ export default function App() {
         <CarpanLoginProvider>
         <Suspense fallback={<CarpanPageLoading/>}>
         <Routes>
-          <Route path="/" element={<CarpanLandingPage />} />
+          <Route path="/" element={<TerminalEntryRoute />} />
           <Route path="/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/terms" element={<LegalPage kind="terms" />} />
           <Route path="/login" element={null} />
@@ -86,7 +95,7 @@ export default function App() {
           <Route path="/profile" element={<LegacyAccountRoute/>} />
           <Route path="/settings" element={<Layout><SettingsPage /></Layout>} />
           <Route path="/wallet/setup" element={<Layout><WalletSetupPage /></Layout>} />
-          <Route path="/arc" element={<ArcEntryRoute />} />
+          <Route path="/arc" element={<TerminalEntryRoute />} />
           <Route path="/ecosystem/:id?" element={<EcosystemPage />} />
           <Route path="/onchain/projects/:id?" element={<EcosystemPage />} />
           <Route path="/arc/addresses/:address" element={<ArcAddressPage />} />

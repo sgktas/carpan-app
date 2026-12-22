@@ -39,7 +39,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
     <header className="top"><div className="wrap nav">
       <Link className="brand" to="/" aria-label={t("Carpan ana sayfa")}><CarpanMark />Carpan<span style={{ color: 'var(--teal)' }}>.</span></Link>
       <nav className="navlinks" aria-label={t("Ana menü")}>
-        <Link to="/projects">{t("Keşfet")}</Link><a href="/#how">{t("Nasıl çalışır?")}</a>
+        <Link to="/projects">{t("Keşfet")}</Link><Link to="/about">{t("Nasıl çalışır?")}</Link>
         {user && <><Link to="/my-links">{t("Linklerim")}</Link><Link to="/saved">{t("Kaydedilenler")}</Link></>}
       </nav>
       <div className="navright">
