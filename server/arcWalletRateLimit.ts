@@ -41,6 +41,6 @@ export function createPublicLiveGuard(options:Options={}){
     if(result.allowed)return next();
     res.set('Retry-After',String(result.retryAfter));
     res.set('Cache-Control','no-store');
-    return res.status(429).json({error:'Too many live data requests. Wait before trying again.',code:'live_rate_limited'});
+    return res.status(429).json({error:'Çok fazla canlı veri isteği. Biraz bekleyip yeniden dene.',code:'live_rate_limited'});
   };
 }

@@ -1,3 +1,5 @@
+import type { NextFunction, Request, Response } from 'express';
+
 // Provider keys live in the path, query or user info of RPC URLs, and viem/ethers
 // repeat the full URL in several error fields. Also matches JSON- and percent-escaped slashes.
 const url = /[a-z][a-z0-9+.-]{0,15}(?::|%3a)(?:\\?\/|%2f){2}[^\s"<>`]*/gi;
@@ -43,4 +45,30 @@ export function safeError(error: unknown): string {
   // Control characters are removed because provider text must not forge log lines.
   const line = parts.join(' | ').replace(url, hostOnly).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\s]+/g, ' ').trim() || 'Unknown error';
   return line.length > MAX_LENGTH ? `${line.slice(0, MAX_LENGTH)}…` : line;
+}
+
+/** Status of a request Express or its body parser could not read, otherwise null. An upstream
+ * error can also carry a status such as 401 or 429; that is not the status of our answer. */
+function unreadableRequest(error: unknown): number | null {
+  if (error === null || typeof error !== 'object') return null;
+  const status = read(error, 'status');
+  return typeof status === 'number' && status >= 400 && status < 500 && (read(error, 'expose') === true || error instanceof URIError) ? status : null;
+}
+
+/** Last Express handler. Without it Express prints the raw error and, outside production, returns its stack. */
+export function apiErrorHandler(error: unknown, req: Request, res: Response, _next: NextFunction): void {
+  const status = unreadableRequest(error);
+  // The route pattern, not the address: a path can hold a private payment link token.
+  if (!status) console.error(`[Carpan] ${req.method} ${req.baseUrl || ''}${req.route?.path ?? ''} failed:`, safeError(error));
+  // Express would do the same for a started reply, but would print the raw error first.
+  if (res.headersSent) { req.socket.destroy(); return; }
+  res.status(status || 500).set('Cache-Control', 'private, no-store').json({ error: status === 413 ? 'Gönderilen veri çok büyük. Küçültüp yeniden dene.'
+    : status ? 'Gönderilen istek okunamadı. Bilgileri kontrol edip yeniden dene.' : 'Beklenmeyen bir sunucu hatası oluştu. Biraz sonra yeniden dene.' });
+}
+
+/** Bun prints an unhandled error raw and exits with code 1. A listener alone would keep the process
+ * alive, so it exits the same way (the service manager then restarts it) after a redacted line. */
+export function exitOnUnhandledErrors(): void {
+  for (const event of ['unhandledRejection', 'uncaughtException'])
+    process.on(event, (error: unknown) => { console.error(`[Carpan] ${event}:`, safeError(error)); process.exit(1); });
 }

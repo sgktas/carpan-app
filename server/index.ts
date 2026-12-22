@@ -14,7 +14,7 @@ import {bridgeHistoryRoutes} from './bridgeHistoryRoutes';
 import {createAuthMaintenance} from './authMaintenance';
 import {createAuthRequestGuard} from './authRequestGuard';
 import {createArcWalletReadGuard,createPublicLiveGuard} from './arcWalletRateLimit';
-import {safeError} from './safeLog';
+import {safeError,apiErrorHandler,exitOnUnhandledErrors} from './safeLog';
 import {readReleaseInfo} from './releaseInfo';
 import {createProductUsage} from './productUsage';
 import {FINANCE_API_ENABLED,createFinanceApiAvailabilityGuard} from './apiAvailability';
@@ -130,6 +130,11 @@ const ESCROW_ADDRESS = (process.env.VITE_ESCROW_ADDRESS || '').toLowerCase();
 function configuredEscrow(): string {
   if (!/^0x[0-9a-f]{40}$/.test(ESCROW_ADDRESS)) throw new Error('Arc Testnet escrow address is not configured');
   return ESCROW_ADDRESS;
+}
+/** RPC errors can repeat the provider address and its key: the details go to the log, never to the browser. */
+async function readArc<T>(read: () => Promise<T>): Promise<T> {
+  try { return await read(); }
+  catch (error) { console.error('[Carpan] Arc Testnet read failed:', safeError(error)); throw new Error('Arc Testnet verisi okunamadı. Biraz sonra yeniden dene.'); }
 }
 
 class XApiAccessDeniedError extends Error {
@@ -1559,7 +1564,7 @@ app.post('/payments/prepare', requireAdmin as any, async (req: AuthRequest, res)
       return res.status(409).json({ error: 'Bu katılım için ödeme zaten kaydedilmiş' });
     }
     const escrow = configuredEscrow();
-    const oracle = await escrowOracle(escrow);
+    const oracle = await readArc(() => escrowOracle(escrow));
     res.json({ escrow, oracle, orderId: bytes32Id(order.id), participationId: bytes32Id(part.id),
       participant, participantShare: participantShare.toString(), platformShare: platformShare.toString() });
   } catch (e: any) { res.status(400).json({ error: e.message }); }
@@ -1577,8 +1582,7 @@ app.post('/payments/confirm', requireAdmin as any, async (req: AuthRequest, res)
       return res.status(409).json({ error: 'Bu katılım için başka bir ödeme kaydedilmiş' });
     }
     const { part, order, participant, participantShare, platformShare } = payoutContext(participationId);
-    await assertArcTestnet();
-    const receipt = await arcRpc<ChainReceipt|null>('eth_getTransactionReceipt', [txHash]);
+    const receipt = await readArc(async () => { await assertArcTestnet(); return arcRpc<ChainReceipt|null>('eth_getTransactionReceipt', [txHash]); });
     if (!receipt) return res.status(202).json({ pending: true, message: 'Zincir işlemi henüz doğrulanmadı' });
     verifyReleaseReceipt(receipt, { escrow: configuredEscrow(), orderId: order.id,
       participationId: part.id, participant, participantShare, platformShare });
@@ -1637,7 +1641,7 @@ app.post('/orders/:id/refund/prepare', requireAdmin as any, async (req: AuthRequ
   if (activeReservations.n || unsettled.n) return res.status(409).json({ error: 'Bekleyen katılımlar çözülmeden iade yapılamaz' });
   try {
     const escrow = configuredEscrow();
-    const oracle = await escrowOracle(escrow);
+    const oracle = await readArc(() => escrowOracle(escrow));
     res.json({ escrow, oracle, orderId: bytes32Id(order.id), amount: String(amount), owner: order.payerAddress });
   } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
@@ -1660,8 +1664,7 @@ app.post('/orders/:id/refund/confirm', requireAdmin as any, async (req: AuthRequ
     return res.status(400).json({ error: 'İade siparişle uyuşmuyor' });
   }
   try {
-    await assertArcTestnet();
-    const receipt = await arcRpc<ChainReceipt|null>('eth_getTransactionReceipt', [txHash]);
+    const receipt = await readArc(async () => { await assertArcTestnet(); return arcRpc<ChainReceipt|null>('eth_getTransactionReceipt', [txHash]); });
     if (!receipt) return res.status(202).json({ pending: true, message: 'İade henüz doğrulanmadı' });
     verifyRefundReceipt(receipt, { escrow: configuredEscrow(), orderId: order.id,
       owner: order.payerAddress, amount: BigInt(amount) });
@@ -1718,10 +1721,13 @@ const release = readReleaseInfo();
 app.get('/health', (_req, res) =>
   res.json({ ok: true, demoMode: DEMO_MODE, ts: new Date().toISOString(), ...release }));
 
+app.use(apiErrorHandler);
+
 const PORT = Number(process.env.PORT || 3001);
 // Reachable only from this computer unless HOST is set on purpose; Nginx and Vite proxy to it.
 const HOST = process.env.HOST || '127.0.0.1';
 if (import.meta.main) {
+  exitOnUnhandledErrors();
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('Invalid API PORT');
   setInterval(()=>productUsage.prune(),60*60*1000).unref();
   startAlertWorker(db);

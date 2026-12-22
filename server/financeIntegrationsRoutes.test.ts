@@ -157,3 +157,10 @@ test('export pagination uses stable scoped cursors and refuses foreign batch loo
   expect((await request('/v1/finance/wallets/'+otherWallet+'/exports/'+page.items[0].id,bearer(key.secret))).status).toBe(404);
   for(const cursor of ['%%%',Buffer.from(JSON.stringify({walletId:wallet,createdAt:'invalid',id:'x'})).toString('base64url')])expect((await request(external+'/exports?cursor='+encodeURIComponent(cursor),bearer(key.secret))).status).toBe(400);
 }));
+
+test('one IPv6 /64 shares one external API quota and cannot change address to renew it',async()=>withRoutes(async({request})=>{
+  const read=(ip:string)=>request('/v1/finance/wallets',{ip});
+  for(let i=0;i<240;i++)expect((await read('2001:db8:77:1::'+i.toString(16))).status).toBe(401);
+  const limited=await read('2001:db8:77:1:9:9:9:9');expect(limited.status).toBe(429);expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+  for(const ip of ['2001:db8:77:2::1','203.0.113.9'])expect((await read(ip)).status).toBe(401);
+}));

@@ -5,6 +5,10 @@ import {AuthRequestLimiter} from './authRequestGuard';
 import {decodeWalletCursor,encodeWalletCursor,getWalletResearch,parseWalletFilters} from './arcWallet';
 import {explorerResearchGet,explorerPublicHistoryGet} from './arcExplorer';
 import type {explorerRequest} from './explorerBudget';
+import {createElement} from 'react';
+import {renderToString} from 'react-dom/server';
+import {api} from '../src/api';
+import {I18nProvider,useI18n} from '../src/i18n/index';
 
 const address='0x'+'d'.repeat(40),filters=parseWalletFilters({}),browser='Mozilla/5.0 Chrome/142.0.0.0 Safari/537.36';
 function fixture(limit=2,maxKeys=4096){
@@ -115,4 +119,20 @@ test('public transfer reuse keeps old acquisition and stale disclosure while bus
   expect(ttl).toBe(300000);expect(allowStale).toBe(true);expect(purpose).toBe('research');return {payload:{items:[],next_page_params:null},source:'Blockscout PRO',fetchedAt:now-240000,cached:true};
  };
  const result=await explorerPublicHistoryGet(path,read,()=>now);expect(result.fetchedAt).toBe(new Date(now-240000).toISOString());expect(result.stale).toBe(true);expect(result.cached).toBe(true);
+});
+
+test('the live feed shows the live limit in the reader’s language',async()=>{
+ let body:{error?:string;code?:string}={};const guard=createPublicLiveGuard({limit:1,clock:()=>0});
+ const req={method:'GET',path:'/onchain/networks/5042/live',ip:'203.0.113.60',get:()=>undefined,socket:{}} as unknown as Request;
+ for(let i=0;i<2;i++)guard(req,{set(){return this;},status(){return this;},json(value:typeof body){body=value;return this;}} as unknown as ExpressResponse,()=>{});
+ expect(body.code).toBe('live_rate_limited');
+ let setLanguage:(next:'tr'|'en')=>void=()=>{};const Probe=()=>{setLanguage=useI18n().setLanguage;return null;};
+ renderToString(createElement(I18nProvider,null,createElement(Probe)));
+ // The feed prints the message that src/api.ts puts on the error, unchanged.
+ const saved=globalThis.fetch,shown=()=>api.liveSnapshot('5042').then(()=>'',(error:Error)=>error.message);
+ globalThis.fetch=(async()=>new Response(JSON.stringify(body),{status:429})) as unknown as typeof fetch;
+ try{
+  setLanguage('tr');expect(await shown()).toBe('Çok fazla canlı veri isteği. Biraz bekleyip yeniden dene.');
+  setLanguage('en');expect(await shown()).toBe('Too many live data requests. Wait a moment and try again.');
+ }finally{globalThis.fetch=saved;setLanguage('en');}
 });

@@ -5,7 +5,7 @@ import {FinanceOrganizationError,listFinanceBusinessWallets,getFinanceBusinessWa
 import {readFinanceOperationState,readFinanceExportBatch} from './financeOperationsStore';
 import {listFinanceIntegrations,createFinanceIntegration,getFinanceIntegration,listFinanceApiKeys,createFinanceApiKey,revokeFinanceApiKey,listFinanceAcknowledgements,authenticateFinanceApiKey,recordFinanceApiUse,acknowledgeFinanceExport,type FinanceApiScope,type FinanceApiPrincipal} from './financeIntegrations';
 import {webhookConfigurationAvailable,getFinanceWebhookEndpoint,listFinanceWebhookDeliveries,configureFinanceWebhook,queueFinanceWebhook,retryFinanceWebhook} from './financeWebhooks';
-import {AuthRequestLimiter} from './authRequestGuard';
+import {AuthRequestLimiter,clientKey} from './authRequestGuard';
 
 type UserRequest=Request&{userId?:string};
 function errorResponse(error:unknown,res:Parameters<RequestHandler>[1]){
@@ -52,7 +52,7 @@ function cursorDecode(value:unknown):Record<string,unknown>|null{
 export function createFinanceExternalApiRoutes(db:Database){
   const router=Router(),limiter=new AuthRequestLimiter();
   router.use((_req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
-  router.use((req,res,next)=>{const result=limiter.consume(`ip:${req.ip||req.socket.remoteAddress||'unknown'}`,240,60_000);if(!result.allowed){res.set('Retry-After',String(result.retryAfter));return void res.status(429).json({error:'Wait before sending another Finance API request.',code:'limit_reached'});}next();});
+  router.use((req,res,next)=>{const result=limiter.consume(`ip:${clientKey(req.ip||req.socket.remoteAddress)}`,240,60_000);if(!result.allowed){res.set('Retry-After',String(result.retryAfter));return void res.status(429).json({error:'Wait before sending another Finance API request.',code:'limit_reached'});}next();});
   const route=(method:'get'|'post',path:string,scope:FinanceApiScope,handler:(req:Request,principal:FinanceApiPrincipal)=>unknown)=>router[method](path,(req,res)=>{
     try{
       const principal=authenticateFinanceApiKey(db,req.get('Authorization'),scope);

@@ -74,5 +74,10 @@
   "Bu ekran açılamadı.": "This screen could not be opened.",
   "Sayfada beklenmeyen bir hata oluştu. Menüden başka bir bölüme geçebilir ya da yeniden deneyebilirsin.": "Something went wrong on this page. You can open another section from the menu or try again.",
   "Sayfanın dosyaları yüklenemedi. Bağlantın kopmuş ya da site güncellenmiş olabilir; yeniden denediğinde sayfa yenilenir.": "The files for this page could not be loaded. You may be offline or the site may have been updated; trying again reloads the page.",
-  "Sürüm {0} · {1}": "Version {0} · {1}"
+  "Sürüm {0} · {1}": "Version {0} · {1}",
+  "Çok fazla canlı veri isteği. Biraz bekleyip yeniden dene.": "Too many live data requests. Wait a moment and try again.",
+  "Beklenmeyen bir sunucu hatası oluştu. Biraz sonra yeniden dene.": "An unexpected server error occurred. Try again shortly.",
+  "Gönderilen veri çok büyük. Küçültüp yeniden dene.": "The data sent is too large. Make it smaller and try again.",
+  "Gönderilen istek okunamadı. Bilgileri kontrol edip yeniden dene.": "The request could not be read. Check the details and try again.",
+  "Arc Testnet verisi okunamadı. Biraz sonra yeniden dene.": "Arc Testnet data could not be read. Try again shortly."
 }
