@@ -5,9 +5,10 @@ import {CarpanEmblem} from './CarpanEmblem';
 import {ArrowUpRight, Mail} from 'lucide-react';
 import {BRAND} from '../brand';
 import {ArcNetworkIcon} from './ArcNetworkIcon';
+import {releaseLabel} from '../release-label';
 import '../pages/legal.css';
 import './carpan-footer.css';
-export function CarpanFooter(){const {t,language}=useI18n();const location=useLocation();if(location.pathname==='/login'||location.pathname==='/register')return null;return <footer className="carpan-footer carpan-footer--refined">
+export function CarpanFooter(){const {t,language}=useI18n();const location=useLocation();if(location.pathname==='/login'||location.pathname==='/register')return null;const release=releaseLabel(import.meta.env.VITE_RELEASE_COMMIT,import.meta.env.VITE_RELEASE_BUILT_AT,language==='en'?'en-US':'tr-TR');return <footer className="carpan-footer carpan-footer--refined">
   <div className="carpan-footer-grid">
     <div className="carpan-footer-intro"><CarpanHomeLink className="carpan-footer-brand" aria-label={t("Carpan ana sayfa")}><CarpanEmblem size={40}/><span>CARPAN</span></CarpanHomeLink>
       <p className="carpan-footer-tagline">Multiply what matters.</p><p className="carpan-footer-description">{t('Arc üzerinde finans, zincir araştırması ve ekosistem keşfi için ortak çalışma alanın.')}</p>
@@ -21,5 +22,5 @@ export function CarpanFooter(){const {t,language}=useI18n();const location=useLo
     <nav data-workspace="social" aria-label={t('Footer · Ecosystem')}><h3>{t('Ecosystem')}</h3><Link to="/ecosystem">{t('Projeler')}</Link><Link to="/ecosystem?view=tokens">{t('Tokenlar ve piyasalar')}</Link><Link to="/ecosystem?view=upcoming">{t('Yaklaşanlar')}</Link><Link to="/ecosystem?view=watchlist">{t('Takip listem')}</Link></nav>
     <nav aria-label={t('Footer · Muhasebe')}><h3>{t('Muhasebe')}</h3><a href={BRAND.accountingUrl} target="_blank" rel="noopener noreferrer">{t(BRAND.accountingName)}<ArrowUpRight size={12}/></a><p>{t(BRAND.accountingDescription)}<br/><span>çarpan.com</span></p></nav>
   </div>
-  <div className="carpan-footer-bottom"><p>© {new Date().getFullYear()} Carpan · {t('Tüm hakları saklıdır.')}</p><nav className="carpan-footer-legal" aria-label={language==='en'?'Product and legal information':'Ürün ve hukuki bilgiler'}><Link to="/about">{t('Carpan nasıl çalışır?')}</Link><Link to="/privacy">{language==='en'?'Privacy':'Gizlilik'}</Link><Link to="/terms">{language==='en'?'Terms of use':'Kullanım koşulları'}</Link></nav></div>
+  <div className="carpan-footer-bottom"><p>© {new Date().getFullYear()} Carpan · {t('Tüm hakları saklıdır.')}{release&&<small className="carpan-footer-release">{t('Sürüm {0} · {1}',[release.commit,release.date])}</small>}</p><nav className="carpan-footer-legal" aria-label={language==='en'?'Product and legal information':'Ürün ve hukuki bilgiler'}><Link to="/about">{t('Carpan nasıl çalışır?')}</Link><Link to="/privacy">{language==='en'?'Privacy':'Gizlilik'}</Link><Link to="/terms">{language==='en'?'Terms of use':'Kullanım koşulları'}</Link></nav></div>
 </footer>;}

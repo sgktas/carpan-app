@@ -70,5 +70,9 @@
   "{0} sa": "{0} h",
   "önceki güne göre": "vs. previous day",
   "{0} transfer · %{1}": "{0} transfers · {1}%",
-  "Doluluk %{0}": "Gas used {0}%"
+  "Doluluk %{0}": "Gas used {0}%",
+  "Bu ekran açılamadı.": "This screen could not be opened.",
+  "Sayfada beklenmeyen bir hata oluştu. Menüden başka bir bölüme geçebilir ya da yeniden deneyebilirsin.": "Something went wrong on this page. You can open another section from the menu or try again.",
+  "Sayfanın dosyaları yüklenemedi. Bağlantın kopmuş ya da site güncellenmiş olabilir; yeniden denediğinde sayfa yenilenir.": "The files for this page could not be loaded. You may be offline or the site may have been updated; trying again reloads the page.",
+  "Sürüm {0} · {1}": "Version {0} · {1}"
 }

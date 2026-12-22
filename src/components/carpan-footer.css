@@ -95,6 +95,7 @@ html .carpan-footer--refined .carpan-footer-bottom {
 }
 html .carpan-footer--refined .carpan-footer-bottom .carpan-footer-legal { gap: 20px; }
 html .carpan-footer--refined .carpan-footer-bottom .carpan-footer-legal a { color: #aeb0b9; }
+html .carpan-footer--refined .carpan-footer-release { display: inline-block; margin-left: 12px; font-size: 11px; opacity: .8; white-space: nowrap; }
 html .carpan-footer--refined a:hover { color: #fff; }
 /* Light theme must override the refined footer's own dark palette. */
 html[data-theme=light] footer.carpan-footer.carpan-footer--refined{background:#f4f6fa;color:#526178;border-color:#dce3ed}

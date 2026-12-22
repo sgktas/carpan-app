@@ -9,9 +9,6 @@
  *  Carpan application entry point
  */
 
-import './tracing'
-import './console-capture'
-
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { WagmiProvider } from 'wagmi'
@@ -32,6 +29,7 @@ import './carpan-react-bits-workspaces.css'
 import './carpan-studio-navigation.css'
 import {ThemeProvider,useTheme} from './theme'
 import { I18nProvider, useI18n } from './i18n'
+import { RootErrorBoundary } from './components/PageErrorBoundary'
 
 function LocalizedApp(){const {language}=useI18n(),{theme}=useTheme();return <ConnectKitProvider mode={theme} options={{language:language==='en'?'en-US':'tr-TR'}}><App/><Toaster position="top-center" theme={theme}/></ConnectKitProvider>;}
 
@@ -41,7 +39,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider><I18nProvider><LocalizedApp/></I18nProvider></ThemeProvider>
+        <ThemeProvider><I18nProvider><RootErrorBoundary><LocalizedApp/></RootErrorBoundary></I18nProvider></ThemeProvider>
       </QueryClientProvider>
     </WagmiProvider>
   </StrictMode>,

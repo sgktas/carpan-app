@@ -21,9 +21,11 @@ export function usePageLoading(active: boolean) {
   useEffect(() => { if (active) return beginPageLoading(); }, [active]);
 }
 
+export const hasPendingPageLoads = () => pending.size > 0;
+
 export function usePendingPageLoads() {
   return useSyncExternalStore(listener => {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
-  }, () => pending.size > 0, () => false);
+  }, hasPendingPageLoads, () => false);
 }

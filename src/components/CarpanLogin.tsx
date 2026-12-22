@@ -36,7 +36,7 @@ export function CarpanLoginProvider({children}:{children:ReactNode}){
   const [reducedMotion,setReducedMotion]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [loadedScene,setLoadedScene]=useState('');
   const authPage=location.pathname==='/login'||location.pathname==='/register',register=location.pathname==='/register';
-  const sceneSrc=theme==='light'?'/images/carpan-auth-light.png':'/images/carpan-auth-balanced-v4.webp';
+  const sceneSrc=theme==='light'?'/images/carpan-auth-light.webp':'/images/carpan-auth-balanced-v4.webp';
   const postLoginPath=()=>{const intent=readPendingReferralIntent();return walletSetupReturn(intent?referralIntentPath(intent):returnTo.current||'/',setupWallet&&import.meta.env.VITE_CIRCLE_WALLETS_ENABLED==='true');};
   function rememberReturn(path:string){returnTo.current=safeReturn(path);try{sessionStorage.setItem('carpan-login-return',returnTo.current||'/');}catch{/* Private browsing */}}
   function openLogin(next?:string){openAuth('login',next);}

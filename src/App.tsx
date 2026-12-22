@@ -19,7 +19,9 @@ import { entryRedirect } from './home-entry';
 import { parseReferralIntent, rememberReferralIntent } from './referral-intent';
 import {CarpanLoadingOverlay, CarpanPageLoading} from './components/CarpanLoadingOverlay';
 import {withPageLoading} from './hooks/usePageLoading';
-const pageLazy: typeof React.lazy = factory => React.lazy(() => Promise.resolve().then(() => withPageLoading(factory)));
+import {loadPage} from './chunk-reload';
+import {PageErrorBoundary, ShownPage} from './components/PageErrorBoundary';
+const pageLazy: typeof React.lazy = factory => React.lazy(() => Promise.resolve().then(() => withPageLoading(() => loadPage(factory))));
 
 const ProductOverviewPage=pageLazy(()=>import('./pages/ProductOverviewPage').then(m=>({default:m.ProductOverviewPage})));
 const LegalPage=pageLazy(()=>import('./pages/LegalPage').then(m=>({default:m.LegalPage})));
@@ -83,6 +85,7 @@ export default function App() {
       <CarpanLoadingOverlay/>
       <AuthGate>
         <CarpanLoginProvider>
+        <PageErrorBoundary>
         <Suspense fallback={<CarpanPageLoading/>}>
         <Routes>
           <Route path="/" element={<TerminalEntryRoute />} />
@@ -119,7 +122,9 @@ export default function App() {
           {EscrowTestPage && <Route path="/escrow-test" element={<ProtectedRoute><EscrowTestPage /></ProtectedRoute>} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <ShownPage />
         </Suspense>
+        </PageErrorBoundary>
         <CarpanFooter />
         </CarpanLoginProvider>
       </AuthGate>
