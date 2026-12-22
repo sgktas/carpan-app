@@ -88,8 +88,10 @@ export function publishRelease(context:ReleaseContext,args:ReleaseArgs):boolean{
   const manifest=JSON.parse(readFileSync(join(folder,'manifest.json'),'utf8')) as ReleaseManifest;
   if(manifest.commit!==commit)refuse('Paket başka bir commit için. Önce npm run release:check çalıştır.');
   if(digest(readFileSync(join(folder,'package.tar.gz')))!==manifest.sha256)refuse('Paketin SHA-256 değeri kayıtla uyuşmuyor. npm run release:check ile yeniden üret.');
+  // The installer runs as root and is not covered by the checksum of the package.
+  const installerSha256=manifest.files['deploy/activate-release.sh'];if(digest(readFileSync(join(folder,'activate-release.sh')))!==installerSha256)refuse('Kurulum betiği kayıtla uyuşmuyor. npm run release:check ile yeniden üret.');
   if(args.confirm!==null&&args.confirm!==shortCommit)refuse(`--confirm onay değeri bu commit ile uyuşmuyor; beklenen ${shortCommit}.`);
-  const steps=remoteSteps({platform:context.platform,host:args.host??'SUNUCU',user:args.user,release:manifest.release,commit,sha256:manifest.sha256,token:context.token()});
+  const steps=remoteSteps({platform:context.platform,host:args.host??'SUNUCU',user:args.user,release:manifest.release,commit,sha256:manifest.sha256,installerSha256,token:context.token()});
   context.log(`Yayın ${manifest.release}\nCommit ${commit}\nPaket ${manifest.sha256} (${manifest.bytes} bayt)`);
   if(args.dryRun){
     steps.forEach((step,index)=>context.log(`${index+1}. ${step.title}\n   ${JSON.stringify([step.program,...step.args])}`));

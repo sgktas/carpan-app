@@ -33,11 +33,12 @@ export function offsiteStatus(root: string, env: Record<string, string | undefin
   } catch { return 'missing'; }
 }
 
-/** Publish a fresh failure even when a source cannot be read; never serialize its exception. */
-export function createOperationsReport(readFacts: () => MonitorFacts, now = Date.now(), offsiteBackup: OffsiteStatus = 'not_configured') {
+/** Publish a fresh failure even when a source cannot be read; never serialize its exception.
+ * apiHealthy is measured before and apart from the database and disk, so it survives their read failure. */
+export function createOperationsReport(readFacts: () => MonitorFacts, now = Date.now(), offsiteBackup: OffsiteStatus = 'not_configured', apiHealthy = true) {
   let assessment: ReturnType<typeof assessOperations>;
   try { assessment = assessOperations(readFacts(), now); }
-  catch { assessment = { ok: false, issues: ['monitor_read_failed'], lag: null }; }
+  catch { assessment = { ok: false, issues: [...(apiHealthy ? [] : ['api_unhealthy']), 'monitor_read_failed'], lag: null }; }
   if (offsiteBackup !== 'ok' && offsiteBackup !== 'not_configured') assessment = { ...assessment, ok: false, issues: [...assessment.issues, `offsite_backup_${offsiteBackup}`] };
   return { checkedAt: new Date(now).toISOString(), ...assessment, offsiteBackup };
 }
@@ -72,7 +73,7 @@ if (import.meta.main) {
     return { apiHealthy, head: state?.last_observed_head ?? null, processed: state?.last_processed_block ?? null,
       observedAt: state?.head_observed_at ?? null, backupAt: latest?.time ?? null, restoreAt,
       diskFreeRatio: disk.blocks > 0 ? disk.bavail / disk.blocks : NaN };
-  }, now, offsiteStatus('/opt/carpan/shared', process.env, now));
+  }, now, offsiteStatus('/opt/carpan/shared', process.env, now), apiHealthy);
   publishOperationsStatus('/opt/carpan/shared', report);
   // After the status file, so a slow email provider cannot delay it.
   console.log(JSON.stringify({ ...report, alert: await notifyOperations('/opt/carpan/shared', report) }));

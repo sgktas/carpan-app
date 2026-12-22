@@ -68,13 +68,15 @@ test('publishing connects to nothing by default and refuses a missing, altered o
   expect(p.publish()).toBe(true);expect(p.publish('--host','vps.example.org')).toBe(true);expect(p.publish('--host','vps.example.org','--confirm',short,'--dry-run')).toBe(true);expect(remote()).toEqual([]);expect(p.log.join('\n')).toContain('DENEME');
   expect(()=>p.publish('--host','vps.example.org','--confirm','0000000')).toThrow('onay');
   const original=readFileSync(archive);writeFileSync(archive,Buffer.concat([original,Buffer.from('x')]));expect(()=>p.publish('--host','vps.example.org','--confirm',short)).toThrow('SHA-256');writeFileSync(archive,original);
+  const installer=join(p.root,'.local/releases',short,'activate-release.sh'),script=readFileSync(installer);for(const changed of ['echo changed\n',script.toString().replaceAll('\n','\r\n')]){writeFileSync(installer,changed);for(const extra of [[],['--host','vps.example.org','--confirm',short]])expect(()=>p.publish(...extra)).toThrow('betiği');}writeFileSync(installer,script);
+  const record=join(p.root,'.local/releases',short,'manifest.json'),saved=readFileSync(record,'utf8'),{files:_files,...rest}=JSON.parse(saved);writeFileSync(record,JSON.stringify({...rest,files:{}}));expect(()=>p.publish()).toThrow('betiği');writeFileSync(record,saved);
   writeFileSync(join(p.root,'src/a.ts'),'edited');expect(()=>p.publish('--host','vps.example.org','--confirm',short)).toThrow('Kaydedilmemiş');git(p.root,'commit','-qam','later');
   expect(()=>p.publish('--host','vps.example.org','--confirm',git(p.root,'rev-parse','--short=7','HEAD'))).toThrow('release:check');expect(remote()).toEqual([]);
 });
 
 test('a confirmed release runs the three remote steps in order and reports each outcome honestly',()=>{
   const ok=project();ok.check();const short=git(ok.root,'rev-parse','--short=7','HEAD'),live=['--host','vps.example.org','--confirm',short];ok.calls.length=0;
-  expect(ok.publish(...live)).toBe(true);expect(ok.calls.map(call=>call.program.split('\\').at(-1))).toEqual(['ssh.exe','scp.exe','ssh.exe']);expect(ok.calls[1].cwd).toBe(join(ok.root,'.local','releases',short));
+  expect(ok.publish(...live)).toBe(true);expect(ok.calls.map(call=>call.program.split('\\').at(-1))).toEqual(['ssh.exe','scp.exe','ssh.exe']);expect(ok.calls[1].cwd).toBe(join(ok.root,'.local','releases',short));expect(ok.calls[2].args.at(-1)).toContain(createHash('sha256').update('#!/usr/bin/env bash\necho hi\n').digest('hex'));
   for(const [results,count,message] of [[[255],1,'başlamadan'],[[0,1],2,'başlamadan'],[[0,0,20],3,'önceki sürüme dönüldü'],[[0,0,30],3,'GERİ DÖNÜŞ BAŞARISIZ'],[[0,0,255],3,'bilinmiyor']] as const){
     const p=project({ssh:[...results]});p.check();p.calls.length=0;expect(p.publish('--host','vps.example.org','--confirm',git(p.root,'rev-parse','--short=7','HEAD'))).toBe(false);expect(p.calls).toHaveLength(count);expect(p.log.at(-1)).toContain(message);
   }

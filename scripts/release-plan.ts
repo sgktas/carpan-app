@@ -63,9 +63,20 @@ const credentials:[RegExp,string][]=[
   [/\.g\.alchemy\.com\/v2\/[A-Za-z0-9_-]{20,}/,'RPC anahtarı'],
   [/(?:PRIVATE_KEY|CLIENT_SECRET|RPC_PROXY_TOKEN|RESEND_API_KEY|BLOCKSCOUT_PRO_API_KEY|ENCRYPTION_KEY)\s*[:=]\s*["']?(?:0x[a-fA-F0-9]{64}|[A-Za-z0-9_-]{28,})/,'gizli değer ataması'],
 ];
-export function contentProblem(_path:string,data:Uint8Array):string|null{
-  const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength);if(bytes.subarray(0,8192).includes(0))return null;
-  const value=bytes.toString('utf8');for(const [pattern,name] of credentials)if(pattern.test(value))return name;return null;
+const BINARY=/\.(?:png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot|wasm|mp4|webm|pdf)$/i;
+export function contentProblem(path:string,data:Uint8Array):string|null{
+  const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength),readings=[bytes.toString('utf8')];
+  if(bytes.includes(0)){
+    if(BINARY.test(path))return null;
+    // Text with NUL bytes is UTF-16 (either byte order) or holds stray NULs; a key must show up in one of the readings.
+    const even=bytes.subarray(0,bytes.length&~1);readings.push(even.toString('utf16le'),Buffer.from(even).swap16().toString('utf16le'),bytes.toString('latin1').replaceAll('\0',''));
+  }
+  for(const [pattern,name] of credentials)if(readings.some(value=>pattern.test(value)))return name;return null;
+}
+/** Providers put keys in the path or query, so only an origin or a path known to be keyless is public. */
+const KEYLESS_PATHS=['','/','/public'];
+function publicAddress(value:string):boolean{
+  try{const {protocol,origin}=new URL(value);return protocol==='https:'&&KEYLESS_PATHS.some(path=>value===origin+path);}catch{return false;}
 }
 
 /** Every build value the client reads must be named in the tracked file; scripts/release.vite.config.ts ignores .env files. */
@@ -74,7 +85,8 @@ export function publicBuildEnv(config:unknown,source:string):Record<string,strin
   const result:Record<string,string>={};
   for(const [name,value] of Object.entries(config)){
     if(!/^VITE_[A-Z0-9_]+$/.test(name)||name.startsWith('VITE_RELEASE_')||/KEY|SECRET|TOKEN|PASSWORD|PRIVATE/.test(name))return refuse(`config/public-build.json içinde izin verilmeyen ad: ${name}`);
-    if(typeof value!=='string'||/:\/\/[^/]*@/.test(value)||contentProblem(name,Buffer.from(value)))return refuse(`config/public-build.json içinde uygunsuz değer: ${name}`);
+    if(typeof value!=='string'||contentProblem(name,Buffer.from(value)))return refuse(`config/public-build.json içinde uygunsuz değer: ${name}`);
+    if(value&&(/URL|RPC|ENDPOINT/.test(name)||/[/\\?#@]/.test(value))&&!publicAddress(value))return refuse(`config/public-build.json içindeki adres yalnız https://alan-adı olabilir, anahtar içerebilecek yol ya da sorgu olamaz: ${name}`);
     result[name]=value;
   }
   const missing=[...new Set([...source.matchAll(/\benv(?:\?\.|\.|\[['"])(VITE_[A-Z0-9_]+)/g)].map(match=>match[1]))].filter(name=>!name.startsWith('VITE_RELEASE_')&&!(name in result));
@@ -117,17 +129,17 @@ export function createPackage(files:PackageFile[],when:Date):Buffer{
 export const releaseName=(builtAt:Date,commit:string)=>`${builtAt.toISOString().slice(0,19).replaceAll(/[-:]/g,'').replace('T','-')}-${commit.slice(0,7)}`;
 
 export type RemoteStep={title:string;program:string;args:string[]};
-export function remoteSteps(input:{platform:NodeJS.Platform;host:string;user:string;release:string;commit:string;sha256:string;token:string}):RemoteStep[]{
-  const {host,user,release,commit,sha256,token}=input;
+export function remoteSteps(input:{platform:NodeJS.Platform;host:string;user:string;release:string;commit:string;sha256:string;installerSha256:string;token:string}):RemoteStep[]{
+  const {host,user,release,commit,sha256,installerSha256,token}=input;
   // ssh joins its arguments into one remote command line, so nothing unchecked may reach it.
-  if(!HOST.test(host)||!USER.test(user)||!RELEASE.test(release)||!COMMIT.test(commit)||!SHA256.test(sha256)||!TOKEN.test(token)||!release.endsWith('-'+commit.slice(0,7)))return refuse('Sunucu adımları için geçersiz değer.');
+  if(!HOST.test(host)||!USER.test(user)||!RELEASE.test(release)||!COMMIT.test(commit)||!SHA256.test(sha256)||!SHA256.test(installerSha256)||!TOKEN.test(token)||!release.endsWith('-'+commit.slice(0,7)))return refuse('Sunucu adımları için geçersiz değer.');
   const [ssh,scp]=input.platform==='win32'?['ssh','scp'].map(name=>`C:\\Windows\\System32\\OpenSSH\\${name}.exe`):['ssh','scp'];
   const options=['BatchMode=yes','StrictHostKeyChecking=yes','ConnectTimeout=15','ServerAliveInterval=15','ServerAliveCountMax=8'].flatMap(option=>['-o',option]);
-  const target=`${user}@${host}`,folder=`/var/tmp/carpan-release-${release}-${token}`;
+  const target=`${user}@${host}`,folder=`/var/tmp/carpan-release-${release}-${token}`,installer=`${folder}/activate-release.sh`;
   return [
     {title:'Özel yükleme klasörü aç',program:ssh,args:[...options,target,`mkdir -m 700 ${folder}`]},
     {title:'Paketi ve kurulum betiğini gönder',program:scp,args:[...options,'package.tar.gz','activate-release.sh',`${target}:${folder}/`]},
-    {title:'Kur, yedekle, geçiş yap, sağlığı denetle',program:ssh,args:[...options,target,`bash ${folder}/activate-release.sh ${release} ${commit} ${sha256}`]},
+    {title:'Kur, yedekle, geçiş yap, sağlığı denetle',program:ssh,args:[...options,target,`echo '${installerSha256}  ${installer}' | sha256sum -c --status || { echo 'REFUSED: SHA-256 of the uploaded installer does not match'; exit 10; }; exec bash ${installer} ${release} ${commit} ${sha256}`]},
   ];
 }
 

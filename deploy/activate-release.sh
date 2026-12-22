@@ -53,6 +53,29 @@ require_disk() {
 release_commit() {
   node -e 'try{const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).commit;if(/^[0-9a-f]{40}$/.test(c))process.stdout.write(c)}catch{}' "$1/release.json"
 }
+# Exit codes: 0 usable, 3 a part has another format, 4 no listed account is active, others: not checked. Prints nothing.
+# Reads the file as systemd does (last assignment wins, one pair of quotes) and splits as server/adminAccess.ts does.
+# Accounts get their IDs only from newId('user'): user_<milliseconds>_<8 hex>. SQLite gives any -wal or -shm file it
+# creates as root to the owner of the database, so the services keep their access.
+check_admins() {
+  (cd / && ENV_FILE=$ROOT/shared/production.env LIVE=$ROOT/current timeout 30 "$BUN" -e '
+    try {
+      const { readFileSync } = require("node:fs"), { resolve } = require("node:path"), { Database } = require("bun:sqlite");
+      const values = {};
+      for (const line of readFileSync(process.env.ENV_FILE, "utf8").split(/[\r\n]+/)) {
+        const match = /^[ \t]*(ADMIN_USER_IDS|REFBRIDGE_DB_PATH)=(.*)$/.exec(line);
+        if (match) values[match[1]] = match[2].trim().replace(/^(["\x27])(.*)\1$/, "$2").trim();
+      }
+      const ids = (values.ADMIN_USER_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean);
+      if (!ids.length || !ids.every(id => /^user_[0-9]+_[0-9a-f]{8}$/.test(id))) process.exit(3);
+      if (!values.REFBRIDGE_DB_PATH) process.exit(5);
+      const database = new Database(resolve(process.env.LIVE, values.REFBRIDGE_DB_PATH), { readonly: true });
+      database.exec("PRAGMA busy_timeout=5000");
+      const active = database.query("SELECT 1 FROM users WHERE id=? AND is_demo=0 AND merged_into IS NULL");
+      process.exit(ids.some(id => active.get(id)) ? 0 : 4);
+    } catch { process.exit(5); }
+  ') >/dev/null 2>&1
+}
 newest_backup() {
   find "$ROOT/shared/backups" -maxdepth 1 -type f -name 'refbridge-*.db' -printf '%f\n' 2>/dev/null | sort | tail -n 1
 }
@@ -122,7 +145,7 @@ main() {
 
   [[ $# -eq 3 && $1 =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ && $2 =~ ^[0-9a-f]{40}$ && $3 =~ ^[0-9a-f]{64}$ && ${1: -7} == "${2:0:7}" ]] || refuse "invalid arguments"
   release=$1 commit=$2
-  local sha=$3 here package tool names estimate database_kb before after installed_bun env_file=$ROOT/shared/production.env
+  local sha=$3 here package tool names estimate database_kb before after installed_bun admins=0
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
   [[ $here == "$(readlink -f "$UPLOADS")/carpan-release-$release-"* ]] || refuse "the script is not in its upload folder"
   upload=$here
@@ -147,9 +170,14 @@ main() {
 
   say "Release $release, currently live: $(basename "$previous")"
   systemctl cat "${SERVICES[@]}" "$BACKUP_UNIT" >/dev/null 2>&1 || refuse "a required systemd unit is not installed: ${SERVICES[*]} $BACKUP_UNIT"
-  # The last assignment wins, as in systemd. Only the result is used; no value is printed.
-  [[ -r $env_file ]] || refuse "the shared environment file cannot be read"
-  awk '/^[ \t]*ADMIN_USER_IDS=/{v=$0;sub(/^[^=]*=/,"",v);gsub(/["\047, \t\r]/,"",v);ok=(v ~ /^[A-Za-z0-9_-]+$/)}END{exit ok?0:1}' "$env_file" || refuse "ADMIN_USER_IDS is empty or missing in the shared environment file; without it nobody can open the admin pages"
+  [[ -r $ROOT/shared/production.env ]] || refuse "the shared environment file cannot be read"
+  check_admins || admins=$?
+  case $admins in
+    0) ;;
+    3) refuse "ADMIN_USER_IDS is empty or holds a part in another format; it needs account IDs (user_<number>_<8 hex>) separated by commas" ;;
+    4) refuse "no ID in ADMIN_USER_IDS is an active account; without one nobody can open the admin pages" ;;
+    *) refuse "ADMIN_USER_IDS could not be checked; the accounts in the live database could not be read" ;;
+  esac
   [[ $(sha256sum "$package" | cut -d' ' -f1) == "$sha" ]] || refuse "SHA-256 of the uploaded package does not match"
 
   estimate=$(($(du -sk "$previous" | cut -f1) * 5 / 4))

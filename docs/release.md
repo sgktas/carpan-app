@@ -9,7 +9,7 @@ Sıra: önce canlıya yayın, sonra herkese açık depoya gönderim.
 1. `npm run release:check -- --branch DAL` (dal `main` ise seçenek gerekmez). Araç şunları yapar:
    - Kaydedilmemiş değişiklik, yarım git işlemi, beklenmeyen dal ya da `main` gerisinde kalan dal varsa durur.
    - Kurulu paketler `package-lock.json` ile aynı mı diye bakar, `npm run verify` çalıştırır.
-   - Arayüzü `config/public-build.json` içindeki açık ayarlarla derler. Yerel `.env` dosyaları bu derlemeye giremez.
+   - Arayüzü `config/public-build.json` içindeki açık ayarlarla derler. Oradaki adresler yalnız `https://alan-adı` olabilir; anahtar taşıyabilecek yol ya da sorgu kabul edilmez. Yerel `.env` dosyaları bu derlemeye giremez.
    - Dosyaları çalışma klasöründen değil commit'ten okur; `.env`, veritabanı, anahtar ve `.local` içeriği bulursa durur.
    - Paketi, dosya başına SHA-256 listesini ve kurulum betiğini `.local/releases/KISA_COMMIT/` altına yazar.
 2. `npm run release -- --host SUNUCU --branch DAL`: deneme. Çalışacak komutları gösterir, hiçbir yere bağlanmaz.
@@ -22,7 +22,7 @@ Sıra: önce canlıya yayın, sonra herkese açık depoya gönderim.
 
 ### Sunucudaki adımlar
 
-`deploy/activate-release.sh` sırayla: Node 22.23 veya üstü bir 22.x sürümünü, tek yayının çalıştığını, servis dosyalarını, `ADMIN_USER_IDS` ayarının dolu olduğunu (değeri yazmadan), paketin SHA-256 değerini ve boş diski denetler. Sonra yeni klasöre kurar, veritabanını yedekler, `current` bağını tek adımda değiştirir, API ile indeksleyiciyi yeniden başlatır ve `/health` yanıtındaki commit'i karşılaştırır.
+`deploy/activate-release.sh` sırayla: Node 22.23 veya üstü bir 22.x sürümünü, tek yayının çalıştığını, servis dosyalarını, `ADMIN_USER_IDS` içindeki her kimliğin biçimini ve en az birinin canlı veritabanında etkin bir hesap olduğunu (salt okuma, değeri yazmadan), paketin SHA-256 değerini ve boş diski denetler. Betiğin kendi SHA-256 değeri hem göndermeden önce hem de sunucuda çalıştırılmadan önce karşılaştırılır. Sonra yeni klasöre kurar, veritabanını yedekler, `current` bağını tek adımda değiştirir, API ile indeksleyiciyi yeniden başlatır ve `/health` yanıtındaki commit'i karşılaştırır.
 
 | Çıkış | Anlamı |
 |---|---|
@@ -49,7 +49,7 @@ curl -s http://127.0.0.1:4301/health
 
 ### İlk yayından önce
 
-Ortak ayar dosyasına `ADMIN_USER_IDS` ekle: yönetici hesapların kimlikleri, virgülle ayrılmış. Boşsa yayın durur.
+Ortak ayar dosyasına `ADMIN_USER_IDS` ekle: yönetici hesapların kimlikleri (`user_<sayı>_<8 karakter>`), virgülle ayrılmış. X kimliği ya da e-posta yazılmaz. Liste boşsa, bir parça başka biçimdeyse ya da hiçbiri etkin bir hesap değilse yayın durur.
 
 ## 2. Nginx (ayrı ve elle)
 
@@ -81,7 +81,7 @@ curl -sI -H 'Accept-Encoding: gzip' "https://carpan.app$(curl -s https://carpan.
 
 ## 3. İzleme ve uyarı e-postası
 
-`carpan-monitor.timer` beş dakikada bir çalışır ve sonucu `/opt/carpan/shared/operations-status.json` dosyasına yazar. `OPERATIONS_ALERT_EMAIL` doluysa yalnız durum değişince bir e-posta gider: sorun başlayınca, sorun listesi değişince ve düzelince. Gönderim başarısız olursa sonraki çalışmada yeniden denenir. E-postada yalnız sorunun adı bulunur.
+`carpan-monitor.timer` beş dakikada bir çalışır ve sonucu `/opt/carpan/shared/operations-status.json` dosyasına yazar. `OPERATIONS_ALERT_EMAIL` doluysa yalnız durum değişince bir e-posta gider: sorun başlayınca, sorun listesi değişince ve düzelince. Gönderim başarısız olursa sonraki çalışmada yeniden denenir. Yanıtı kaybolan bir e-postadan sonra durum yeniden değişirse, eski duruma dönülse bile yeni e-posta gider. Veritabanı ya da disk okunamazsa önceki sorunlar "düzeldi" sayılmaz, "şu an ölçülemiyor" diye bildirilir. E-postada yalnız sorunun adı bulunur.
 
 Sunucu tamamen kapanırsa bu betik de susar. Bunun için dışarıdan `https://carpan.app/api/health` adresini denetleyen bir hizmet gerekir.
 

@@ -3,6 +3,7 @@ import {gunzipSync} from 'node:zlib';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {activationResult,contentProblem,createPackage,dependencyDrift,parseReleaseArgs,pathProblem,publicBuildEnv,releaseName,remoteSteps,shipsFromCommit,treeProblems} from '../scripts/release-plan';
+import {repositoryFiles} from '../scripts/repository-files.mjs';
 
 const commit='0123456789abcdef0123456789abcdef01234567',root=join(import.meta.dir,'..');
 const clean={status:'',hidden:'',branch:'main',expectedBranch:'main',missingBases:[] as string[],inProgress:[] as string[]};
@@ -53,6 +54,11 @@ describe('package contents',()=>{
     // Images may hold any byte sequence.
     expect(contentProblem('dist/a.png',Buffer.concat([Buffer.from([0,1,2]),Buffer.from('AKIA'+'ABCDEFGHIJKLMNOP')]))).toBeNull();
   });
+  test('text saved as UTF-16 or holding NUL bytes is scanned as well',()=>{
+    const key='AKIA'+'ABCDEFGHIJKLMNOP',line=`const ı="${key}"\n`,le=Buffer.from(line,'utf16le'),be=Buffer.from(le).swap16(),pad='x'.repeat(9000);
+    for(const data of [le,Buffer.concat([Buffer.from([255,254]),le]),be,Buffer.concat([Buffer.from([254,255]),be]),Buffer.from('ı'+key,'utf16le').swap16(),Buffer.from('\0'+line),Buffer.from(pad+'\0'+line),Buffer.from(pad+line,'utf16le')])expect(contentProblem('config/a.json',data)).toBe('erişim anahtarı');
+    for(const data of [Buffer.from('const a=1;\n','utf16le'),Buffer.from('a\0b')])expect(contentProblem('src/a.ts',data)).toBeNull();
+  });
   test('the package is a reproducible archive of plain files that tar can list',()=>{
     const long='src/'+'nested-directory/'.repeat(8)+'file.ts',files=[{path:'server/a.ts',data:Buffer.from('ı🙂')},{path:long,data:Buffer.alloc(1025,97)},{path:'empty',data:Buffer.alloc(0)}],when=new Date('2026-12-22T10:00:00.000Z');
     const archive=createPackage(files,when);expect(createPackage([...files].reverse(),when)).toEqual(archive);
@@ -70,6 +76,13 @@ describe('public build values',()=>{
     expect(()=>publicBuildEnv({},source)).toThrow('VITE_A');
     for(const config of [{VITE_A:true},{A:'x',VITE_A:''},{VITE_A:'',VITE_API_KEY:'x'},{VITE_A:'',VITE_RELEASE_COMMIT:'x'},{VITE_A:'https://user:pass@rpc.example'},{VITE_A:'https://arc-mainnet.g.alchemy.com/v2/'+'a1B2'.repeat(8)},[],null])expect(()=>publicBuildEnv(config,source)).toThrow();
   });
+  test('an address is a bare https origin or a known keyless path, so no provider key can be built in',()=>{
+    const id='0123abcd-0123-4567-89ab-0123456789ab',accept=(value:string)=>publicBuildEnv({VITE_RPC_URL:value},'');
+    for(const value of ['','https://api.mainnet-beta.solana.com','https://api.mainnet-beta.solana.com/','https://rpc.example.org:8443','https://worldchain-mainnet.g.alchemy.com/public'])expect(accept(value)).toEqual({VITE_RPC_URL:value});
+    for(const value of ['https://mainnet.helius-rpc.com/?api-key='+id,'https://x.solana-mainnet.quiknode.pro/'+'0a'.repeat(20)+'/','https://rpc.example.org/short','https://rpc.example.org/#k','https://rpc.example.org?k','https://k@rpc.example.org','http://rpc.example.org','wss://rpc.example.org','//rpc.example.org/k','rpc.example.org/?api-key='+id,'rpc.example.org',' https://rpc.example.org','https:\\\\rpc.example.org','https://'])expect(()=>accept(value)).toThrow('VITE_RPC_URL');
+    // The name does not have to say that the value is an address.
+    expect(()=>publicBuildEnv({VITE_A:'https://mainnet.helius-rpc.com/?api-key='+id},'')).toThrow('VITE_A');expect(()=>publicBuildEnv({VITE_A:'mainnet.helius-rpc.com/?api-key='+id},'')).toThrow('VITE_A');
+  });
   test('the tracked file covers the current client',()=>{
     const read=(folder:string):string=>readdirSync(folder,{withFileTypes:true}).map(entry=>entry.isDirectory()?read(join(folder,entry.name)):/\.tsx?$/.test(entry.name)?readFileSync(join(folder,entry.name),'utf8'):'').join('\n');
     expect(publicBuildEnv(JSON.parse(readFileSync(join(root,'config/public-build.json'),'utf8')),read(join(root,'src')))).toHaveProperty('VITE_CIRCLE_WALLETS_ENABLED');
@@ -86,14 +99,23 @@ test('installed packages that differ from the lock file are reported',()=>{
 
 test('remote steps are argument arrays built only from checked values',()=>{
   const release=releaseName(new Date('2026-12-22T10:05:09.000Z'),commit);expect(release).toBe('20261222-100509-0123456');
-  const input={platform:'win32' as const,host:'vps.example.org',user:'root',release,commit,sha256:'a'.repeat(64),token:'0a1b2c3d'},steps=remoteSteps(input),folder=`/var/tmp/carpan-release-${release}-0a1b2c3d`;
+  const input={platform:'win32' as const,host:'vps.example.org',user:'root',release,commit,sha256:'a'.repeat(64),installerSha256:'b'.repeat(64),token:'0a1b2c3d'},steps=remoteSteps(input),folder=`/var/tmp/carpan-release-${release}-0a1b2c3d`;
   expect(steps.map(step=>step.program)).toEqual(['C:\\Windows\\System32\\OpenSSH\\ssh.exe','C:\\Windows\\System32\\OpenSSH\\scp.exe','C:\\Windows\\System32\\OpenSSH\\ssh.exe']);
   for(const step of steps){expect(step.args).toContain('BatchMode=yes');expect(step.args).toContain('StrictHostKeyChecking=yes');}
   expect(steps[0].args.slice(-2)).toEqual(['root@vps.example.org',`mkdir -m 700 ${folder}`]);
   expect(steps[1].args.slice(-3)).toEqual(['package.tar.gz','activate-release.sh',`root@vps.example.org:${folder}/`]);
-  expect(steps[2].args.slice(-2)).toEqual(['root@vps.example.org',`bash ${folder}/activate-release.sh ${release} ${commit} ${'a'.repeat(64)}`]);
+  expect(steps[2].args.slice(-2)).toEqual(['root@vps.example.org',`echo '${'b'.repeat(64)}  ${folder}/activate-release.sh' | sha256sum -c --status || { echo 'REFUSED: SHA-256 of the uploaded installer does not match'; exit 10; }; exec bash ${folder}/activate-release.sh ${release} ${commit} ${'a'.repeat(64)}`]);
   expect(remoteSteps({...input,platform:'linux'}).map(step=>step.program)).toEqual(['ssh','scp','ssh']);
-  for(const wrong of [{release:'x;id'},{commit:'0123'},{sha256:'zz'},{token:'$(id)'},{host:'a b'},{user:'a;b'},{release:'20261222-100509-fffffff'}])expect(()=>remoteSteps({...input,...wrong})).toThrow();
+  for(const wrong of [{release:'x;id'},{commit:'0123'},{sha256:'zz'},{installerSha256:'zz'},{installerSha256:undefined as never},{token:'$(id)'},{host:'a b'},{user:'a;b'},{release:'20261222-100509-fffffff'}])expect(()=>remoteSteps({...input,...wrong})).toThrow();
+});
+
+test('the repository copy holds everything its own scripts, tests and release read',()=>{
+  const exported=new Set(repositoryFiles(root)),scripts=Object.values((JSON.parse(readFileSync(join(root,'package.json'),'utf8')) as {scripts:Record<string,string>}).scripts).join(' ');
+  const wanted=[...scripts.matchAll(/scripts\/[\w.-]+/g)].map(match=>match[0]);
+  for(const name of readdirSync(join(root,'scripts')))wanted.push('scripts/'+name);
+  for(const name of readdirSync(join(root,'server')).filter(file=>/\.tsx?$/.test(file)))for(const match of readFileSync(join(root,'server',name),'utf8').matchAll(/['"]\.\.\/((?:config|deploy|docs|scripts)\/[\w./-]+)['"]/g))wanted.push(match[1]);
+  expect(wanted.filter(path=>![path,path+'.ts'].some(name=>exported.has(name)))).toEqual([]);
+  for(const path of ['config/public-build.json','docs/release.md','AGENTS.md'])expect(exported.has(path)).toBe(true);
 });
 
 test('each activation outcome says whether the live version changed',()=>{
