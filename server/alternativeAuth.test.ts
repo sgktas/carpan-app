@@ -158,3 +158,11 @@ test('a wallet already verified on an X account reopens that account', async () 
   expect(status.user.id).toBe('linked_x');
   expect(status.user.linkedMethods).toEqual([{method:'x',identifier:'linked'},{method:'wallet',identifier:otherWallet.address.toLowerCase()}]);
 });
+
+test('email links count one IPv6 /64 as one sender', async () => {
+  const { createEmailLoginLink } = await import('./alternativeAuth.ts');
+  const request = (index: number, ip: string) => createEmailLoginLink(`block-${index}@example.test`, 'http://127.0.0.1:5173', ip);
+  for (let i = 0; i < 20; i++) expect(request(i, `2001:db8:5:6::${(i + 1).toString(16)}`)).toBeTruthy();
+  expect(request(20, '2001:db8:5:6:ffff::1')).toBeNull();
+  expect(request(21, '2001:db8:5:7::1')).toBeTruthy();
+});

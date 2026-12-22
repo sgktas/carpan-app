@@ -11,6 +11,7 @@ process.env.GOOGLE_CLIENT_ID = 'test-google-client';
 process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
 process.env.VITE_APP_URL = 'http://127.0.0.1:5173';
 process.env.NODE_ENV = 'test';
+process.env.ADMIN_USER_IDS = 'linked-wallet-admin';
 
 const [{ app }, { db }] = await Promise.all([import('./index.ts'), import('./sqliteDb.ts')]);
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -139,7 +140,7 @@ test('returning Google login reuses the linked wallet admin and preserves its id
   const now = new Date().toISOString();
   db.run(`INSERT INTO users(id,x_id,google_id,email,x_handle,x_display_name,wallet_address,
     wallet_verified_at,auth_method,role,is_demo,free_slots,created_at)
-    VALUES('linked-wallet-admin','unlinked:linked-wallet-admin',?,?,'linked','Linked',?,?,'wallet','admin',0,3,?)`,
+    VALUES('linked-wallet-admin','unlinked:linked-wallet-admin',?,?,'linked','Linked',?,?,'wallet','user',0,3,?)`,
     [issuedSubject, issuedEmail, address, now, now]);
   const countBefore = (db.query('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n;
   for (let attempt = 0; attempt < 2; attempt++) {

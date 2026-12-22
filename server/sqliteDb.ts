@@ -18,6 +18,7 @@ import { Database } from 'bun:sqlite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
+import { effectiveRole } from './adminAccess.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = process.env.REFBRIDGE_DB_PATH || path.join(__dirname, '..', 'refbridge.db');
@@ -605,7 +606,7 @@ export function rowToUser(row: Row) {
     pilotFounderAccess: !!(row.pilot_founder_access as number),
     pilotFounderGrantedBy: (row.pilot_founder_granted_by as string | null) ?? null,
     pilotFounderGrantedAt: (row.pilot_founder_granted_at as string | null) ?? null,
-    role: row.role as 'user' | 'admin',
+    role: effectiveRole({ id: row.id, role: row.role, is_demo: row.is_demo }),
     isDemo: !!(row.is_demo as number),
     createdAt: row.created_at as string,
   };

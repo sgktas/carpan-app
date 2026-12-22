@@ -7,6 +7,7 @@ const tempDir = mkdtempSync(path.join(os.tmpdir(), 'refvox-program-'));
 process.env.REFBRIDGE_DB_PATH = path.join(tempDir, 'test.db');
 process.env.REFVOX_AUTH_MODE = 'live';
 process.env.NODE_ENV = 'test';
+process.env.ADMIN_USER_IDS = 'admin';
 
 const [{ app }, { db, grantInitialFreeSlots }, { createSession }] = await Promise.all([
   import('./index.ts'), import('./sqliteDb.ts'), import('./auth.ts'),
@@ -16,9 +17,9 @@ let server: ReturnType<typeof app.listen>;
 let baseUrl = '';
 const cookies = new Map<string, string>();
 
-function addUser(id: string, role = 'user') {
-  db.run(`INSERT INTO users(id,x_id,x_handle,x_display_name,role,is_demo,created_at)
-    VALUES(?,?,?,?,?,0,?)`, [id, `test-${id}`, id, id, role, new Date().toISOString()]);
+function addUser(id: string) {
+  db.run(`INSERT INTO users(id,x_id,x_handle,x_display_name,is_demo,created_at)
+    VALUES(?,?,?,?,0,?)`, [id, `test-${id}`, id, id, new Date().toISOString()]);
   grantInitialFreeSlots(id);
   cookies.set(id, `refbridge_session=${createSession(id)}`);
 }
@@ -38,7 +39,7 @@ beforeAll(async () => {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Test server failed to start');
   baseUrl = `http://127.0.0.1:${address.port}`;
-  addUser('admin', 'admin');
+  addUser('admin');
   addUser('alice');
   for (let i = 1; i <= 8; i++) addUser(`owner${i}`);
   for (let i = 1; i <= 7; i++) {

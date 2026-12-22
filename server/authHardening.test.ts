@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { privateKeyToAccount } from 'viem/accounts';
-import { AuthRequestLimiter } from './authRequestGuard';
+import { AuthRequestLimiter, clientKey } from './authRequestGuard';
 import { cleanupAuthRecords, createAuthMaintenance } from './authMaintenance';
 
 const folder = mkdtempSync(join(tmpdir(), 'carpan-auth-hardening-'));
@@ -40,11 +40,52 @@ test('bounded limiter keeps active limits, isolates keys and expires them', () =
   expect(limiter.consume('one', 2, 1000, 101).allowed).toBe(true);
   expect(limiter.consume('one', 2, 1000, 102)).toEqual({ allowed: false, retryAfter: 1 });
   expect(limiter.consume('two', 2, 1000, 102).allowed).toBe(true);
-  expect(limiter.consume('three', 2, 1000, 103).allowed).toBe(false);
+  // A full map makes room by dropping 'two' (still under its limit), never the exhausted 'one'.
+  expect(limiter.consume('three', 2, 1000, 103).allowed).toBe(true);
   expect(limiter.size).toBe(2);
-  expect(limiter.consume('three', 2, 1000, 1103).allowed).toBe(true);
+  expect(limiter.consume('one', 2, 1000, 104).allowed).toBe(false);
+  expect(limiter.consume('three', 2, 1000, 104).allowed).toBe(true);
+  // Every remaining key is exhausted: a new key waits instead of clearing a protection.
+  expect(limiter.consume('four', 2, 1000, 105)).toEqual({ allowed: false, retryAfter: 1 });
+  expect(limiter.consume('four', 2, 1000, 1103).allowed).toBe(true);
   expect(limiter.size).toBe(1);
 });
+
+test('a full limiter drops the unexhausted key that expires first, judged by its own limit', () => {
+  const limiter = new AuthRequestLimiter(3);
+  limiter.consume('late', 5, 9000, 0); limiter.consume('strict', 1, 1000, 0); limiter.consume('soon', 5, 2000, 0);
+  // 'strict' expires first but has reached its own limit of 1, although 1 is far below the caller's 5.
+  expect(limiter.consume('new', 5, 9000, 10).allowed).toBe(true);
+  expect(limiter.consume('strict', 1, 1000, 11).allowed).toBe(false);
+  for (let i = 0; i < 4; i++) expect(limiter.consume('late', 5, 9000, 12).allowed).toBe(true);
+  expect(limiter.consume('late', 5, 9000, 13).allowed).toBe(false); // Its earlier count survived the eviction.
+});
+
+test('client keys keep IPv4 exact, unwrap mapped IPv4 and share one IPv6 /64', () => {
+  expect(clientKey('203.0.113.9')).toBe('203.0.113.9');
+  for (const mapped of ['::ffff:203.0.113.9', '::FFFF:203.0.113.9', '::ffff:cb00:7109']) expect(clientKey(mapped)).toBe('203.0.113.9');
+  const block = clientKey('2001:db8:1:2::1');
+  for (const same of ['2001:db8:1:2:ffff:ffff:ffff:ffff', '2001:0DB8:0001:0002:0:0:0:9', '2001:db8:1:2::abcd%eth0', '2001:db8:1:2::192.0.2.1']) expect(clientKey(same)).toBe(block);
+  for (const other of ['2001:db8:1:3::1', '2001:db8:1::2', '::1']) expect(clientKey(other)).not.toBe(block);
+  expect(clientKey('2001:db8::1:2:3:4')).toBe(clientKey('2001:db8::'));
+  expect(clientKey()).toBe('unknown'); expect(clientKey('')).toBe('unknown'); expect(clientKey('x'.repeat(500)).length).toBeLessThanOrEqual(64);
+});
+
+test('one IPv6 /64 cannot multiply its sign-in quota', async () => {
+  const start = (ip: string) => fetch(base + '/auth/x/start', { headers: { 'X-Forwarded-For': ip } });
+  for (let i = 0; i < 30; i++) expect((await start(`2001:db8:77:1::${i.toString(16)}`)).status).toBe(200);
+  expect((await start('2001:db8:77:1:9:9:9:9')).status).toBe(429);
+  expect((await start('2001:db8:77:2::1')).status).toBe(200);
+});
+
+test('the running API limits the public live reads, serves search engines and leaves other routes alone', async () => {
+  const headers = { 'X-Forwarded-For': '198.51.100.77', 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' };
+  for (let i = 0; i < 300; i++) expect((await fetch(base + (i % 2 ? '/arc/deployments?limit=1' : '/ecosystem'), { headers })).status).toBe(200);
+  const limited = await fetch(base + '/ARC/deployments/', { headers });
+  expect(limited.status).toBe(429); expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+  for (const path of ['/arc/status', '/health', '/auth/status']) expect((await fetch(base + path, { headers })).status).toBe(200);
+  expect((await fetch(base + '/ecosystem', { headers: { 'X-Forwarded-For': '198.51.100.78' } })).status).toBe(200);
+}, 30_000);
 
 test('cross-site auth mutation is rejected before issuing a challenge', async () => {
   const before = db.query('SELECT COUNT(*) AS n FROM wallet_login_challenges').get();

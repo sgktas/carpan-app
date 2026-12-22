@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { getAddress, isAddress, verifyMessage } from 'viem';
 import { db, newId, grantInitialFreeSlots } from './sqliteDb.js';
 import { createSession } from './auth.js';
+import { clientKey } from './authRequestGuard';
 import {normalizeLoginReturn} from '../src/auth-return';
 
 const WALLET_CHALLENGE_MS = 10 * 60 * 1000;
@@ -74,17 +75,17 @@ export function emailDeliveryConfigured(): boolean {
 }
 
 export function createEmailLoginLink(email: string, origin: string, requestIp: string, redirect?: unknown) {
-  const since = new Date(Date.now() - EMAIL_REQUEST_WINDOW_MS).toISOString();
+  const since = new Date(Date.now() - EMAIL_REQUEST_WINDOW_MS).toISOString(), client = clientKey(requestIp);
   return db.transaction(() => {
     const emailCount = db.query(`SELECT COUNT(*) AS n FROM email_login_links WHERE email=? AND created_at>?`)
       .get(email, since) as { n: number };
     const ipCount = db.query(`SELECT COUNT(*) AS n FROM email_login_links WHERE request_ip=? AND created_at>?`)
-      .get(requestIp, since) as { n: number };
+      .get(client, since) as { n: number };
     if (emailCount.n >= 3 || ipCount.n >= 20) return null;
     const token = crypto.randomBytes(32).toString('base64url');
     const now = new Date();
     db.run(`INSERT INTO email_login_links(token_hash,email,request_ip,expires_at,created_at)
-      VALUES(?,?,?,?,?)`, [tokenHash(token), email, requestIp,
+      VALUES(?,?,?,?,?)`, [tokenHash(token), email, client,
         new Date(now.getTime() + EMAIL_LINK_MS).toISOString(), now.toISOString()]);
     const next = encodeURIComponent(normalizeLoginReturn(redirect));
     return { tokenHash: tokenHash(token), url: `${origin}/login?next=${next}#email_token=${token}` };

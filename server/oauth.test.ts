@@ -10,7 +10,9 @@ process.env.REFBRIDGE_DB_PATH = path.join(tempDir, 'test.db');
 process.env.X_CLIENT_ID = 'oauth-test-client';
 process.env.X_CLIENT_SECRET = 'oauth-test-secret';
 process.env.VITE_APP_URL = 'http://127.0.0.1:5173';
+// The retired X allowlist must have no effect even when an old environment still sets it.
 process.env.ADMIN_X_IDS = '123456789';
+delete process.env.ADMIN_USER_IDS;
 process.env.NODE_ENV = 'test';
 
 const [{ app }, { db }, { createSession, isUserModeAllowed, DEMO_MODE, ARC_TESTNET_CHAIN_ID, walletVerificationMessage }, oauth, proof] = await Promise.all([
@@ -60,6 +62,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  delete process.env.ADMIN_USER_IDS;
   if (originalFetch) globalThis.fetch = originalFetch;
   if (server?.listening) await new Promise<void>(resolve => server.close(() => resolve()));
   db.close();
@@ -125,6 +128,7 @@ describe('X OAuth 2.0 PKCE authentication', () => {
     const setCookie = callback.headers.get('set-cookie') || '';
     expect(setCookie).toContain('HttpOnly');
     expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toMatch(/refbridge_session=[^,]+Max-Age=604800(?:;|,|$)/); // Seconds: exactly the seven days stored in the database.
     expect(setCookie).not.toContain('Secure'); // test server is HTTP; production uses Secure cookies.
     expect(callback.headers.get('location')).not.toContain('session_token');
 
@@ -139,7 +143,10 @@ describe('X OAuth 2.0 PKCE authentication', () => {
     const status = await originalFetch(`${baseUrl}/auth/status`, { headers: { cookie: `refbridge_session=${sessionToken}` } });
     const statusBody = await status.json() as { demoMode: boolean; authenticated: boolean; user: { xId: string; isDemo: boolean; role: string; freeSlots: number } };
     expect(statusBody).toMatchObject({ demoMode: false, authenticated: true,
-      user: { xId: '123456789', isDemo: false, role: 'admin', freeSlots: 5 } });
+      user: { xId: '123456789', isDemo: false, role: 'user', freeSlots: 5 } });
+    const ownerId = (db.query('SELECT id FROM users WHERE x_id=?').get('123456789') as { id: string }).id;
+    expect((await originalFetch(`${baseUrl}/admin/users`, { headers: { cookie: `refbridge_session=${sessionToken}` } })).status).toBe(403);
+    process.env.ADMIN_USER_IDS = ownerId;
 
     const verifiedAccount = privateKeyToAccount(`0x${'11'.repeat(32)}`);
     const otherAccount = privateKeyToAccount(`0x${'22'.repeat(32)}`);
@@ -272,6 +279,7 @@ describe('X OAuth 2.0 PKCE authentication', () => {
     });
     expect(await isolatedDemoStatus.json()).toMatchObject({ demoMode: false, authenticated: false, user: null });
 
+    db.run("UPDATE users SET role='legacy-marker' WHERE x_id='123456789'");
     username = 'renamed_x_handle';
     const secondStart = await originalFetch(`${baseUrl}/auth/x/start`);
     const secondStateCookie = oauth.parseCookieHeader(secondStart.headers.get('set-cookie') || '', 'refbridge_oauth_state')!;
@@ -282,7 +290,8 @@ describe('X OAuth 2.0 PKCE authentication', () => {
     });
     expect(secondCallback.headers.get('location')).toBe('/');
     expect(db.query('SELECT COUNT(*) AS count FROM users WHERE x_id=?').get('123456789')).toMatchObject({ count: 1 });
-    expect(db.query('SELECT x_handle FROM users WHERE x_id=?').get('123456789')).toMatchObject({ x_handle: 'renamed_x_handle' });
+    // X sign-in refreshes the profile but never writes the stored role.
+    expect(db.query('SELECT x_handle,role FROM users WHERE x_id=?').get('123456789')).toEqual({ x_handle: 'renamed_x_handle', role: 'legacy-marker' });
 
     userLookupOverride = { status: 403, body: {
       title: 'Client Forbidden', reason: 'client-not-enrolled', required_enrollment: 'Basic',

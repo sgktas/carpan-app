@@ -1,9 +1,11 @@
 import {Database} from 'bun:sqlite';
-import {test,expect} from 'bun:test';
+import {test,expect,beforeEach,afterAll} from 'bun:test';
 import {privateKeyToAccount} from 'viem/accounts';
 import {prepareGoogleWalletLink,completeGoogleWalletLink,initGoogleWalletLink} from './googleWalletLink';
 const owner=privateKeyToAccount(`0x${'11'.repeat(32)}`),other=privateKeyToAccount(`0x${'22'.repeat(32)}`);
 const session='a'.repeat(64),origin='https://carpan.app';
+const savedAdmins=process.env.ADMIN_USER_IDS;beforeEach(()=>{process.env.ADMIN_USER_IDS='wallet';});
+afterAll(()=>{if(savedAdmins===undefined)delete process.env.ADMIN_USER_IDS;else process.env.ADMIN_USER_IDS=savedAdmins;});
 function setup(){
  const db=new Database(':memory:');
  db.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,google_id TEXT UNIQUE,email TEXT UNIQUE,wallet_address TEXT UNIQUE,wallet_verified_at TEXT,is_demo INTEGER,role TEXT,auth_method TEXT,x_id TEXT,public_name TEXT);
@@ -47,13 +49,23 @@ test('ordinary wallet-login signatures, foreign wallets and sessions cannot auth
  }finally{db.close();}
 });
 test('fresh real Google-only sessions and verified non-demo targets are required',()=>{
- for(const sql of ["UPDATE sessions SET auth_method='email'","UPDATE sessions SET created_at='2020-01-01'","UPDATE sessions SET expires_at='2020-01-01'","UPDATE users SET role='admin' WHERE id='google'","UPDATE users SET is_demo=1 WHERE id='google'","UPDATE users SET x_id='456' WHERE id='google'","UPDATE users SET is_demo=1 WHERE id='wallet'","UPDATE users SET wallet_verified_at=NULL WHERE id='wallet'","UPDATE users SET google_id='someone-else' WHERE id='wallet'","UPDATE users SET email='someone@example.test' WHERE id='wallet'"]){const db=setup();try{db.run(sql);expect(()=>prepareGoogleWalletLink(db,'google',session,owner.address,origin)).toThrow();}finally{db.close();}}
+ for(const sql of ["UPDATE sessions SET auth_method='email'","UPDATE sessions SET created_at='2020-01-01'","UPDATE sessions SET expires_at='2020-01-01'","UPDATE users SET is_demo=1 WHERE id='google'","UPDATE users SET x_id='456' WHERE id='google'","UPDATE users SET is_demo=1 WHERE id='wallet'","UPDATE users SET wallet_verified_at=NULL WHERE id='wallet'","UPDATE users SET google_id='someone-else' WHERE id='wallet'","UPDATE users SET email='someone@example.test' WHERE id='wallet'"]){const db=setup();try{db.run(sql);expect(()=>prepareGoogleWalletLink(db,'google',session,owner.address,origin)).toThrow();}finally{db.close();}}
+});
+test('permissions come from the allowlist: a listed Google profile is refused and a list change voids the preview',async()=>{
+ const db=setup();try{
+  process.env.ADMIN_USER_IDS='google';expect(()=>prepareGoogleWalletLink(db,'google',session,owner.address,origin)).toThrow('support');
+  // The stored role is history only: 'admin' on the wallet row grants and promises nothing.
+  process.env.ADMIN_USER_IDS='';const {preview,input}=await signed(db);expect(preview.message).toContain('Existing permissions: user');
+  process.env.ADMIN_USER_IDS='wallet';await expect(completeGoogleWalletLink(db,'google',session,input,newSession(db))).rejects.toThrow('changed');
+  const listed=await signed(db);process.env.ADMIN_USER_IDS='wallet,google';await expect(completeGoogleWalletLink(db,'google',session,listed.input,newSession(db))).rejects.toThrow('support');
+  expect(db.query('SELECT count(*) AS n FROM account_identity_link_audit').get()).toEqual({n:0});
+ }finally{db.close();}
 });
 test('existing source activity or consumed/assigned credits prevent automatic linking',()=>{
  for(const sql of ["INSERT INTO requests VALUES('google','Private record')","UPDATE free_slots_ledger SET reason='referral_verified'","UPDATE referral_batches SET project_id='assigned'","UPDATE referral_batches SET remaining_slots=4"]){const db=setup();try{db.run(sql);expect(()=>prepareGoogleWalletLink(db,'google',session,owner.address,origin)).toThrow('activity');expect(db.query("SELECT google_id FROM users WHERE id='google'").get()).toEqual({google_id:'google-sub'});}finally{db.close();}}
 });
 test('expiry, refreshed challenges and changes after preview preserve both accounts',async()=>{
- for(const sql of ["UPDATE google_wallet_link_challenges SET expires_at='2020-01-01'","UPDATE users SET role='user' WHERE id='wallet'","INSERT INTO requests VALUES('google','New activity')"]){const db=setup();try{const {input}=await signed(db);db.run(sql);await expect(completeGoogleWalletLink(db,'google',session,input,newSession(db))).rejects.toThrow();expect(db.query('SELECT count(*) AS n FROM account_identity_link_audit').get()).toEqual({n:0});}finally{db.close();}}
+ for(const sql of ["UPDATE google_wallet_link_challenges SET expires_at='2020-01-01'","INSERT INTO requests VALUES('google','New activity')"]){const db=setup();try{const {input}=await signed(db);db.run(sql);await expect(completeGoogleWalletLink(db,'google',session,input,newSession(db))).rejects.toThrow();expect(db.query('SELECT count(*) AS n FROM account_identity_link_audit').get()).toEqual({n:0});}finally{db.close();}}
  const db=setup();try{const {input}=await signed(db);prepareGoogleWalletLink(db,'google',session,owner.address,origin);await expect(completeGoogleWalletLink(db,'google',session,input,newSession(db))).rejects.toThrow('used');}finally{db.close();}
 });
 test('a session-creation failure rolls back identities, session revocation, nonce consumption and audit',async()=>{

@@ -1,10 +1,11 @@
 import { Router, type Request, type RequestHandler } from 'express';
 import type { Database } from 'bun:sqlite';
+import { adminUserIds, isAdminUser } from './adminAccess';
 import type { ProductUsageClient, ProductUsageDaily, ProductUsageEvent, ProductUsageModule, ProductUsageStatus, ProductUsageStock, ProductUsageStockId, ProductUsageSummary } from '../src/product-usage-contract';
 
 type UserRequest = Request & { userId?: string };
 type Options = { clock?: () => number; resolveAccount?: (req: Request) => string | null };
-type UserRow = { id: string; role: string; is_demo: number; merged_into: string | null };
+type UserRow = { id: string; is_demo: number; merged_into: string | null };
 const dayMs = 86_400_000;
 const crawler = /\b(?:ahrefsbot|gptbot|googlebot|bingbot|petalbot|bytespider|semrushbot|claudebot|claude-web|ccbot|anthropic-ai|facebookexternalhit|meta-externalagent|amazonbot|applebot|yandexbot|duckduckbot|dotbot|mj12bot|sogou|baiduspider)\b|(?:bot\b|crawler|spider)/i;
 const loginEvents: Record<string, ProductUsageEvent> = { google: 'login_google', email: 'login_email', wallet: 'login_wallet', x: 'login_x' };
@@ -17,10 +18,13 @@ const events: ProductUsageEvent[] = ['product_read', 'finance_refresh_request', 
 const loginList = placeholders(Object.values(loginEvents));
 const account = (db: Database, userId: unknown): UserRow | null => {
   if (typeof userId !== 'string' || !userId || userId.length > 200) return null;
-  const user = db.query('SELECT id,role,is_demo,merged_into FROM users WHERE id=?').get(userId) as UserRow | null;
+  const user = db.query('SELECT id,is_demo,merged_into FROM users WHERE id=?').get(userId) as UserRow | null;
   return user && !user.is_demo && !user.merged_into ? user : null;
 };
-const eligible = (alias: string, includeAdmin: boolean) => `${alias}.is_demo=0 AND ${alias}.merged_into IS NULL${includeAdmin ? '' : ` AND ${alias}.role<>'admin'`}`;
+// Bind excludedAccounts() as the first parameter. The allowlist applies when a report is
+// read, so rows recorded before an account was listed leave the customer figures too.
+const eligible = (alias: string) => `${alias}.is_demo=0 AND ${alias}.merged_into IS NULL AND ${alias}.id NOT IN (SELECT value FROM json_each(?1))`;
+const excludedAccounts = (includeAdmin: boolean) => JSON.stringify(includeAdmin ? [] : [...adminUserIds()]);
 function crawlerClient(ua: string): ProductUsageClient | null {
   // Only a claimed client label is retained, never the original User-Agent.
   if (/\bahrefsbot\b/i.test(ua)) return 'ahrefsbot';
@@ -97,7 +101,7 @@ export function recordProductLogin(db: Database, userId: string, method: string 
   } catch { /* Best-effort observations must never become an auth dependency. */ }
 }
 function stock(db: Database, includeAdmin: boolean): ProductUsageStock[] {
-  const u = eligible('u', includeAdmin), v = eligible('v', includeAdmin);
+  const u = eligible('u'), v = eligible('v'), excluded = excludedAccounts(includeAdmin);
   const queries: [ProductUsageStockId, string][] = [
     ['accounts', `SELECT count(*) AS n FROM users u WHERE ${u}`],
     ['verified_wallet_accounts', `SELECT count(*) AS n FROM users u WHERE ${u} AND u.wallet_verified_at IS NOT NULL AND u.wallet_address IS NOT NULL`],
@@ -113,7 +117,7 @@ function stock(db: Database, includeAdmin: boolean): ProductUsageStock[] {
     ['export_batches', `SELECT count(*) AS n FROM finance_export_batches b JOIN finance_organizations o ON o.id=b.organization_id JOIN users u ON u.id=o.owner_id JOIN users v ON v.id=b.created_by WHERE ${u} AND ${v}`],
   ];
   return queries.map(([id, query]) => {
-    try { const row = db.query(query).get() as { n: number }; return { id, value: row.n, available: true, basis: 'current_records' }; }
+    try { const row = db.query(query).get(excluded) as { n: number }; return { id, value: row.n, available: true, basis: 'current_records' }; }
     catch { return { id, value: null, available: false, basis: 'current_records' }; }
   });
 }
@@ -136,7 +140,7 @@ export function createProductUsage(db: Database, options: Options = {}) {
           const id = req.userId || (event && status === 'success' ? options.resolveAccount?.(req) : null);
           user = account(db, id);
         }
-        const client: ProductUsageClient = bot || (module === 'integration' ? 'service_api' : user ? user.role === 'admin' ? 'internal_admin' : 'authenticated_account' : 'unclassified');
+        const client: ProductUsageClient = bot || (module === 'integration' ? 'service_api' : user ? isAdminUser(user.id) ? 'internal_admin' : 'authenticated_account' : 'unclassified');
         const day = utcDay(now);
         db.transaction(() => {
           db.run(`INSERT INTO product_usage_traffic(day,module,client,status,requests) VALUES(?,?,?,?,1) ON CONFLICT(day,module,client,status) DO UPDATE SET requests=requests+1`, [day, module, client, status]);
@@ -151,12 +155,12 @@ export function createProductUsage(db: Database, options: Options = {}) {
     const now = clock(), toDay = utcDay(now), fromDay = utcDay(Date.parse(toDay) - (days - 1) * dayMs);
     retain(db, now);
     const measurement = db.query("SELECT value FROM product_usage_meta WHERE key='measurement_since'").get() as { value: string };
-    const filter = eligible('u', includeAdmin), range = [fromDay, toDay];
-    const activity = db.query(`SELECT a.day,a.module,a.event,sum(a.requests) AS requests,count(DISTINCT a.user_id) AS accounts FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? GROUP BY a.day,a.module,a.event`).all(...range) as { day: string; module: ProductUsageModule; event: ProductUsageEvent; requests: number; accounts: number }[];
+    const filter = eligible('u'), excluded = excludedAccounts(includeAdmin), range = [fromDay, toDay];
+    const activity = db.query(`SELECT a.day,a.module,a.event,sum(a.requests) AS requests,count(DISTINCT a.user_id) AS accounts FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? GROUP BY a.day,a.module,a.event`).all(excluded, ...range) as { day: string; module: ProductUsageModule; event: ProductUsageEvent; requests: number; accounts: number }[];
     const traffic = db.query(`SELECT day,module,client,status,sum(requests) AS requests FROM product_usage_traffic WHERE day BETWEEN ? AND ?${includeAdmin ? '' : " AND client<>'internal_admin'"} GROUP BY day,module,client,status`).all(...range) as { day: string; module: ProductUsageModule; client: ProductUsageClient; status: ProductUsageStatus; requests: number }[];
     const daily = Array.from({ length: days }, (_, index) => zero(utcDay(Date.parse(fromDay) + index * dayMs))), map = new Map(daily.map(row => [row.day, row]));
     for (const row of activity) { const target = map.get(row.day)!; if (row.event.startsWith('login_')) target.loginEvents += row.requests; else if (row.event !== 'product_read') target.actionRequests += row.requests; }
-    for (const row of db.query(`SELECT a.day,count(DISTINCT a.user_id) AS n FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? AND a.event NOT IN (${loginList}) GROUP BY a.day`).all(...range) as { day: string; n: number }[]) map.get(row.day)!.activeAccounts = row.n;
+    for (const row of db.query(`SELECT a.day,count(DISTINCT a.user_id) AS n FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? AND a.event NOT IN (${loginList}) GROUP BY a.day`).all(excluded, ...range) as { day: string; n: number }[]) map.get(row.day)!.activeAccounts = row.n;
     for (const row of traffic) {
       const target = map.get(row.day)!;
       if (['ahrefsbot', 'gptbot', 'other_crawler'].includes(row.client)) target.crawlerRequests += row.requests;
@@ -165,8 +169,8 @@ export function createProductUsage(db: Database, options: Options = {}) {
       else target.unclassifiedRequests += row.requests;
     }
     const totals = zero(''); for (const row of daily) for (const key of Object.keys(totals).filter(key => key !== 'day') as (keyof Omit<ProductUsageDaily, 'day'>)[]) totals[key] += row[key];
-    totals.activeAccounts = (db.query(`SELECT count(DISTINCT a.user_id) AS n FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? AND a.event NOT IN (${loginList})`).get(...range) as { n: number }).n;
-    const eventRows = db.query(`SELECT a.module,a.event,sum(a.requests) AS requests,count(DISTINCT a.user_id) AS activeAccounts FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? GROUP BY a.module,a.event ORDER BY requests DESC,a.module,a.event`).all(...range) as ProductUsageSummary['events'];
+    totals.activeAccounts = (db.query(`SELECT count(DISTINCT a.user_id) AS n FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? AND a.event NOT IN (${loginList})`).get(excluded, ...range) as { n: number }).n;
+    const eventRows = db.query(`SELECT a.module,a.event,sum(a.requests) AS requests,count(DISTINCT a.user_id) AS activeAccounts FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? GROUP BY a.module,a.event ORDER BY requests DESC,a.module,a.event`).all(excluded, ...range) as ProductUsageSummary['events'];
     const trafficRows = db.query(`SELECT module,client,status,sum(requests) AS requests FROM product_usage_traffic WHERE day BETWEEN ? AND ?${includeAdmin ? '' : " AND client<>'internal_admin'"} GROUP BY module,client,status ORDER BY requests DESC,module,client,status`).all(...range) as ProductUsageSummary['traffic'];
     const { day: _day, ...totalFields } = totals;
     return { schema: 'carpan.product-usage.v1', generatedAt: new Date(now).toISOString(), includeAdmin, range: { days, fromDay, toDay, timezone: 'UTC', measurementSince: measurement.value, retentionDays: 90 }, totals: totalFields, days: daily, events: eventRows, traffic: trafficRows, stock: stock(db, includeAdmin) };

@@ -1,8 +1,24 @@
 import type { NextFunction, Request, Response } from 'express';
+import { isIPv6 } from 'node:net';
 
-type Bucket = { count: number; expiresAt: number };
+type Bucket = { count: number; limit: number; expiresAt: number };
 
-/** Bounded process-local limits; a full map rejects new keys rather than evicting active limits. */
+/** One quota per client: exact IPv4, but a whole /64 for IPv6 because one subscriber owns all of it. */
+export function clientKey(ip?: string): string {
+  const address = (ip || '').trim().toLowerCase().replace(/%.*$/, '').replace(/^::ffff:(?=\d+\.)/, '');
+  if (!address) return 'unknown';
+  if (!isIPv6(address)) return address.slice(0, 64);
+  const [head, tail] = address.split('::'), groups = (part = '') => part.split(':').filter(Boolean).flatMap(group => {
+    if (!group.includes('.')) return [Number.parseInt(group, 16)];
+    const [a, b, c, d] = group.split('.').map(Number); return [a * 256 + b, c * 256 + d];
+  });
+  const left = groups(head), right = groups(tail), full = [...left, ...Array<number>(Math.max(0, 8 - left.length - right.length)).fill(0), ...right];
+  if (full.slice(0, 5).every(group => group === 0) && full[5] === 0xffff) return [full[6] >> 8, full[6] & 255, full[7] >> 8, full[7] & 255].join('.');
+  return `${full.slice(0, 4).map(group => group.toString(16)).join(':')}::/64`;
+}
+
+/** Bounded process-local limits. A full map drops the key that expires first among those still
+ * under their own limit; exhausted keys stay, so flooding with new keys cannot reset a block. */
 export class AuthRequestLimiter {
   private buckets = new Map<string, Bucket>();
   constructor(private maxKeys = 4096) {}
@@ -10,8 +26,16 @@ export class AuthRequestLimiter {
     for (const [entry, bucket] of this.buckets) if (bucket.expiresAt <= now) this.buckets.delete(entry);
     let bucket = this.buckets.get(key);
     if (!bucket) {
-      if (this.buckets.size >= this.maxKeys) return { allowed: false, retryAfter: 60 };
-      bucket = { count: 0, expiresAt: now + windowMs };
+      if (this.buckets.size >= this.maxKeys) {
+        let oldest: string | null = null, oldestAt = Infinity, earliest = Infinity;
+        for (const [entry, item] of this.buckets) {
+          earliest = Math.min(earliest, item.expiresAt);
+          if (item.count < item.limit && item.expiresAt < oldestAt) { oldest = entry; oldestAt = item.expiresAt; }
+        }
+        if (oldest === null) return { allowed: false, retryAfter: Math.max(1, Math.ceil((earliest - now) / 1000)) };
+        this.buckets.delete(oldest);
+      }
+      bucket = { count: 0, limit, expiresAt: now + windowMs };
       this.buckets.set(key, bucket);
     }
     if (bucket.count >= limit) return { allowed: false, retryAfter: Math.max(1, Math.ceil((bucket.expiresAt - now) / 1000)) };
@@ -49,7 +73,7 @@ export function createAuthRequestGuard(origin: string, maintenance: () => void, 
     const path = req.path.replace(/\/+$/, '').toLowerCase() || '/';
     const policy = policies[`${req.method} ${path}`];
     if (policy) {
-      const result = limiter.consume(`${policy.group}:${req.ip || req.socket.remoteAddress || 'unknown'}`, policy.limit, 900_000);
+      const result = limiter.consume(`${policy.group}:${clientKey(req.ip || req.socket.remoteAddress)}`, policy.limit, 900_000);
       if (!result.allowed) {
         res.set('Retry-After', String(result.retryAfter));
         return res.status(429).json({ error: 'Çok fazla giriş isteği. Biraz sonra tekrar deneyin.' });

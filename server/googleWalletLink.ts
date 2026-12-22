@@ -1,6 +1,7 @@
 import type {Database} from 'bun:sqlite';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {isAddress,verifyMessage} from 'viem';
+import {effectiveRole} from './adminAccess';
 
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const FRESH_MS=15*60_000, CHALLENGE_MS=5*60_000;
@@ -23,7 +24,7 @@ function freshGoogleSession(db:Database,userId:string,sessionHash:string,now:num
 }
 /** Only an unused Google-only profile may retire. Business data is never moved or deleted. */
 function unusedSource(db:Database,source:Owner){
- if(source.is_demo||source.role!=='user'||source.merged_into||source.wallet_address||!source.google_id||!source.email||source.auth_method!=='google'||source.x_id!==`google:${source.google_id}`)
+ if(source.is_demo||effectiveRole(source)!=='user'||source.merged_into||source.wallet_address||!source.google_id||!source.email||source.auth_method!=='google'||source.x_id!==`google:${source.google_id}`)
   throw new AccountLinkError('This account cannot be linked automatically. Contact Carpan support.');
  const tables=db.query("SELECT name FROM sqlite_master WHERE type='table'").all() as {name:string}[];
  // Usage observations never own business records and must not prevent a fresh
@@ -55,7 +56,7 @@ function context(db:Database,sourceId:string,sessionHash:string,address:string,n
  if(targets.length!==1||target.id===sourceId||target.is_demo||target.merged_into||!target.wallet_verified_at)
   throw new AccountLinkError('An existing verified wallet account is required.');
  if(target.google_id||target.email&&target.email.toLowerCase()!==source.email!.toLowerCase())throw new AccountLinkError('The wallet account already has another sign-in identity. Contact Carpan support.');
- const fingerprint=hash(JSON.stringify([source.id,source.google_id,source.email,target.id,target.wallet_address,target.wallet_verified_at,target.role,target.google_id,target.email]));
+ const fingerprint=hash(JSON.stringify([source.id,source.google_id,source.email,target.id,target.wallet_address,target.wallet_verified_at,effectiveRole(target),target.google_id,target.email]));
  return {source,target,fingerprint};
 }
 export function prepareGoogleWalletLink(db:Database,userId:string,sessionHash:string,addressValue:unknown,origin:string,now=Date.now()){
@@ -67,7 +68,7 @@ export function prepareGoogleWalletLink(db:Database,userId:string,sessionHash:st
   db.run('DELETE FROM google_wallet_link_challenges WHERE rowid IN (SELECT rowid FROM google_wallet_link_challenges WHERE expires_at<=? LIMIT 1000)',[new Date(now).toISOString()]);
   db.run('UPDATE google_wallet_link_challenges SET used=1 WHERE source_id=? AND used=0',[userId]);
   const nonce=randomBytes(32).toString('base64url'),expiresAt=new Date(now+CHALLENGE_MS).toISOString();
-  const message=`Carpan: link Google to my existing wallet account\n\nSite: ${origin}\nGoogle email: ${source.email}\nWallet: ${address}\nExisting account: ${target.id}\nExisting permissions: ${target.role}\n\nI authorize this Google sign-in to access my existing wallet account. Its records and permissions remain unchanged. My unused separate Google profile will be retired; its sessions will end. No funds move and no additional referral credits are granted.\n\nIssued: ${new Date(now).toISOString()}\nExpires: ${expiresAt}\nOne-use code: ${nonce}`;
+  const message=`Carpan: link Google to my existing wallet account\n\nSite: ${origin}\nGoogle email: ${source.email}\nWallet: ${address}\nExisting account: ${target.id}\nExisting permissions: ${effectiveRole(target)}\n\nI authorize this Google sign-in to access my existing wallet account. Its records and permissions remain unchanged. My unused separate Google profile will be retired; its sessions will end. No funds move and no additional referral credits are granted.\n\nIssued: ${new Date(now).toISOString()}\nExpires: ${expiresAt}\nOne-use code: ${nonce}`;
   db.run('INSERT INTO google_wallet_link_challenges(nonce_hash,source_id,target_id,session_hash,address,fingerprint,message,expires_at) VALUES(?,?,?,?,?,?,?,?)',[hash(nonce),userId,target.id,sessionHash,address,fingerprint,message,expiresAt]);
   return {nonce,message,expiresAt,address,email:source.email!};
  }).immediate();

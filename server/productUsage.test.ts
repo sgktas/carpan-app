@@ -1,4 +1,4 @@
-import { test, expect, spyOn } from 'bun:test';
+import { test, expect, spyOn, beforeEach, afterAll } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler } from 'express';
 import { EventEmitter } from 'node:events';
@@ -6,10 +6,13 @@ import { createProductUsage, recordProductLogin } from './productUsage';
 import type { ProductUsageSummary } from '../src/product-usage-contract';
 
 const initial = Date.parse('2026-10-12T23:59:59.000Z');
+const savedAdmins = process.env.ADMIN_USER_IDS;
+beforeEach(() => { process.env.ADMIN_USER_IDS = 'admin'; });
+afterAll(() => { if (savedAdmins === undefined) delete process.env.ADMIN_USER_IDS; else process.env.ADMIN_USER_IDS = savedAdmins; });
 function fixture() {
   const db = new Database(':memory:'); db.run('PRAGMA foreign_keys=ON');
   db.run('CREATE TABLE users(id TEXT PRIMARY KEY,role TEXT NOT NULL,is_demo INTEGER NOT NULL,merged_into TEXT,wallet_address TEXT,wallet_verified_at TEXT)');
-  for (const [id, role, demo, merged] of [['alice', 'user', 0, null], ['bob', 'user', 0, null], ['admin', 'admin', 0, null], ['demo', 'user', 1, null], ['alias', 'user', 0, 'alice']] as const)
+  for (const [id, role, demo, merged] of [['alice', 'user', 0, null], ['bob', 'user', 0, null], ['admin', 'user', 0, null], ['stale', 'admin', 0, null], ['demo', 'user', 1, null], ['alias', 'user', 0, 'alice']] as const)
     db.run('INSERT INTO users VALUES(?,?,?,?,?,?)', [id, role, demo, merged, '0x' + '1'.repeat(40), '2026-10-12T00:00:00Z']);
   let now = initial;
   const usage = createProductUsage(db, { clock: () => now, resolveAccount: req => req.get('cookie') === 'valid=alice' ? 'alice' : null });
@@ -113,10 +116,32 @@ test('demo, merged aliases and admin QA are consistently excluded; login alone i
     usage.recordLogin('bob', 'email');
     expect(usage.summary(7).totals).toMatchObject({ activeAccounts: 1, loginEvents: 2, authenticatedRequests: 1 });
     expect(usage.summary(7, true).totals).toMatchObject({ activeAccounts: 2, loginEvents: 3, authenticatedRequests: 2 });
-    expect(usage.summary(7).stock.find(row => row.id === 'accounts')?.value).toBe(2);
-    expect(usage.summary(7, true).stock.find(row => row.id === 'accounts')?.value).toBe(3);
+    // The unlisted account with an old stored admin role is an ordinary customer account.
+    expect(usage.summary(7).stock.find(row => row.id === 'accounts')?.value).toBe(3);
+    expect(usage.summary(7, true).stock.find(row => row.id === 'accounts')?.value).toBe(4);
     db.run("UPDATE users SET merged_into='bob' WHERE id='alice'");
     expect(usage.summary(7).totals.activeAccounts).toBe(0);
+  } finally { db.close(); }
+});
+
+test('internal use follows the allowlist, including activity recorded before the account was listed', () => {
+  const { db, usage, observe } = fixture();
+  try {
+    observe('/finance/requests', { userId: 'admin', method: 'POST' });
+    observe('/finance/requests', { userId: 'stale', method: 'POST' });
+    expect(usage.summary(7).traffic).toEqual([{ module: 'finance', client: 'authenticated_account', status: 'success', requests: 1 }]);
+    expect(usage.summary(7, true).traffic.map(row => row.client).sort()).toEqual(['authenticated_account', 'internal_admin']);
+    expect(usage.summary(7).totals).toMatchObject({ activeAccounts: 1, actionRequests: 1, authenticatedRequests: 1 });
+    // Bob worked as a customer first. Listing him removes his earlier account rows from every customer figure.
+    observe('/saved-projects', { userId: 'bob' }); usage.recordLogin('bob', 'google');
+    process.env.ADMIN_USER_IDS = 'admin, bob';
+    const customer = usage.summary(7);
+    expect(customer.totals).toMatchObject({ activeAccounts: 1, actionRequests: 1, loginEvents: 0 });
+    expect(customer.events).toEqual([{ module: 'finance', event: 'collection_change_request', requests: 1, activeAccounts: 1 }]);
+    expect(customer.stock.find(row => row.id === 'accounts')?.value).toBe(2);
+    expect(usage.summary(7, true).totals).toMatchObject({ activeAccounts: 3, loginEvents: 1 });
+    // An allowlist value is data, never SQL.
+    process.env.ADMIN_USER_IDS = "x') OR 1=1 --,admin"; expect(usage.summary(7).totals.activeAccounts).toBe(2);
   } finally { db.close(); }
 });
 

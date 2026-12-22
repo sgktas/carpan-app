@@ -13,7 +13,9 @@ import {collectionRoutes} from './collectionRoutes';
 import {bridgeHistoryRoutes} from './bridgeHistoryRoutes';
 import {createAuthMaintenance} from './authMaintenance';
 import {createAuthRequestGuard} from './authRequestGuard';
-import {createArcWalletReadGuard} from './arcWalletRateLimit';
+import {createArcWalletReadGuard,createPublicLiveGuard} from './arcWalletRateLimit';
+import {safeError} from './safeLog';
+import {readReleaseInfo} from './releaseInfo';
 import {createProductUsage} from './productUsage';
 import {FINANCE_API_ENABLED,createFinanceApiAvailabilityGuard} from './apiAvailability';
 import {linkVerifiedXAccount,XAccountLinkConflictError} from './xAccountLink';
@@ -109,6 +111,7 @@ const productUsage=createProductUsage(db,{resolveAccount:req=>{
 }});
 app.use(productUsage.middleware);
 app.use(createArcWalletReadGuard());
+app.use(createPublicLiveGuard());
 app.use('/admin',productUsage.router(requireAdmin as express.RequestHandler));
 const maintainAuth = createAuthMaintenance(db);
 const authRequestGuard = createAuthRequestGuard(configuredAppOrigin, maintainAuth);
@@ -304,7 +307,7 @@ app.get('/auth/google/callback', async (req, res) => {
     setSessionCookie(req, res, token);
     res.redirect(normalizePostLoginPath(pending.redirect_after));
   } catch (error) {
-    console.error('[Google OAuth] callback failed:', error instanceof Error ? error.message : 'unknown error');
+    console.error('[Google OAuth] callback failed:', safeError(error));
     res.redirect(error instanceof GoogleEmailConflictError ? '/?error=google_email_conflict' : '/?error=google_failed');
   }
 });
@@ -415,7 +418,7 @@ app.get('/auth/x/callback', async (req, res) => {
         .map(value => value.replace(/[\r\n\t]/g, ' ').slice(0, 120))
         .filter(Boolean).join('; ');
       if (meRes.status === 403) {
-        console.error('[X OAuth] profile lookup denied by X API:', safeDiagnostic || '403 Forbidden');
+        console.error('[X OAuth] profile lookup denied by X API:', safeError(safeDiagnostic || '403 Forbidden'));
         throw new XApiAccessDeniedError();
       }
       throw new Error(`User fetch: ${meRes.status}${safeDiagnostic ? ` (${safeDiagnostic})` : ''}`);
@@ -431,20 +434,18 @@ app.get('/auth/x/callback', async (req, res) => {
       linkVerifiedXAccount(stateRow.link_user_id,{id:xUser.id,username:xUser.username,name:xUser.name});
       return res.redirect(normalizePostLoginPath(stateRow.redirect_after));
     }
-    const admins = new Set((process.env.ADMIN_X_IDS || '').split(',').map(id => id.trim()).filter(Boolean));
-    const role = admins.has(xUser.id) ? 'admin' : 'user';
     const sessionToken = db.transaction(() => {
       const existingRow = db.query('SELECT * FROM users WHERE x_id=?').get(xUser.id!) as Record<string,unknown> | null;
       let userId: string;
       if (existingRow) {
         if (Boolean(existingRow.is_demo)) throw new Error('X identity conflicts with a demo account.');
         userId = existingRow.id as string;
-        db.run('UPDATE users SET x_handle=?,x_display_name=?,role=? WHERE id=?',
-          [xUser.username!, xUser.name || xUser.username!, role, userId]);
+        db.run('UPDATE users SET x_handle=?,x_display_name=? WHERE id=?',
+          [xUser.username!, xUser.name || xUser.username!, userId]);
       } else {
         userId = newId('user');
-        db.run("INSERT INTO users(id,x_id,x_handle,x_display_name,role,is_demo,created_at) VALUES(?,?,?,?,?,0,?)",
-          [userId, xUser.id!, xUser.username!, xUser.name || xUser.username!, role, new Date().toISOString()]);
+        db.run("INSERT INTO users(id,x_id,x_handle,x_display_name,is_demo,created_at) VALUES(?,?,?,?,0,?)",
+          [userId, xUser.id!, xUser.username!, xUser.name || xUser.username!, new Date().toISOString()]);
         grantInitialFreeSlots(userId);
       }
       const session=createSession(userId,'x');
@@ -455,7 +456,7 @@ app.get('/auth/x/callback', async (req, res) => {
     const target = normalizePostLoginPath(stateRow.redirect_after);
     res.redirect(target);
   } catch (e: any) {
-    console.error('[X OAuth] callback failed:', e instanceof Error ? e.message : 'unknown error');
+    console.error('[X OAuth] callback failed:', safeError(e));
     res.redirect(e instanceof XApiAccessDeniedError ? '/?error=x_api_access' : e instanceof XAccountLinkConflictError ? '/?error=x_link_conflict' : '/?error=oauth_failed');
   }
 });
@@ -1713,11 +1714,13 @@ app.get('/admin/logs', requireAdmin as any, (_req, res) => {
     (SELECT id FROM users WHERE is_demo=?) ORDER BY created_at DESC LIMIT 100`).all(DEMO_MODE ? 1 : 0) as Record<string,unknown>[]));
 });
 
+const release = readReleaseInfo();
 app.get('/health', (_req, res) =>
-  res.json({ ok: true, demoMode: DEMO_MODE, ts: new Date().toISOString() }));
+  res.json({ ok: true, demoMode: DEMO_MODE, ts: new Date().toISOString(), ...release }));
 
 const PORT = Number(process.env.PORT || 3001);
-const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0');
+// Reachable only from this computer unless HOST is set on purpose; Nginx and Vite proxy to it.
+const HOST = process.env.HOST || '127.0.0.1';
 if (import.meta.main) {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('Invalid API PORT');
   setInterval(()=>productUsage.prune(),60*60*1000).unref();
@@ -1737,4 +1740,4 @@ if (import.meta.main) {
   });
 }
 
-export { app };
+export { app, HOST };

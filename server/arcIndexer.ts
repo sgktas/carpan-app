@@ -9,6 +9,7 @@ import {
 import { db } from './sqliteDb.js';
 import {streamBlockNumber} from './arcHead.js';
 import {watchedTransferLogs} from './arcWatchedLogs';
+import {safeError} from './safeLog';
 
 const ARC_MAINNET_ID = 5042;
 const ERC20_TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as Hex;
@@ -241,7 +242,7 @@ export async function startArcIndexer() {
       const saved=db.query('SELECT last_processed_block FROM arc_indexer_state WHERE chain_id=?').get(ARC_MAINNET_ID) as {last_processed_block:number}|null;
       if(saved)cursor=BigInt(saved.last_processed_block);
       retryAfter=Date.now()+5000;
-      console.error('[Arc Radar] Block indexing paused; it will retry on the next head:', error);
+      console.error('[Arc Radar] Block indexing paused; it will retry on the next head:', safeError(error));
     } finally {
       processing = false;
     }
@@ -261,14 +262,14 @@ export async function startArcIndexer() {
 
   const unwatch = streamClient.watchBlocks({
     onBlock(block) { const number=streamBlockNumber(block);if(number!==null)schedule(number); },
-    onError(error) { console.error('[Arc Radar] WebSocket stream error:', error); },
+    onError(error) { console.error('[Arc Radar] WebSocket stream error:', safeError(error)); },
   });
 
   schedule(latest);
   // Catch up after reconnects and providers that silently stop streaming.
   setInterval(() => {
     void httpClient.getBlockNumber().then(schedule)
-      .catch(error => console.error('[Arc Radar] Could not read Arc head:', error));
+      .catch(error => console.error('[Arc Radar] Could not read Arc head:', safeError(error)));
   }, 5000);
 
   return unwatch;
@@ -276,7 +277,7 @@ export async function startArcIndexer() {
 
 if (import.meta.main) {
   void startArcIndexer().catch(error => {
-    console.error('[Arc Radar] Indexer could not start:', error);
+    console.error('[Arc Radar] Indexer could not start:', safeError(error));
     process.exitCode = 1;
   });
 }

@@ -1,6 +1,6 @@
 import {expect,test,spyOn} from 'bun:test';
 import express,{Router,type Request,type Response as ExpressResponse} from 'express';
-import {createArcWalletReadGuard} from './arcWalletRateLimit';
+import {createArcWalletReadGuard,createPublicLiveGuard} from './arcWalletRateLimit';
 import {AuthRequestLimiter} from './authRequestGuard';
 import {decodeWalletCursor,encodeWalletCursor,getWalletResearch,parseWalletFilters} from './arcWallet';
 import {explorerResearchGet,explorerPublicHistoryGet} from './arcExplorer';
@@ -51,8 +51,33 @@ test('signed pagination stays available within quota and spoofed forwarding chai
 });
 
 test('limiter key exhaustion rejects new IPs rather than clearing existing protections',async()=>{
- const f=fixture(2,1);expect((await f.request(`/arc/wallets/${address}/research`)).status).toBe(200);
+ // The only slot has reached its limit; an unexhausted one would make room (authHardening.test.ts).
+ const f=fixture(1,1);expect((await f.request(`/arc/wallets/${address}/research`)).status).toBe(200);
  expect((await f.request(`/arc/wallets/${address}/research`,browser,'203.0.113.11')).status).toBe(429);expect(f.reads()).toBe(1);expect(f.limiter.size).toBe(1);
+});
+
+test('public live reads allow several open tabs and search engines, then ask the client to wait',()=>{
+ let now=5000;const app=express();app.set('trust proxy',1);
+ const live=createPublicLiveGuard({clock:()=>now}),research=createArcWalletReadGuard({clock:()=>now,limit:1});
+ const run=(path:string,ip='203.0.113.50',agent=browser,method='GET')=>{
+  const headers:Record<string,string>={};let status=200,body:{code?:string}={},passed=false;
+  const req=Object.assign(Object.create(express.request),{method,url:path,app,headers:{'user-agent':agent,'x-forwarded-for':ip},socket:{remoteAddress:'127.0.0.1'}}) as Request;
+  const res={set(k:string,v:string){headers[k.toLowerCase()]=v;return this;},status(value:number){status=value;return this;},json(value:{code?:string}){body=value;return this;}} as unknown as ExpressResponse;
+  live(req,res,()=>research(req,res,()=>{passed=true;}));return {status,headers,body,passed};
+ };
+ const paths=['/onchain/networks/5042/live','/onchain/bridge/live','/arc/deployments?limit=10','/ecosystem'];
+ for(let i=0;i<300;i++)expect(run(paths[i%4],undefined,i%3?browser:'Googlebot/2.1')).toMatchObject({status:200,passed:true});
+ // Every spelling that reaches the same handler shares the exhausted counter.
+ for(const path of [...paths,'/ecosystem/','/ECOSYSTEM','/api/ecosystem','/API/Arc/Deployments/','/arc/%64eployments','/onchain/networks/%35042/live','/onchain/networks/50%2F42/live/','/OnChain/Bridge/LIVE'])for(const method of ['GET','HEAD']){
+  const result=run(path,undefined,browser,method);expect(result).toMatchObject({status:429,passed:false,body:{code:'live_rate_limited'}});
+  expect(result.headers['retry-after']).toBe('60');expect(result.headers['cache-control']).toBe('no-store');
+ }
+ // Neither guard spends the other's quota, and unrelated routes are untouched.
+ expect(run('/arc/verified')).toMatchObject({status:200,passed:true});expect(run('/arc/verified').status).toBe(429);
+ for(const path of ['/ecosystem/markets','/ecosystem/updates','/onchain/networks','/arc/status','/%zz'])expect(run(path)).toMatchObject({status:200,passed:true});
+ expect(run('/ecosystem',undefined,browser,'POST').passed).toBe(true);
+ expect(run('/ecosystem','203.0.113.51').passed).toBe(true);
+ now+=60000;expect(run('/ecosystem').passed).toBe(true);
 });
 
 test('five-minute research evidence preserves original acquisition time and never accepts stale fallback',async()=>{

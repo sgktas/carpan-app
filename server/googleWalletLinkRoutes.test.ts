@@ -4,14 +4,14 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {privateKeyToAccount} from 'viem/accounts';
 const folder=mkdtempSync(join(tmpdir(),'carpan-google-wallet-link-'));
-process.env.REFBRIDGE_DB_PATH=join(folder,'test.db');process.env.REFVOX_AUTH_MODE='live';process.env.NODE_ENV='test';process.env.X_CLIENT_ID='';process.env.X_CLIENT_SECRET='';process.env.GOOGLE_CLIENT_ID='';process.env.GOOGLE_CLIENT_SECRET='';process.env.VITE_APP_URL='http://127.0.0.1:5173';
+process.env.REFBRIDGE_DB_PATH=join(folder,'test.db');process.env.REFVOX_AUTH_MODE='live';process.env.NODE_ENV='test';process.env.X_CLIENT_ID='';process.env.X_CLIENT_SECRET='';process.env.GOOGLE_CLIENT_ID='';process.env.GOOGLE_CLIENT_SECRET='';process.env.VITE_APP_URL='http://127.0.0.1:5173';process.env.ADMIN_USER_IDS='wallet';
 const {app}=await import('./index'),{db,grantInitialFreeSlots}=await import('./sqliteDb'),{createSession,getSessionUserId}=await import('./auth');
 const owner=privateKeyToAccount(`0x${'33'.repeat(32)}`);
 let server:ReturnType<typeof app.listen>,base:string;
 beforeAll(async()=>{
  const now=new Date().toISOString();
  db.run("INSERT INTO users(id,x_id,google_id,email,x_handle,x_display_name,auth_method,role,is_demo,created_at) VALUES('google','google:route-sub','route-sub','route@example.test','route','Route','google','user',0,?)",[now]);grantInitialFreeSlots('google');
- db.run("INSERT INTO users(id,x_id,x_handle,x_display_name,wallet_address,wallet_verified_at,auth_method,role,is_demo,created_at) VALUES('wallet','123','owner','Owner',?,?,'x','admin',0,?)",[owner.address.toLowerCase(),now,now]);
+ db.run("INSERT INTO users(id,x_id,x_handle,x_display_name,wallet_address,wallet_verified_at,auth_method,role,is_demo,created_at) VALUES('wallet','123','owner','Owner',?,?,'x','user',0,?)",[owner.address.toLowerCase(),now,now]);
  server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));const info=server.address();if(!info||typeof info==='string')throw Error('No test port');base=`http://127.0.0.1:${info.port}`;
 });
 afterAll(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));db.close();rmSync(folder,{recursive:true,force:true});});

@@ -9,7 +9,7 @@ import type {EcosystemCatalog} from '../src/ecosystem';
 const folder=mkdtempSync(join(tmpdir(),'carpan-project-catalog-'));
 process.env.REFBRIDGE_DB_PATH=join(folder,'catalog.db');
 process.env.REFVOX_AUTH_MODE='live';process.env.NODE_ENV='test';
-process.env.X_CLIENT_ID='';process.env.X_CLIENT_SECRET='';
+process.env.X_CLIENT_ID='';process.env.X_CLIENT_SECRET='';process.env.ADMIN_USER_IDS='catalog-admin';
 const {app}=await import('./index');const {db}=await import('./sqliteDb');const {createSession}=await import('./auth');
 let server:ReturnType<typeof app.listen>,base:string,owner:string,reader:string;
 const basic={name:'Arc builder',description:'A useful Arc tool',officialDomain:'builder.example'};
@@ -122,7 +122,7 @@ test('saved catalogue projects are persistent, private, idempotent, and require 
 });
 
 test('submission goes through the admin approval API before discovery and private saving',async()=>{
-  db.run("INSERT INTO users(id,x_id,auth_method,x_handle,x_display_name,role,is_demo,created_at) VALUES('catalog-admin','catalog:admin','wallet','admin','Admin','admin',0,?)",[new Date().toISOString()]);
+  db.run("INSERT INTO users(id,x_id,auth_method,x_handle,x_display_name,is_demo,created_at) VALUES('catalog-admin','catalog:admin','wallet','admin','Admin',0,?)",[new Date().toISOString()]);
   const admin=createSession('catalog-admin','wallet');
   const submitted=await fetch(base+'/projects/submit',{method:'POST',headers:headers(),
     body:JSON.stringify({...basic,name:'Reviewed catalogue entry',allowsFreeParticipation:false})});

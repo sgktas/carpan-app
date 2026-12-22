@@ -11,6 +11,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { db, rowToUser, newId } from './sqliteDb.js';
+import { DEMO_MODE } from './adminAccess.js';
 import crypto from 'crypto';
 
 // Additive migration keeps already-issued legacy nonces valid until their original expiry.
@@ -37,8 +38,7 @@ if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
   throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be set, or both be empty.');
 }
 export const GOOGLE_OAUTH_CONFIGURED = Boolean(googleClientId && googleClientSecret);
-// Fixture data must be explicitly selected; production always uses real accounts.
-export const DEMO_MODE = process.env.REFVOX_AUTH_MODE === 'demo' && process.env.NODE_ENV !== 'production';
+export { DEMO_MODE };
 export const SESSION_COOKIE = 'refbridge_session';
 export const OAUTH_STATE_COOKIE = 'refbridge_oauth_state';
 export const GOOGLE_STATE_COOKIE = 'refbridge_google_state';
@@ -124,7 +124,7 @@ function appendSetCookie(res: Response, cookie: string): void {
 }
 
 export function setSessionCookie(req: Request, res: Response, token: string): void {
-  appendSetCookie(res, `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieOptions(req, SESSION_TTL_MS)}`);
+  appendSetCookie(res, `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieOptions(req, SESSION_TTL_MS / 1000)}`);
 }
 
 export function clearSessionCookie(req: Request, res: Response): void {
@@ -169,7 +169,7 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
   const user = rowToUser(userRow);
   if (!DEMO_MODE && user.isDemo) return res.status(401).json({ error: 'Demo oturumu gerçek girişte kullanılamaz' });
   req.userId = userId;
-  req.isAdmin = user.role === 'admin';
+  req.isAdmin = user.role === 'admin'; // rowToUser reports the effective role.
   next();
 }
 
