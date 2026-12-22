@@ -8,7 +8,7 @@ import {toast} from 'sonner';
 import {api} from '../api';
 import {useAuth} from '../hooks/useAuth';
 import {ARC_USDC,displayRaw} from '../arc-wallet';
-import type {ArcAlertDashboard,ArcAlertDraft} from '../arc-alerts';
+import {ARC_ALERT_SKIP_LIMIT,type ArcAlertDashboard,type ArcAlertDraft} from '../arc-alerts';
 import {ArcAssetPicker,useArcAsset} from './ArcAssetPicker';
 import {useVisiblePolling} from '../hooks/useVisiblePolling';
 const short=(a:string)=>`${a.slice(0,8)}…${a.slice(-4)}`;
@@ -44,7 +44,7 @@ export function ArcAlerts({lagBlocks,indexLive}:{lagBlocks?:number;indexLive?:bo
       {error&&<p className="aw-error" role="alert">{error} <button type="button" className="aw-text" disabled={loading} onClick={()=>void load()}>{t('Yeniden dene')}</button></p>}
       <div className="at-alert-grid"><section className="aw-panel"><h2><span>{t("Kurallarım")}</span><span>{data?.rules.length??'—'} / 20</span></h2>
         {!data?<div className="aw-empty">{loading?t("Alarmlar yükleniyor…"):t("Alarmlar alınamadı.")}</div>:!data.rules.length?<div className="aw-empty"><Bell size={22}/><p>{t("İlk alarmını yukarıdan oluştur.")}</p></div>:<div className="at-alert-rules">{data.rules.map(r=><article key={r.id}>
-          <div><strong>{r.name}</strong><Link to={`/arc/addresses/${r.address}?token=${r.token}`}>{short(r.address)} ↗</Link><p>{r.kind==='deployment'?t("Yeni doğrudan kontrat dağıtımı"):`${r.direction==='in'?t("Giriş"):r.direction==='out'?t("Çıkış"):t("Giriş / çıkış")} · ≥ ${r.minimum} ${r.symbol}`}</p><small className={r.error?'at-alert-error':''}>{!r.enabled?t("Duraklatıldı"):r.error|| (r.kind==='deployment'?t('Kontrat indeksi izleniyor'):r.lastCheckedAt?t('Son kontrol: {0}',[time(r.lastCheckedAt)]):t("İlk kontrol bekleniyor"))}</small></div>
+          <div><strong>{r.name}</strong><Link to={`/arc/addresses/${r.address}?token=${r.token}`}>{short(r.address)} ↗</Link><p>{r.kind==='deployment'?t("Yeni doğrudan kontrat dağıtımı"):`${r.direction==='in'?t("Giriş"):r.direction==='out'?t("Çıkış"):t("Giriş / çıkış")} · ≥ ${r.minimum} ${r.symbol}`}</p><small className={r.error?'at-alert-error':''}>{!r.enabled?t("Duraklatıldı"):r.error|| (r.kind==='deployment'?t('Kontrat indeksi izleniyor'):r.lastCheckedAt?t('Son kontrol: {0}',[time(r.lastCheckedAt)]):t("İlk kontrol bekleniyor"))}</small>{r.skippedCount>0&&<small className="at-alert-error">{t('Bu adreste {0} kayıt okunamadı, bunlar için uyarı gelmemiş olabilir.',[r.skippedCount.toLocaleString(getLocale())+(r.skippedCount>=ARC_ALERT_SKIP_LIMIT?'+':'')])}</small>}</div>
           <div className="at-alert-rule-actions"><button className="aw-button" disabled={working} aria-label={t(r.enabled?'{0}: duraklat':'{0}: devam et',[r.name])} onClick={()=>void change(()=>api.setArcAlertEnabled(r.id,!r.enabled))}>{r.enabled?<Pause size={14}/>:<Play size={14}/>}</button><button className="aw-button" disabled={working} aria-label={t("{0}: kaldır", [r.name])} onClick={()=>void change(()=>api.deleteArcAlert(r.id))}><Trash2 size={14}/></button></div>
         </article>)}</div>}
       </section><section className="aw-panel"><h2><span>{t("Bildirim geçmişi")}</span><button className="aw-text" disabled={!data?.unread||working} onClick={()=>void change(()=>api.markArcAlertsRead())}><Check size={14}/>{t("Okundu işaretle")}</button></h2>

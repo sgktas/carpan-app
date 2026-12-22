@@ -2,10 +2,14 @@ import {describe,it,expect} from 'bun:test';
 import {Database} from 'bun:sqlite';
 import {encodeAbiParameters,encodeEventTopics,type TransactionReceipt} from 'viem';
 import {randomBytes} from 'node:crypto';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {ARC_SYSTEM_EMITTER,collectionTransferEvent} from './collectionReceipts';
-import {INBOX_BLOCK_WINDOW,INBOX_TRANSACTION_LIMIT,initFinanceInbox,readFinanceInbox,refreshFinanceInbox,scanFinanceInbox,inboxSuggestions,inboxProof,type InboxReader} from './financeInbox';
+import {INBOX_BLOCK_WINDOW,INBOX_TRANSACTION_LIMIT,initFinanceInbox,readFinanceInbox,refreshFinanceInbox,scanFinanceInbox,inboxSuggestions,inboxProof,mergeInboxScan,storeInboxScan,type InboxReader,type InboxScan} from './financeInbox';
 import {initCollections,createCollection,getCollection,attachCollectionProofs,decideCollectionProof,collectionAudit} from './collections';
 import type {CollectionProof} from '../src/collections';
+import {FINANCE_INBOX_RETENTION} from '../src/finance-inbox';
 
 const payer='0x'+'2'.repeat(40),zero='0x'+'0'.repeat(40),blockHash='0x'+'e'.repeat(64),usdc='0x3600000000000000000000000000000000000000';
 const hash=(i:number)=>'0x'+i.toString(16).padStart(64,'0');
@@ -79,5 +83,77 @@ describe('Bounded canonical Arc collection inbox',()=>{
       expect(()=>db.run('UPDATE arc_collection_audit SET action=? WHERE user_id=?',['accepted','a'])).toThrow('append-only');
       expect(()=>getCollection(db,'b',request.id)).toThrow();
     }finally{db.close();}
+  });
+});
+const NOW=Date.parse('2026-12-22T10:00:00.000Z'),STEP=31000;
+/** Reader at a given head whose window holds the given [transaction number, block] pairs. */
+function readerAt(recipient:string,head:bigint,transactions:[number,bigint][],failing:number[]=[]):InboxReader{
+  const blocks=new Map(transactions.map(([n,block])=>[hash(n),block]));
+  return {chainId:async()=>5042,latest:async()=>({number:head,hash:blockHash,timestamp:1780000000n}),
+    logs:async(_w,from,to)=>transactions.filter(([,block])=>block>=from&&block<=to).map(([n,block])=>({...log(recipient,hash(n),0,BigInt(n)),blockNumber:block})),
+    receipt:async h=>{if(failing.some(n=>hash(n)===h))throw new Error('No receipt');return {...receipt(recipient,h,BigInt(h)),blockNumber:blocks.get(h)!};},
+    block:async n=>({number:n,hash:blockHash,timestamp:1780000000n+n})};
+}
+const proofOf=(to:string,n:number,block=n)=>({hash:hash(n),logIndex:0,from:payer,to,raw18:String(n),gasRaw18:'1',gasPayer:payer,block:String(block),timestamp:'2026-10-10T12:00:00.000Z',decision:'review',reason:'Review',interface:'native'}) as CollectionProof;
+function scanOf(to:string,proofs:CollectionProof[],from:number,until:number,at=NOW):InboxScan{return {proofs,ranges:[{from:String(from),to:String(until)}],coverage:{wallet:to,fromBlock:String(from),toBlock:String(until),fetchedAt:new Date(at).toISOString(),checkedTransactions:proofs.length,candidateTransactions:proofs.length,failedTransactions:0,truncated:false,blockWindow:INBOX_BLOCK_WINDOW,transactionLimit:INBOX_TRANSACTION_LIMIT}};}
+describe('Finance inbox retention across scans',()=>{
+  it('keeps a payment that left the scan window with its own observation time and unchanged evidence, once per payment, and reports the unread gap',async()=>{
+    const address=wallet(),db=database(address);try{
+      const first=await refreshFinanceInbox(db,'a',address,readerAt(address,5000n,[[1,4990n],[2,5000n]]),NOW);expect(first.gaps).toEqual([]);
+      const overlapping=await refreshFinanceInbox(db,'a',address,readerAt(address,5500n,[[1,4990n],[2,5000n],[3,5400n]]),NOW+STEP);
+      expect(overlapping.items.map(i=>i.proof.hash)).toEqual([hash(3),hash(2),hash(1)]);expect(overlapping.gaps).toEqual([]);
+      const later=await refreshFinanceInbox(db,'a',address,readerAt(address,9000n,[[4,8999n]]),NOW+2*STEP);
+      expect(later.items.map(i=>[i.proof.hash,i.observedAt])).toEqual([[hash(4),NOW+2*STEP],[hash(3),NOW+STEP],[hash(2),NOW],[hash(1),NOW]].map(([h,at])=>[h,new Date(at as number).toISOString()]) as [string,string][]);
+      expect(later.gaps).toEqual([{from:'5501',to:String(9000-INBOX_BLOCK_WINDOW)}]);expect(later.coverage?.toBlock).toBe('9000');
+      expect(inboxProof(db,'a',address,hash(1),0)).toEqual(first.items.find(i=>i.proof.hash===hash(1))!.proof);
+      expect(readFinanceInbox(db,'b').items).toHaveLength(0);expect(()=>inboxProof(db,'b',address,hash(1),0)).toThrow();
+    }finally{db.close();}
+  });
+  it('merges per account even when two accounts watch the same wallet',async()=>{
+    const address=wallet(),db=database(address);db.run('UPDATE users SET wallet_address=? WHERE id=?',[address,'b']);try{
+      await refreshFinanceInbox(db,'a',address,readerAt(address,5000n,[[1,5000n]]),NOW);
+      await refreshFinanceInbox(db,'b',address,readerAt(address,9000n,[[2,9000n]]),NOW+STEP);
+      expect(readFinanceInbox(db,'a',address).items.map(i=>i.proof.hash)).toEqual([hash(1)]);
+      expect(readFinanceInbox(db,'b',address).items.map(i=>i.proof.hash)).toEqual([hash(2)]);expect(readFinanceInbox(db,'b',address).gaps).toEqual([]);
+    }finally{db.close();}
+  });
+  it('reads and extends a snapshot stored before observation times and ranges existed',async()=>{
+    const address=wallet(),db=database(address);try{
+      const {ranges:_,...legacy}=scanOf(address,[proofOf(address,1,4000)],3977,5000);
+      db.run('INSERT INTO arc_finance_inbox VALUES(?,?,?,?)',['a',address,JSON.stringify(legacy),legacy.coverage.fetchedAt]);
+      const before=readFinanceInbox(db,'a',address);expect(before.items[0].observedAt).toBe(legacy.coverage.fetchedAt);expect(before.gaps).toEqual([]);
+      const after=await refreshFinanceInbox(db,'a',address,readerAt(address,9000n,[[2,9000n]]),NOW+STEP);
+      expect(after.items.map(i=>i.observedAt)).toEqual([new Date(NOW+STEP).toISOString(),legacy.coverage.fetchedAt]);
+      expect(after.gaps).toEqual([{from:'5001',to:String(9000-INBOX_BLOCK_WINDOW)}]);expect(inboxProof(db,'a',address,hash(1),0)).toEqual(legacy.proofs[0]);
+    }finally{db.close();}
+  });
+  it('reports a block whose payment could not be verified as unread until a later scan verifies it',async()=>{
+    const address=wallet(),db=database(address),transactions:[number,bigint][]=[[1,4500n],[2,4600n],[3,4700n]];try{
+      const partial=await refreshFinanceInbox(db,'a',address,readerAt(address,5000n,transactions,[2]),NOW);
+      expect(partial.items).toHaveLength(2);expect(partial.gaps).toEqual([{from:'4600',to:'4600'}]);
+      const healed=await refreshFinanceInbox(db,'a',address,readerAt(address,5010n,transactions),NOW+STEP);
+      expect(healed.items).toHaveLength(3);expect(healed.gaps).toEqual([]);
+    }finally{db.close();}
+  });
+  it('does not lose items when another process stores its refresh while this scan is still reading',async()=>{
+    const folder=mkdtempSync(join(tmpdir(),'carpan-inbox-')),path=join(folder,'test.sqlite'),address=wallet(),one=new Database(path),two=new Database(path);
+    try{
+      one.run('CREATE TABLE users(id TEXT PRIMARY KEY,wallet_address TEXT,wallet_verified_at TEXT)');one.run('INSERT INTO users VALUES(?,?,?)',['a',address,'2026-01-01']);initCollections(one);initFinanceInbox(one);
+      const reader=readerAt(address,5000n,[[1,5000n]]),block=reader.block;
+      reader.block=async n=>{storeInboxScan(two,'a',address,scanOf(address,[proofOf(address,2,5005)],4990,5010,NOW+5000));return block(n);};
+      const result=await refreshFinanceInbox(one,'a',address,reader,NOW);
+      expect(result.items.map(i=>i.proof.hash)).toEqual([hash(2),hash(1)]);
+      // The later scan stays the reported coverage and refresh time although it was stored first.
+      expect(result.coverage?.toBlock).toBe('5010');expect(result.refreshAfter).toBe(new Date(NOW+5000+30000).toISOString());expect(result.gaps).toEqual([]);
+    }finally{one.close();two.close();rmSync(folder,{recursive:true,force:true});}
+  });
+  it('joins adjacent ranges, keeps the newest payments at the cap and prefers the latest chain read of a changed event',()=>{
+    const address=wallet(),many=Array.from({length:FINANCE_INBOX_RETENTION},(_,i)=>proofOf(address,i+1));
+    const first=mergeInboxScan(null,scanOf(address,many,1,2000));
+    const merged=mergeInboxScan(first,scanOf(address,[proofOf(address,5000)],2001,5000,NOW+STEP));
+    expect(merged.ranges).toEqual([{from:'1',to:'5000'}]);expect(merged.proofs).toHaveLength(FINANCE_INBOX_RETENTION);
+    expect(merged.proofs[0].hash).toBe(hash(5000));expect(merged.proofs.some(p=>p.hash===hash(1))).toBe(false);expect(Object.keys(merged.observedAt)).toHaveLength(FINANCE_INBOX_RETENTION);
+    const moved=mergeInboxScan(mergeInboxScan(null,scanOf(address,[proofOf(address,7,70)],1,100)),scanOf(address,[proofOf(address,7,71)],1,100,NOW+STEP));
+    expect(moved.proofs).toHaveLength(1);expect(moved.proofs[0].block).toBe('71');expect(moved.observedAt[`${hash(7)}:0`]).toBe(new Date(NOW+STEP).toISOString());
   });
 });

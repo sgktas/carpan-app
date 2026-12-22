@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {initAlertTables,createAlertRule,alertDashboard,scanAlertAddress,setAlertEnabled,deleteAlertRule,markAlertsRead,scanDeploymentAlerts,resolveAlertAsset,alertPollingCadence,runAlertWorkerTick} from './arcAlerts';
 import {normalizeWalletResearch} from './arcWallet';
 import {ARC_USDC} from '../src/arc-wallet';
+import {ARC_ALERT_SKIP_LIMIT} from '../src/arc-alerts';
 const address='0x1111111111111111111111111111111111111111',peer='0x2222222222222222222222222222222222222222';
 const start='2026-10-01T10:00:00.000Z',later='2026-10-01T10:01:00.000Z';
 const draft={address,name:'Hazine',kind:'usdc_transfer',direction:'out',minimum:'10000'};
@@ -67,11 +68,12 @@ test('durable provider continuation resumes after reopening the database; failed
     expect(alertDashboard(db,'alice').notifications).toHaveLength(4);expect(db.query('SELECT cursor FROM arc_alert_monitors').get()).toEqual({cursor:null});
   }finally{db.close();rmSync(folder,{recursive:true,force:true});}
 });
-test('invalid rules, foreign continuation and malformed transfers cannot generate alerts or advance checkpoints',async()=>{
+test('invalid rules, foreign continuation and malformed provider responses cannot generate alerts or advance checkpoints',async()=>{
   const db=database();expect(()=>createAlertRule(db,'a',{...draft,minimum:'0.0000001'})).toThrow();
   expect(()=>createAlertRule(db,'a',{...draft,address:'bad'})).toThrow();createAlertRule(db,'a',draft,start);
   await expect(scanAlertAddress(db,address,async()=>({items:[transfer(40)],next_page_params:{url:'https://evil.test'}}))).rejects.toThrow();
-  await expect(scanAlertAddress(db,address,async()=>({items:[{bad:true}],next_page_params:null}))).rejects.toThrow();
+  await expect(scanAlertAddress(db,address,async()=>({items:{bad:true},next_page_params:null}) as never)).rejects.toThrow('Invalid transfer page');
+  await expect(scanAlertAddress(db,address,async()=>({items:[transfer(41)]}) as never)).rejects.toThrow('Invalid transfer page');
   expect(alertDashboard(db,'a').notifications).toEqual([]);expect(db.query('SELECT checkpoint FROM arc_alert_monitors').get()).toEqual({checkpoint:0});db.close();
 });
 test('deployment notifications use proven direct deployments and do not repeat or backfill older records',()=>{
@@ -143,4 +145,67 @@ test('legacy monitor migration preserves successful-check timing as the initial 
   initAlertTables(db);expect(db.query('SELECT last_attempt_at,last_checked_at FROM arc_alert_monitors').get()).toEqual({last_attempt_at:later,last_checked_at:later});
   db.run('UPDATE arc_alert_monitors SET last_attempt_at=?',['2026-10-12T00:00:00.000Z']);initAlertTables(db);
   expect(db.query('SELECT last_attempt_at FROM arc_alert_monitors').get()).toEqual({last_attempt_at:'2026-10-12T00:00:00.000Z'});db.close();
+});
+
+const monitorState=(db:Database)=>db.query('SELECT checkpoint,pending_head,cursor FROM arc_alert_monitors').get() as {checkpoint:number;pending_head:number;cursor:string|null};
+const skippedKeys=(db:Database)=>(db.query('SELECT item_key FROM arc_alert_skipped ORDER BY item_key').all() as {item_key:string}[]).map(r=>r.item_key);
+test('one unreadable record neither hides the valid alerts on its page nor is counted again on later scans',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);
+  const broken={...transfer(51),total:{value:'not-a-number',decimals:'6'}},page=async()=>({items:[transfer(52),broken,transfer(50)],next_page_params:null});
+  for(let i=0;i<3;i++)await scanAlertAddress(db,address,page);
+  const data=alertDashboard(db,'alice');expect(data.notifications.map(n=>n.block).sort()).toEqual([50,52]);
+  expect(data.rules[0]).toMatchObject({skippedCount:1,error:null});expect(monitorState(db)).toEqual({checkpoint:52,pending_head:0,cursor:null});
+  expect(skippedKeys(db)).toEqual([`${broken.transaction_hash}:51`]);db.close();
+});
+test('unreadable records never move the head or end a scan early, whatever block or time they claim',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);db.run('UPDATE arc_alert_monitors SET checkpoint=500');
+  const high={...transfer(9000000),total:{}},low={...transfer(1),from:null};
+  // Trusting either claim would jump the checkpoint past unseen blocks or skip the page holding block 560.
+  let page=0;await scanAlertAddress(db,address,async()=>++page===1?{items:[high,low],next_page_params:{block_number:570,index:1}}:{items:[transfer(560),transfer(400)],next_page_params:{block_number:400,index:1}});
+  expect(page).toBe(2);expect(monitorState(db)).toEqual({checkpoint:560,pending_head:0,cursor:null});
+  expect(alertDashboard(db,'alice').notifications.map(n=>n.block).sort()).toEqual([400,560]);expect(alertDashboard(db,'alice').rules[0].skippedCount).toBe(2);db.close();
+});
+test('a page holding only one unreadable record finishes the scan, keeps the checkpoint and later valid rows still alert',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);db.run('UPDATE arc_alert_monitors SET checkpoint=60');
+  await scanAlertAddress(db,address,async()=>({items:[{bad:true}],next_page_params:null}));
+  await scanAlertAddress(db,address,async()=>({items:[{bad:true}],next_page_params:null}));
+  expect(monitorState(db)).toEqual({checkpoint:60,pending_head:0,cursor:null});expect(alertDashboard(db,'alice').rules[0].skippedCount).toBe(1);
+  await scanAlertAddress(db,address,async()=>({items:[{bad:true},transfer(61)],next_page_params:null}));
+  expect(alertDashboard(db,'alice').notifications).toHaveLength(1);expect(monitorState(db).checkpoint).toBe(61);
+  await expect(scanAlertAddress(db,address,async()=>({items:[{bad:true}],next_page_params:{block_number:5,index:1}}))).rejects.toThrow('did not advance');db.close();
+});
+test('counts only records that could have hidden an alert, and refuses a page that belongs to another address',async()=>{
+  const other='0x'+'4'.repeat(40),db=database();createAlertRule(db,'alice',draft,start);
+  const items=[transfer(70),
+    transfer(71,'1',peer,other), // Readable and not this address.
+    {...transfer(72,'1',address,peer,later,other),token:{address_hash:other,decimals:null},total:{value:'1',decimals:null}}, // Unwatched token without precision.
+    {...transfer(73,'1',address,address),total:{}}, // Self transfers never alert.
+    {...transfer(74),timestamp:start,total:{}}, // Predates the alarm.
+    {...transfer(75),timestamp:null}]; // Matching, but its time cannot be compared with the alarm start.
+  await scanAlertAddress(db,address,async()=>({items,next_page_params:null}));
+  expect(skippedKeys(db)).toEqual([`${transfer(75).transaction_hash}:75`]);expect(alertDashboard(db,'alice').notifications).toHaveLength(1);
+  const before=monitorState(db);
+  await expect(scanAlertAddress(db,address,async()=>({items:[transfer(90,'1',peer,other)],next_page_params:null}))).rejects.toThrow('another address');
+  expect(monitorState(db)).toEqual(before);db.close();
+});
+test('records without an identity use a digest that ignores changing provider metadata; a repaired record alerts and leaves the count',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);
+  const anonymous=(rate:string)=>({...transfer(80),log_index:null,token:{...transfer(80).token,exchange_rate:rate}}),broken={...transfer(81),total:{}};
+  await scanAlertAddress(db,address,async()=>({items:[anonymous('1.00'),broken],next_page_params:null}));
+  await scanAlertAddress(db,address,async()=>({items:[anonymous('1.01'),broken],next_page_params:null}));
+  expect(skippedKeys(db)).toHaveLength(2);expect(skippedKeys(db).some(k=>/^[0-9a-f]{64}$/.test(k))).toBe(true);
+  await scanAlertAddress(db,address,async()=>({items:[anonymous('1.02'),transfer(81)],next_page_params:null}));
+  expect(alertDashboard(db,'alice').rules[0].skippedCount).toBe(1);expect(alertDashboard(db,'alice').notifications).toHaveLength(1);db.close();
+});
+test('skipped records are capped per address, ignored by deployment alarms and by alarms created afterwards',async()=>{
+  const db=database(),other='0x'+'4'.repeat(40);createAlertRule(db,'alice',draft,start);createAlertRule(db,'alice',{...draft,address:other},start);createAlertRule(db,'alice',{...draft,kind:'deployment'},start);
+  await scanAlertAddress(db,address,async()=>({items:Array.from({length:ARC_ALERT_SKIP_LIMIT+20},(_,i)=>({...transfer(i+1),total:{}})),next_page_params:null}));
+  createAlertRule(db,'bob',draft,new Date(Date.now()+60000).toISOString());
+  const counts=(user:string)=>Object.fromEntries(alertDashboard(db,user).rules.map(r=>[`${r.kind}:${r.address===other?'other':'main'}`,r.skippedCount]));
+  expect(counts('alice')).toEqual({'usdc_transfer:main':ARC_ALERT_SKIP_LIMIT,'usdc_transfer:other':0,'deployment:main':0});expect(counts('bob')).toEqual({'usdc_transfer:main':0});db.close();
+});
+test('a failed later page keeps the skipped records and continuation of the pages already committed',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);let page=0;
+  await expect(scanAlertAddress(db,address,async()=>{if(++page===2)throw new Error('Offline');return {items:[transfer(101),{...transfer(100),total:{}}],next_page_params:{block_number:100,index:1}};})).rejects.toThrow('Offline');
+  expect(monitorState(db)).toEqual({checkpoint:0,pending_head:101,cursor:JSON.stringify({block_number:100,index:1})});expect(alertDashboard(db,'alice').rules[0].skippedCount).toBe(1);db.close();
 });

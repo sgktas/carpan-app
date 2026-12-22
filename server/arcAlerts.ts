@@ -1,8 +1,8 @@
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import type {Database} from 'bun:sqlite';
 import {isAddress} from 'viem';
 import {ARC_USDC, decimalRaw} from '../src/arc-wallet';
-import type {ArcAlertDashboard, ArcAlertDraft, ArcAlertRule} from '../src/arc-alerts';
+import {ARC_ALERT_SKIP_LIMIT, type ArcAlertDashboard, type ArcAlertDraft, type ArcAlertRule} from '../src/arc-alerts';
 import {explorerGet,explorerAlertGet} from './arcExplorer';
 import {explorerBudgetStatus} from './explorerBudget';
 import {parseArcAsset,USDC_ASSET,type ArcAsset} from '../src/arc-assets';
@@ -28,6 +28,7 @@ export function initAlertTables(db:Database){
   db.run(`CREATE TABLE IF NOT EXISTS arc_alert_notifications(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,rule_id TEXT NOT NULL,
     name TEXT NOT NULL,address TEXT NOT NULL,kind TEXT NOT NULL,event_key TEXT NOT NULL,hash TEXT NOT NULL,block INTEGER NOT NULL,
     timestamp TEXT NOT NULL,direction TEXT NOT NULL,raw TEXT,peer TEXT,read_at TEXT,UNIQUE(rule_id,event_key))`);
+  db.run('CREATE TABLE IF NOT EXISTS arc_alert_skipped(address TEXT NOT NULL,item_key TEXT NOT NULL,first_seen_at TEXT NOT NULL,PRIMARY KEY(address,item_key))');
   for(const table of ['arc_alert_rules','arc_alert_notifications']){
     const columns=db.query(`PRAGMA table_info(${table})`).all() as {name:string}[];
     for(const [column,definition] of [['token',`TEXT NOT NULL DEFAULT '${ARC_USDC}'`],['symbol',"TEXT NOT NULL DEFAULT 'USDC'"],['decimals','INTEGER NOT NULL DEFAULT 6']])
@@ -72,11 +73,12 @@ export function deleteAlertRule(db:Database,userId:string,id:string){
     [new Date().toISOString(),id,userId]).changes>0;
 }
 export function alertDashboard(db:Database,userId:string):ArcAlertDashboard{
-  const rows=db.query(`SELECT r.*,m.last_checked_at,m.error FROM arc_alert_rules r LEFT JOIN arc_alert_monitors m ON m.address=r.address
-    WHERE r.user_id=? AND r.deleted_at IS NULL ORDER BY r.created_at DESC`).all(userId) as (RuleRow&{last_checked_at:string|null;error:string|null})[];
+  // Records skipped before an alarm existed cannot have cost that alarm a notification.
+  const rows=db.query(`SELECT r.*,m.last_checked_at,m.error,(SELECT COUNT(*) FROM arc_alert_skipped s WHERE s.address=r.address AND s.first_seen_at>=r.created_at) AS skipped FROM arc_alert_rules r LEFT JOIN arc_alert_monitors m ON m.address=r.address
+    WHERE r.user_id=? AND r.deleted_at IS NULL ORDER BY r.created_at DESC`).all(userId) as (RuleRow&{last_checked_at:string|null;error:string|null;skipped:number})[];
   const rules=rows.map(r=>({id:r.id,address:r.address,name:r.name,kind:r.kind,direction:r.direction,minimum:r.minimum,token:r.token,symbol:r.symbol,decimals:r.decimals,
     enabled:!!r.enabled,createdAt:r.created_at,lastCheckedAt:r.kind==='deployment'?null:r.last_checked_at,
-    error:r.kind==='deployment'?null:r.error})) as ArcAlertRule[];
+    error:r.kind==='deployment'?null:r.error,skippedCount:r.kind==='deployment'?0:r.skipped})) as ArcAlertRule[];
   const notifications=db.query(`SELECT id,rule_id AS ruleId,name,address,kind,hash,block,timestamp,direction,raw,peer,token,symbol,decimals,read_at AS readAt
     FROM arc_alert_notifications WHERE user_id=? ORDER BY timestamp DESC,id DESC LIMIT 100`).all(userId) as ArcAlertDashboard['notifications'];
   const unread=(db.query('SELECT COUNT(*) AS n FROM arc_alert_notifications WHERE user_id=? AND read_at IS NULL').get(userId) as {n:number}).n;
@@ -100,6 +102,22 @@ function transferPath(address:string,cursor:Record<string,unknown>|null){
   }
   return `/addresses/${address}/token-transfers?${params}`;
 }
+const record=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'?v as Record<string,unknown>:{};
+const party=(v:unknown)=>{const a=typeof v==='string'?v:record(v).hash;return typeof a==='string'&&/^0x[0-9a-f]{40}$/i.test(a)?a.toLowerCase():null;};
+const foreignTransfer=(value:unknown,address:string)=>{const v=record(value),from=party(v.from),to=party(v.to);return !!from&&!!to&&from!==address&&to!==address;};
+/** Identity of a record that could have hidden an alert, or null when its readable fields prove it could not. */
+function unreadableKey(value:unknown,address:string,rules:RuleRow[]):string|null{
+  const v=record(value),token=party(record(v.token).address_hash),total=record(v.total),from=party(v.from),to=party(v.to);
+  if(foreignTransfer(value,address)||from===address&&to===address)return null;
+  const time=typeof v.timestamp==='string'&&Number.isFinite(Date.parse(v.timestamp))?new Date(v.timestamp).toISOString():null;
+  // Tokens without precision metadata cannot have an alarm; only a watched or unknown token matters.
+  if(!rules.some(r=>(!token||r.token===token)&&(!time||time>r.start_at)))return null;
+  const hash=typeof v.transaction_hash==='string'&&/^0x[0-9a-f]{64}$/i.test(v.transaction_hash)?v.transaction_hash.toLowerCase():null,log=Number(v.log_index);
+  if(hash&&v.log_index!=null&&Number.isSafeInteger(log)&&log>=0)return `${hash}:${log}`;
+  // Provider metadata such as prices changes between scans; digest only the event's own fields, or the whole record if none exist.
+  const own=[v.transaction_hash,v.log_index,v.block_hash,v.block_number,v.timestamp,from,to,token,total.value,total.token_id].map(x=>x??null);
+  return createHash('sha256').update(JSON.stringify(own.some(x=>x!==null)?own:value??null)).digest('hex');
+}
 // Persist each provider page and its continuation together; restarts never lose a scanned page.
 export async function scanAlertAddress(db:Database,address:string,loadPage:(path:string)=>Promise<Page>=explorerGet){
   let monitor=db.query('SELECT * FROM arc_alert_monitors WHERE address=?').get(address) as Monitor|null;
@@ -114,8 +132,11 @@ export async function scanAlertAddress(db:Database,address:string,loadPage:(path
     // Validate before committing any notification or scan progress.
     if(page.next_page_params)transferPath(address,page.next_page_params);
     if(cursor&&page.next_page_params&&JSON.stringify(cursor)===JSON.stringify(page.next_page_params))throw new Error('Pagination did not advance');
-    const transfers=page.items.map(v=>normalizeWalletTransfer(v,address)).filter(t=>t!==null);
-    if(transfers.length!==page.items.length)throw new Error('Unverifiable transfer page');
+    const rows=page.items.map(value=>({value,transfer:normalizeWalletTransfer(value,address)}));
+    const transfers=rows.map(r=>r.transfer).filter(t=>t!==null);
+    if(!transfers.length&&page.items.some(v=>foreignTransfer(v,address)))throw new Error('Transfer page belongs to another address');
+    // Only verified transfers may move the head or end the scan: a block claimed by an unreadable
+    // record could otherwise lift the checkpoint above, or stop pagination before, unseen movements.
     const head=Math.max(monitor.pending_head,...transfers.map(t=>t.block),0);
     const reached=transfers.some(t=>t.block<Math.max(0,monitor!.checkpoint-10)||!!t.timestamp&&t.timestamp<monitor!.start_at);
     const next=reached?null:page.next_page_params;
@@ -133,6 +154,14 @@ export async function scanAlertAddress(db:Database,address:string,loadPage:(path
             insertNotification(db,r,{key:t.id,hash:t.hash,block:t.block,timestamp:t.timestamp,direction:t.direction,raw:t.raw,peer:t.direction==='in'?t.from:t.to});
         }
       }
+      for(const {value,transfer} of rows){
+        // A record that has become readable is evaluated above and no longer counts as skipped.
+        if(transfer?.timestamp){db.run('DELETE FROM arc_alert_skipped WHERE address=? AND item_key=?',[address,`${transfer.hash}:${transfer.logIndex}`]);continue;}
+        const key=unreadableKey(value,address,currentRules);
+        if(key)db.run('INSERT OR IGNORE INTO arc_alert_skipped(address,item_key,first_seen_at) VALUES(?,?,?)',[address,key,now]);
+      }
+      db.run(`DELETE FROM arc_alert_skipped WHERE address=? AND rowid IN (SELECT rowid FROM arc_alert_skipped WHERE address=? ORDER BY first_seen_at DESC,rowid DESC LIMIT -1 OFFSET ?)`,
+        [address,address,ARC_ALERT_SKIP_LIMIT]);
       db.run(`UPDATE arc_alert_monitors SET checkpoint=?,pending_head=?,cursor=?,last_checked_at=?,error=NULL WHERE address=?`,
         [next?monitor!.checkpoint:Math.max(monitor!.checkpoint,head),next?head:0,next?JSON.stringify(next):null,now,address]);
     })();

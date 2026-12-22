@@ -1,6 +1,7 @@
 {
   "Adres kaydedilemedi.": "The address could not be saved.",
   "Alarm kaydedilemedi.": "The alert could not be saved.",
+  "Bu adreste {0} kayıt okunamadı, bunlar için uyarı gelmemiş olabilir.": "Unreadable records on this address: {0}. You may not have received alerts for them.",
   "Arc adresi ayrı resmî kaynak incelemesinden sonra projeyle ilişkilendirilir. Adres girmek sahipliği doğrulamaz.": "An Arc address is linked to the project after a separate review of official sources. Entering an address does not verify ownership.",
   "Arc projesini kataloğa öner. Referans programı isteğe bağlıdır; listeleme yönetici incelemesinden sonra açılır.": "Suggest an Arc project for the catalogue. A referral programme is optional; listings become public after admin review.",
   "Bağlama, yeni profil açmadan cüzdanı bu hesabına ekler. Ağ değiştirmen gerekmez; ücretsiz mesaj imzası işlem veya gas gerektirmez.": "Linking adds the wallet to this account without creating a new profile. No network change is needed; the free message signature requires no transaction or gas.",

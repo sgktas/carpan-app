@@ -1,5 +1,10 @@
 {
   "Finans görünümü": "Finance view",
+  "İlk görülme: {0} UTC": "First seen: {0} UTC",
+  "{0} hareket daha göster": "Show {0} more",
+  "Önceki taramalarda görülen ödemeler listede kalır; en yeni {0} hareket saklanır.": "Payments seen in earlier scans stay in the list; the newest {0} are kept.",
+  "Taranmayan blok aralıkları: {0}.": "Unscanned block ranges: {0}.",
+  "Bu iki tarama arasında görülmeyen ödeme olabilir.": "Payments made between these scans may be missing.",
   "İşletme hareketleri": "Business activity",
   "Cüzdan araştırması": "Wallet research",
   "Kayıtlı geçmiş gösteriliyor; güncel veri olmayabilir.": "Saved history is shown and may not be current.",
