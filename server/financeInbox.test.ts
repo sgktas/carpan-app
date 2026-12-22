@@ -6,10 +6,10 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {ARC_SYSTEM_EMITTER,collectionTransferEvent} from './collectionReceipts';
-import {INBOX_BLOCK_WINDOW,INBOX_TRANSACTION_LIMIT,initFinanceInbox,readFinanceInbox,refreshFinanceInbox,scanFinanceInbox,inboxSuggestions,inboxProof,mergeInboxScan,storeInboxScan,type InboxReader,type InboxScan} from './financeInbox';
-import {initCollections,createCollection,getCollection,attachCollectionProofs,decideCollectionProof,collectionAudit} from './collections';
-import type {CollectionProof} from '../src/collections';
-import {FINANCE_INBOX_RETENTION} from '../src/finance-inbox';
+import {INBOX_BLOCK_WINDOW,INBOX_RANGE_LIMIT,INBOX_TRANSACTION_LIMIT,initFinanceInbox,readFinanceInbox,refreshFinanceInbox,scanFinanceInbox,inboxSuggestions,inboxProof,mergeInboxScan,storeInboxScan,type InboxReader,type InboxScan} from './financeInbox';
+import {initCollections,createCollection,getCollection,listCollections,attachCollectionProofs,decideCollectionProof,collectionAudit} from './collections';
+import type {CollectionProof,CollectionRequest} from '../src/collections';
+import {FINANCE_INBOX_RETENTION,type FinanceInboxRange} from '../src/finance-inbox';
 
 const payer='0x'+'2'.repeat(40),zero='0x'+'0'.repeat(40),blockHash='0x'+'e'.repeat(64),usdc='0x3600000000000000000000000000000000000000';
 const hash=(i:number)=>'0x'+i.toString(16).padStart(64,'0');
@@ -155,5 +155,97 @@ describe('Finance inbox retention across scans',()=>{
     expect(merged.proofs[0].hash).toBe(hash(5000));expect(merged.proofs.some(p=>p.hash===hash(1))).toBe(false);expect(Object.keys(merged.observedAt)).toHaveLength(FINANCE_INBOX_RETENTION);
     const moved=mergeInboxScan(mergeInboxScan(null,scanOf(address,[proofOf(address,7,70)],1,100)),scanOf(address,[proofOf(address,7,71)],1,100,NOW+STEP));
     expect(moved.proofs).toHaveLength(1);expect(moved.proofs[0].block).toBe('71');expect(moved.observedAt[`${hash(7)}:0`]).toBe(new Date(NOW+STEP).toISOString());
+  });
+});
+/** Deterministic generator, so a failing case can be repeated. */
+function random(seed:number){return (below:number)=>{seed=seed*1664525+1013904223>>>0;return Math.floor(seed/4294967296*below);};}
+describe('Finance inbox gap disclosure at the range cap',()=>{
+  const inside=(gaps:FinanceInboxRange[],block:number)=>gaps.some(g=>BigInt(g.from)<=BigInt(block)&&BigInt(block)<=BigInt(g.to));
+  const storedRanges=(db:Database)=>(JSON.parse((db.query('SELECT data FROM arc_finance_inbox').get() as {data:string}).data) as {ranges:FinanceInboxRange[]}).ranges.length;
+  it('keeps an old gap and every unlisted payment disclosed after one busy scan exceeds the cap',async()=>{
+    const address=wallet(),db=database(address);try{
+      await refreshFinanceInbox(db,'a',address,readerAt(address,5000n,[]),NOW);
+      expect((await refreshFinanceInbox(db,'a',address,readerAt(address,9000n,[]),NOW+STEP)).gaps).toEqual([{from:'5001',to:'7976'}]);
+      const busy=Array.from({length:250},(_,i)=>[i+1,BigInt(9001+i*4)] as [number,bigint]);
+      const after=await refreshFinanceInbox(db,'a',address,readerAt(address,10000n,busy),NOW+2*STEP),listed=new Set(after.items.map(i=>i.proof.block));
+      expect(after.items).toHaveLength(INBOX_TRANSACTION_LIMIT);expect(inside(after.gaps,5001)&&inside(after.gaps,7976)).toBe(true);
+      expect(busy.filter(([,block])=>!listed.has(String(block))&&!inside(after.gaps,Number(block)))).toEqual([]);expect(storedRanges(db)).toBeLessThanOrEqual(INBOX_RANGE_LIMIT);
+    }finally{db.close();}
+  });
+  it('discloses unread blocks at the edge of a scan, also after a later clean scan or a lagging node',async()=>{
+    const address=wallet(),db=database(address),edges:[number,bigint][]=[[1,3977n],[2,4500n],[3,5000n]],expected=[{from:'3977',to:'3977'},{from:'5000',to:'5000'}];try{
+      expect((await refreshFinanceInbox(db,'a',address,readerAt(address,5000n,edges,[1,3]),NOW)).gaps).toEqual(expected);
+      expect((await refreshFinanceInbox(db,'a',address,readerAt(address,4999n,[]),NOW+STEP)).gaps).toEqual([expected[1]]);
+    }finally{db.close();}
+  });
+  it('never leaves an unread block out of the reported gaps, checked against every block of random scans',()=>{
+    let capped=0;
+    for(let seed=1;seed<=12;seed++){
+      const next=random(seed),address=wallet(),db=database(address),covered=new Set<number>();let head=3000,first=Infinity,last=0,cut=false;
+      for(let n=0;n<25;n++){
+        // Mostly forward heads, some lagging nodes; quiet and very busy windows.
+        head=Math.max(INBOX_BLOCK_WINDOW,head+next(2600)-300);const from=head-INBOX_BLOCK_WINDOW+1,busy=[0,0,3,40,400][next(5)],missed=new Set(Array.from({length:busy},()=>from+next(INBOX_BLOCK_WINDOW)));
+        const ranges:FinanceInboxRange[]=[];let start=from;
+        for(const block of [...missed].sort((a,b)=>a-b)){if(block>start)ranges.push({from:String(start),to:String(block-1)});start=block+1;}
+        if(start<=head)ranges.push({from:String(start),to:String(head)});
+        for(let block=from;block<=head;block++)if(!missed.has(block))covered.add(block);
+        first=Math.min(first,from);last=Math.max(last,head);
+        storeInboxScan(db,'a',address,{...scanOf(address,[],from,head,NOW+(n-next(3))*STEP),ranges});
+        const gaps=readFinanceInbox(db,'a',address).gaps,reported=new Set<number>();
+        for(const [i,g] of gaps.entries()){expect(Number(g.from)).toBeLessThanOrEqual(Number(g.to));if(i)expect(Number(g.from)).toBeGreaterThan(Number(gaps[i-1].to)+1);for(let block=Number(g.from);block<=Number(g.to);block++)reported.add(block);}
+        let hidden=0,extra=0;for(let block=first;block<=last;block++){if(!covered.has(block)&&!reported.has(block))hidden++;if(covered.has(block)&&reported.has(block))extra++;}
+        expect({seed,n,hidden}).toEqual({seed,n,hidden:0});expect(Math.min(first,...reported)).toBe(first);expect(Math.max(last,...reported)).toBe(last);
+        const kept=storedRanges(db);expect(kept).toBeLessThanOrEqual(INBOX_RANGE_LIMIT);if(kept===INBOX_RANGE_LIMIT)cut=true;
+        // Below the cap nothing is widened: the report is exact.
+        if(!cut)expect({seed,n,extra}).toEqual({seed,n,extra:0});else capped++;
+      }
+      db.close();
+    }
+    expect(capped).toBeGreaterThan(20);
+  },30000);
+});
+/** Copy of the algorithm before suggestions were precomputed; the results must stay identical. */
+function previousSuggestions(proof:CollectionProof,requests:CollectionRequest[]){
+  const matches=requests.filter(r=>!r.cancelled&&r.recipient===proof.to&&BigInt(r.expectedRaw6)*1000000000000n>BigInt(r.receivedRaw18)).map(r=>{
+    const remaining=BigInt(r.expectedRaw6)*1000000000000n-BigInt(r.receivedRaw18),afterRequest=Date.parse(proof.timestamp)>=Date.parse(r.createdAt),beforeDue=!r.due||Date.parse(proof.timestamp)<=Date.parse(`${r.due}T23:59:59.999Z`);
+    return {requestId:r.id,reference:r.reference,customer:r.customer,invoice:r.invoice,remainingRaw18:remaining.toString(),amountMatches:BigInt(proof.raw18)===remaining,payerMatches:!!r.payer&&r.payer===proof.from,afterRequest,beforeDue};
+  });
+  return matches.filter(m=>m.afterRequest&&m.beforeDue&&(m.amountMatches||m.payerMatches)).sort((a,b)=>Number(b.amountMatches)*4+Number(b.payerMatches)*2-Number(a.amountMatches)*4-Number(a.payerMatches)*2||a.reference.localeCompare(b.reference)).slice(0,3);
+}
+describe('Finance inbox suggestions at account limits',()=>{
+  /** Rows as createCollection stores them; accepted proofs make some partly, exactly or over paid. */
+  function fill(db:Database,recipients:string[],payers:string[],count:number,next:(below:number)=>number){
+    for(let i=0;i<count;i++){
+      const recipient=recipients[next(recipients.length)],amount=1000000*(1+next(4)),day=(n:number)=>`2026-10-${String(1+n).padStart(2,'0')}`;
+      db.run('INSERT INTO arc_collection_requests(id,user_id,share_token,reference,customer,invoice,recipient,payer,expected_raw6,due,created_at,cancelled) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        ['r'+i,'a','s'+i,'CP-'+'aAbBÇ'[next(5)]+next(Math.ceil(count/3)),'Client '+i,'INV '+i,recipient,next(3)?payers[next(payers.length)]:'',String(amount),next(2)?day(next(28)):'',day(next(28))+'T12:00:00.000Z',next(8)?0:1]);
+      if(!next(4))db.run('INSERT INTO arc_collection_proofs VALUES(?,?,?,?,?)',['a','r'+i,hash(1000000+i),0,JSON.stringify({...proofOf(recipient,1),raw18:String(1000000*(1+next(4)))+'000000000000',decision:next(3)?'accepted':'review'})]);
+    }
+  }
+  it('returns exactly the previous suggestions for random requests and payments',()=>{
+    const recipients=[wallet(),wallet()],payers=[payer,wallet(),wallet()];let suggested=0;
+    for(let seed=1;seed<=15;seed++){
+      const next=random(seed),db=database(recipients[0]);try{
+        fill(db,recipients,payers,90,next);const requests=listCollections(db,'a');
+        const proofs=Array.from({length:120},(_,i)=>({...proofOf(recipients[next(2)],i+1),from:payers[next(3)],raw18:String(1000000*(1+next(4)))+'000000000000',timestamp:`2026-10-${String(1+next(28)).padStart(2,'0')}T${next(2)?'12:00:00.000':'23:59:59.999'}Z`}));
+        for(const proof of proofs){const expected=previousSuggestions(proof,requests);suggested+=expected.length;expect(inboxSuggestions(proof,requests)).toEqual(expected);}
+        const mine=proofs.filter(p=>p.to===recipients[0]);storeInboxScan(db,'a',recipients[0],scanOf(recipients[0],mine,1,200));
+        for(const item of readFinanceInbox(db,'a',recipients[0]).items)expect(item.suggestions).toEqual(previousSuggestions(item.proof,requests));
+      }finally{db.close();}
+    }
+    expect(suggested).toBeGreaterThan(1000);
+  },30000);
+  it('reads an inbox at both account limits without blocking the server for long',()=>{
+    const address=wallet(),db=database(address);try{
+      fill(db,[address],[payer],500,random(7));storeInboxScan(db,'a',address,scanOf(address,Array.from({length:FINANCE_INBOX_RETENTION},(_,i)=>({...proofOf(address,i+1),raw18:'1000000000000000000'})),1,2000));
+      const times=Array.from({length:3},()=>{const start=performance.now();expect(readFinanceInbox(db,'a',address).items).toHaveLength(FINANCE_INBOX_RETENTION);return performance.now()-start;});
+      expect(Math.min(...times)).toBeLessThan(400); // Measured 1.4 s or more before, about 30 ms now.
+    }finally{db.close();}
+  },30000);
+  it('looks up one kept payment without loading requests or building suggestions',()=>{
+    const address=wallet(),db=database(address);try{
+      storeInboxScan(db,'a',address,scanOf(address,[proofOf(address,1),proofOf(address,2)],1,5));db.run('DROP TABLE arc_collection_proofs');
+      expect(inboxProof(db,'a',address,hash(2),0)).toEqual(proofOf(address,2));expect(()=>inboxProof(db,'a',address,hash(2),1)).toThrow('Gelen kutusunda');expect(()=>inboxProof(db,'b',address,hash(2),0)).toThrow('bağlı değil');
+    }finally{db.close();}
   });
 });

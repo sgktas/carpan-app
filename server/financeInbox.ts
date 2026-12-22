@@ -29,30 +29,52 @@ function selectWallet(db:Database,userId:string,value:unknown){
   if(selected&&!wallets.includes(selected))throw new Error('Bu cüzdan hesabının tahsilat taleplerine bağlı değil.');
   return {wallets,selected};
 }
-export function inboxSuggestions(proof:CollectionProof,requests:CollectionRequest[]):FinanceInboxSuggestion[]{
-  const matches=requests.filter(r=>!r.cancelled&&r.recipient===proof.to&&BigInt(r.expectedRaw6)*1000000000000n>BigInt(r.receivedRaw18)).map(r=>{
-    const remaining=BigInt(r.expectedRaw6)*1000000000000n-BigInt(r.receivedRaw18),afterRequest=Date.parse(proof.timestamp)>=Date.parse(r.createdAt),beforeDue=!r.due||Date.parse(proof.timestamp)<=Date.parse(`${r.due}T23:59:59.999Z`);
-    return {requestId:r.id,reference:r.reference,customer:r.customer,invoice:r.invoice,remainingRaw18:remaining.toString(),amountMatches:BigInt(proof.raw18)===remaining,payerMatches:!!r.payer&&r.payer===proof.from,afterRequest,beforeDue};
-  });
-  // Evidence suggests a request; it never confirms the invoice or changes its received amount.
-  return matches.filter(m=>m.afterRequest&&m.beforeDue&&(m.amountMatches||m.payerMatches)).sort((a,b)=>Number(b.amountMatches)*4+Number(b.payerMatches)*2-Number(a.amountMatches)*4-Number(a.payerMatches)*2||a.reference.localeCompare(b.reference)).slice(0,3);
+type OpenRequest={request:CollectionRequest;remaining:string;created:number;due:number|null};
+/** Requests that still expect money, grouped by recipient in reference order, so each payment only compares. */
+function openRequests(requests:CollectionRequest[]):Map<string,OpenRequest[]>{
+  const groups=new Map<string,OpenRequest[]>();
+  for(const request of requests){
+    if(request.cancelled)continue;const remaining=BigInt(request.expectedRaw6)*1000000000000n-BigInt(request.receivedRaw18);if(remaining<=0n)continue;
+    const open={request,remaining:remaining.toString(),created:Date.parse(request.createdAt),due:request.due?Date.parse(`${request.due}T23:59:59.999Z`):null},group=groups.get(request.recipient);if(group)group.push(open);else groups.set(request.recipient,[open]);
+  }
+  for(const group of groups.values())group.sort((a,b)=>a.request.reference.localeCompare(b.request.reference));
+  return groups;
 }
+function suggest(proof:CollectionProof,groups:Map<string,OpenRequest[]>):FinanceInboxSuggestion[]{
+  // Evidence suggests a request; it never confirms the invoice or changes its received amount.
+  const at=Date.parse(proof.timestamp),raw=BigInt(proof.raw18).toString(),both:OpenRequest[]=[],amount:OpenRequest[]=[],payer:OpenRequest[]=[];
+  for(const open of groups.get(proof.to)||[]){
+    const amountMatches=open.remaining===raw,payerMatches=!!open.request.payer&&open.request.payer===proof.from;
+    if((amountMatches||payerMatches)&&at>=open.created&&(open.due===null||at<=open.due))(amountMatches?payerMatches?both:amount:payer).push(open);
+  }
+  return [...both,...amount,...payer].slice(0,3).map(open=>{const r=open.request;return {requestId:r.id,reference:r.reference,customer:r.customer,invoice:r.invoice,remainingRaw18:open.remaining,amountMatches:open.remaining===raw,payerMatches:!!r.payer&&r.payer===proof.from,afterRequest:true,beforeDue:true};});
+}
+export const inboxSuggestions=(proof:CollectionProof,requests:CollectionRequest[]):FinanceInboxSuggestion[]=>suggest(proof,openRequests(requests));
 export type InboxScan={proofs:CollectionProof[];coverage:FinanceInboxCoverage;ranges:FinanceInboxRange[]};
-type Snapshot=InboxScan&{observedAt:Record<string,string>};
+/** `span` reaches from the first to the last block any scan asked for; whatever `ranges` leaves out of it is unread. */
+type Snapshot=InboxScan&{observedAt:Record<string,string>;span:FinanceInboxRange|null};
 const proofKey=(proof:CollectionProof)=>`${proof.hash}:${proof.logIndex}`;
 function joinRanges(ranges:FinanceInboxRange[]):FinanceInboxRange[]{
   const joined:{from:bigint;to:bigint}[]=[];
   for(const range of ranges.map(r=>({from:BigInt(r.from),to:BigInt(r.to)})).sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)){
     const last=joined.at(-1);if(last&&range.from<=last.to+1n){if(range.to>last.to)last.to=range.to;}else joined.push(range);
   }
-  return joined.slice(-INBOX_RANGE_LIMIT).map(r=>({from:r.from.toString(),to:r.to.toString()}));
+  // Over the cap the shortest read ranges are forgotten: the gaps around them merge and widen, none disappears.
+  const size=(r:{from:bigint;to:bigint})=>r.to-r.from,kept=joined.length<=INBOX_RANGE_LIMIT?joined:[...joined].sort((a,b)=>size(a)>size(b)?-1:size(a)<size(b)?1:a.from>b.from?-1:1).slice(0,INBOX_RANGE_LIMIT).sort((a,b)=>a.from<b.from?-1:1);
+  return kept.map(r=>({from:r.from.toString(),to:r.to.toString()}));
 }
-/** Blocks between two scans whose payments were never read. History before the first scan is never claimed. */
-const inboxGaps=(ranges:FinanceInboxRange[])=>ranges.slice(1).map((range,i)=>({from:(BigInt(ranges[i].to)+1n).toString(),to:(BigInt(range.from)-1n).toString()}));
+const extent=(ranges:FinanceInboxRange[]):FinanceInboxRange|null=>ranges.length?ranges.reduce((a,b)=>({from:BigInt(b.from)<BigInt(a.from)?b.from:a.from,to:BigInt(b.to)>BigInt(a.to)?b.to:a.to})):null;
+/** Blocks whose payments were never read, inside or between scans. History before the first scan is never claimed. */
+function inboxGaps({span,ranges}:Pick<Snapshot,'span'|'ranges'>):FinanceInboxRange[]{
+  if(!span)return [];const gaps:FinanceInboxRange[]=[];let next=BigInt(span.from);
+  for(const range of ranges){if(BigInt(range.from)>next)gaps.push({from:next.toString(),to:(BigInt(range.from)-1n).toString()});next=BigInt(range.to)+1n;}
+  if(next<=BigInt(span.to))gaps.push({from:next.toString(),to:span.to});return gaps;
+}
 function parseSnapshot(data:string):Snapshot{
-  const stored=JSON.parse(data) as {proofs:CollectionProof[];coverage:FinanceInboxCoverage;observedAt?:Record<string,string>;ranges?:FinanceInboxRange[]},c=stored.coverage;
+  const stored=JSON.parse(data) as {proofs:CollectionProof[];coverage:FinanceInboxCoverage;observedAt?:Record<string,string>;ranges?:FinanceInboxRange[];span?:FinanceInboxRange|null},c=stored.coverage;
   // Older rows kept only the last scan. An incomplete one did not say which blocks it missed, so only its last block is claimed.
-  return {proofs:stored.proofs,coverage:c,ranges:stored.ranges||[{from:c.truncated||c.failedTransactions?c.toBlock:c.fromBlock,to:c.toBlock}],
+  const ranges=stored.ranges||[{from:c.truncated||c.failedTransactions?c.toBlock:c.fromBlock,to:c.toBlock}];
+  return {proofs:stored.proofs,coverage:c,ranges,span:stored.span||extent(ranges),
     observedAt:Object.fromEntries(stored.proofs.map(p=>[proofKey(p),stored.observedAt?.[proofKey(p)]||c.fetchedAt]))};
 }
 /** Adds one verified scan to the kept evidence. Every proof is a receipt-verified chain read; none is edited here. */
@@ -66,7 +88,7 @@ export function mergeInboxScan(current:Snapshot|null,scan:InboxScan):Snapshot{
     kept.set(proofKey(proof),{proof,seen:same&&old!.seen<at?old!.seen:at});
   }
   const items=[...kept.values()].sort((a,b)=>{const x=BigInt(a.proof.block),y=BigInt(b.proof.block);return x>y?-1:x<y?1:b.proof.logIndex-a.proof.logIndex;}).slice(0,FINANCE_INBOX_RETENTION);
-  return {proofs:items.map(i=>i.proof),coverage:latest?scan.coverage:current!.coverage,ranges:joinRanges([...(current?.ranges||[]),...scan.ranges]),observedAt:Object.fromEntries(items.map(i=>[proofKey(i.proof),i.seen]))};
+  return {proofs:items.map(i=>i.proof),coverage:latest?scan.coverage:current!.coverage,ranges:joinRanges([...(current?.ranges||[]),...scan.ranges]),span:extent([...(current?.span?[current.span]:[]),{from:scan.coverage.fromBlock,to:scan.coverage.toBlock}]),observedAt:Object.fromEntries(items.map(i=>[proofKey(i.proof),i.seen]))};
 }
 /** Read, merge and write under one write lock, so overlapping refreshes cannot drop each other's payments. */
 export function storeInboxScan(db:Database,userId:string,wallet:string,scan:InboxScan){
@@ -79,9 +101,9 @@ export function storeInboxScan(db:Database,userId:string,wallet:string,scan:Inbo
 export function readFinanceInbox(db:Database,userId:string,wallet?:unknown):FinanceInbox{
   const {wallets,selected}=selectWallet(db,userId,wallet);
   const row=selected?db.query('SELECT data,refreshed_at FROM arc_finance_inbox WHERE user_id=? AND wallet=?').get(userId,selected) as {data:string;refreshed_at:string}|null:null;
-  const snapshot=row?parseSnapshot(row.data):null,requests=listCollections(db,userId);
+  const snapshot=row?parseSnapshot(row.data):null,open=openRequests(snapshot?.proofs.length?listCollections(db,userId):[]);
   const linked=new Map((db.query('SELECT hash,log_index,request_id FROM arc_collection_proofs WHERE user_id=?').all(userId) as {hash:string;log_index:number;request_id:string}[]).map(r=>[`${r.hash}:${r.log_index}`,r.request_id]));
-  return {wallets,selectedWallet:selected,items:(snapshot?.proofs||[]).map(proof=>{const linkedRequestId=linked.get(proofKey(proof))||null;return {proof,observedAt:snapshot!.observedAt[proofKey(proof)],linkedRequestId,suggestions:linkedRequestId?[]:inboxSuggestions(proof,requests)};}),coverage:snapshot?.coverage||null,gaps:inboxGaps(snapshot?.ranges||[]),refreshAfter:row?new Date(Date.parse(row.refreshed_at)+INBOX_REFRESH_MS).toISOString():null,source:'arc_system_events',scope:'bounded_incoming_usdc',includesGas:true};
+  return {wallets,selectedWallet:selected,items:(snapshot?.proofs||[]).map(proof=>{const linkedRequestId=linked.get(proofKey(proof))||null;return {proof,observedAt:snapshot!.observedAt[proofKey(proof)],linkedRequestId,suggestions:linkedRequestId?[]:suggest(proof,open)};}),coverage:snapshot?.coverage||null,gaps:snapshot?inboxGaps(snapshot):[],refreshAfter:row?new Date(Date.parse(row.refreshed_at)+INBOX_REFRESH_MS).toISOString():null,source:'arc_system_events',scope:'bounded_incoming_usdc',includesGas:true};
 }
 export async function scanFinanceInbox(wallet:string,reader:InboxReader,now=Date.now()):Promise<InboxScan>{
   if(await reader.chainId()!==5042)throw new Error('RPC Arc Mainnet ağına bağlı değil.');
@@ -126,7 +148,8 @@ export async function refreshFinanceInbox(db:Database,userId:string,wallet?:unkn
 }
 /** Kept proofs are lookup hints only: assignment re-reads the receipt and refuses a changed amount, sender or block. */
 export function inboxProof(db:Database,userId:string,wallet:string,hash:string,logIndex:number):CollectionProof{
-  const item=readFinanceInbox(db,userId,wallet).items.find(i=>i.proof.hash===hash&&i.proof.logIndex===logIndex);
-  if(!item)throw new Error('Gelen kutusunda doğrulanmış hareket bulunamadı. Yenile veya işlem hash’ini kullan.');
-  return item.proof;
+  const {selected}=selectWallet(db,userId,wallet),row=db.query('SELECT data FROM arc_finance_inbox WHERE user_id=? AND wallet=?').get(userId,selected) as {data:string}|null;
+  const proof=row&&parseSnapshot(row.data).proofs.find(p=>p.hash===hash&&p.logIndex===logIndex);
+  if(!proof)throw new Error('Gelen kutusunda doğrulanmış hareket bulunamadı. Yenile veya işlem hash’ini kullan.');
+  return proof;
 }

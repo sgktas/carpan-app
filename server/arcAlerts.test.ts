@@ -209,3 +209,30 @@ test('a failed later page keeps the skipped records and continuation of the page
   await expect(scanAlertAddress(db,address,async()=>{if(++page===2)throw new Error('Offline');return {items:[transfer(101),{...transfer(100),total:{}}],next_page_params:{block_number:100,index:1}};})).rejects.toThrow('Offline');
   expect(monitorState(db)).toEqual({checkpoint:0,pending_head:101,cursor:JSON.stringify({block_number:100,index:1})});expect(alertDashboard(db,'alice').rules[0].skippedCount).toBe(1);db.close();
 });
+const tokenX='0x'+'5'.repeat(40),tokenRule={...draft,kind:'token_transfer',token:tokenX,minimum:'1'},assetX={address:tokenX,symbol:'X',decimals:6};
+const skippedOf=(db:Database,user:string)=>alertDashboard(db,user).rules[0].skippedCount;
+test('an unreadable record warns only the alarms whose token it could concern',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);createAlertRule(db,'bob',tokenRule,start,assetX);
+  const x={...transfer(51,'1',address,peer,later,tokenX),total:{value:null}},unknown={...transfer(52),token:null,total:{}};
+  await scanAlertAddress(db,address,async()=>({items:[x],next_page_params:null}));
+  expect([skippedOf(db,'alice'),skippedOf(db,'bob')]).toEqual([0,1]);
+  await scanAlertAddress(db,address,async()=>({items:[unknown],next_page_params:null}));
+  expect([skippedOf(db,'alice'),skippedOf(db,'bob')]).toEqual([1,2]);
+  // The token became readable while the amount is still missing: only its own alarm keeps the warning.
+  await scanAlertAddress(db,address,async()=>({items:[{...x,...transfer(52,'1',address,peer,later,tokenX),total:{}}],next_page_params:null}));
+  expect([skippedOf(db,'alice'),skippedOf(db,'bob')]).toEqual([0,2]);
+  await scanAlertAddress(db,address,async()=>({items:[unknown],next_page_params:null}));
+  expect([skippedOf(db,'alice'),skippedOf(db,'bob')]).toEqual([0,2]);db.close();
+});
+test('many unreadable records of one token cannot push out the warning of another token',async()=>{
+  const db=database();createAlertRule(db,'alice',draft,start);createAlertRule(db,'bob',tokenRule,start,assetX);
+  await scanAlertAddress(db,address,async()=>({items:[{...transfer(5000),total:{}}],next_page_params:null}));
+  await scanAlertAddress(db,address,async()=>({items:Array.from({length:ARC_ALERT_SKIP_LIMIT+5},(_,i)=>({...transfer(i+1,'1',address,peer,later,tokenX),total:{}})),next_page_params:null}));
+  expect([skippedOf(db,'alice'),skippedOf(db,'bob')]).toEqual([1,ARC_ALERT_SKIP_LIMIT]);expect(skippedKeys(db)).toHaveLength(ARC_ALERT_SKIP_LIMIT+1);db.close();
+});
+test('a skipped table created before the token column is extended once and its rows still warn every alarm',()=>{
+  const db=new Database(':memory:');db.run('CREATE TABLE arc_alert_skipped(address TEXT NOT NULL,item_key TEXT NOT NULL,first_seen_at TEXT NOT NULL,PRIMARY KEY(address,item_key))');
+  db.run('INSERT INTO arc_alert_skipped VALUES(?,?,?)',[address,'old',later]);initAlertTables(db);initAlertTables(db);
+  createAlertRule(db,'alice',draft,start);createAlertRule(db,'bob',tokenRule,start,assetX);
+  expect(db.query('SELECT token FROM arc_alert_skipped').get()).toEqual({token:null});expect([skippedOf(db,'alice'),skippedOf(db,'bob')]).toEqual([1,1]);db.close();
+});
