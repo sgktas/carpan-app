@@ -95,5 +95,9 @@ describe('Circle wallet account and challenge boundaries',()=>{
   calls.wallets.push({id:'wallet-1',address:'0x'+'1'.repeat(40),blockchain:'ARC-TESTNET',accountType:'EOA',state:'LIVE',userId:subject});
   expect(await service.balances('a','s',flow.flowId,'wallet-1')).toMatchObject({walletId:'wallet-1',balances:[{amount:'0.1',symbol:'USDC'}]});
   expect(calls.balanceRequests).toEqual(['wallet-1']);
+  await expect(service.transferAccess('a','wrong-session',flow.flowId,'wallet-1')).rejects.toMatchObject({status:401});
+  await expect(service.transferAccess('b','s',flow.flowId,'wallet-1')).rejects.toMatchObject({status:401});
+  expect(await service.transferAccess('a','s',flow.flowId,'wallet-1')).toMatchObject({circleUserId:subject,userToken:token,wallet:{id:'wallet-1'}});
+  calls.wallets[0].state='FROZEN';await expect(service.transferAccess('a','s',flow.flowId,'wallet-1')).rejects.toMatchObject({status:403});
  }finally{db.close();}});
 });

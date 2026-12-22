@@ -41,6 +41,7 @@ export function createCircleWalletService(db:Database,options:{appId:string;clie
  async function readBalances(f:WalletAccess,walletId:string){const response=f.token?await client.getWalletTokenBalance({...credentials(f),walletId,includeAll:false,pageSize:50}):await options.reader!.balances(walletId);return normalizeCircleBalances(response.data?.tokenBalances||[]);}
  return {
   email:account,
+  async transferAccess(owner:string,session:string,id:unknown,walletId:unknown){const f=flow(owner,session,id,true);const wallet=(await list(f)).find(w=>w.id===walletId&&w.state==='LIVE');if(!wallet)throw new CircleWalletError('Wallet is not linked to this account.',403);return {userToken:f.token!,circleUserId:f.circleUserId!,wallet,balances:await readBalances(f,wallet.id)};},
   async snapshot(owner:string){account(owner);const linked=db.query('SELECT circle_user_id FROM circle_wallet_accounts WHERE user_id=? AND app_id=?').get(owner,appId) as {circle_user_id:string}|null;
    if(!linked)return {wallets:[],balances:{},balanceErrors:{}};
    const access={circleUserId:linked.circle_user_id},wallets=await list(access);
@@ -80,7 +81,7 @@ export function createCircleWalletService(db:Database,options:{appId:string;clie
    const wallet=(await list(f)).find(w=>w.id===walletId);if(!wallet)throw new CircleWalletError('Wallet is not linked to this account.',403);
    return {walletId:wallet.id,balances:await readBalances(f,wallet.id)};
   },
-  async initialize(owner:string,session:string,id:unknown){const f=flow(owner,session,id,true),wallets=await list(f);if(wallets.length)return {wallets,challengeId:null};
+  async initialize(owner:string,session:string,id:unknown):Promise<{wallets:WalletView[];challengeId:string|null}>{const f=flow(owner,session,id,true),wallets=await list(f);if(wallets.length)return {wallets,challengeId:null};
    const stored=db.query('SELECT idempotency_key,challenge_id FROM circle_wallet_initializations WHERE user_id=? AND app_id=?').get(owner,appId) as {idempotency_key:string;challenge_id:string|null}|null;
    if(stored?.challenge_id){const response=await client.getUserChallenge({userToken:f.token!,challengeId:stored.challenge_id});const challenge=response.data?.challenge;
     if(challenge?.id!==stored.challenge_id)throw new CircleWalletError('Existing wallet approval could not be verified.',502);
