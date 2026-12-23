@@ -19,6 +19,13 @@ test('tokens are ordered by holders; a missing price or count stays unknown; a b
   expect(list.map(item=>[item.symbol,item.holders,item.price,item.trusted])).toEqual([['USDC',1360914,0.99,true],['USDC',9000,null,false],['LINK',172,7.66,true],['NEW',null,null,true]]);
 });
 
+test('a long name that passes for a known asset is left out, whatever the symbol says',()=>{
+  const named=(symbol:string,name:string,address=at('d'))=>tokenList([{address,symbol,data:{name}}])[0].name;
+  expect(['USD Coin','USDC','Euro Coin','USDС','Circle Wrapped Bitcoin','500 USDC','Free USD Coin','U S D C'].map(name=>named('ABC',name))).toEqual(Array(8).fill(''));
+  expect(named('','USD Coin')).toBe('');expect(named('LINK','Chainlink')).toBe('Chainlink');expect(named('XAUM','Matrixdock Gold')).toBe('Matrixdock Gold');
+  expect(named('cirBTC','Circle Wrapped Bitcoin','0x171a4217b86a807a64eb94757db6849fb4bdbaa0')).toBe('Circle Wrapped Bitcoin');
+});
+
 const days=[{date:'2026-12-20',value:900},{date:'2026-12-21',value:1200},{date:'2026-12-22',value:700},{date:'2026-12-23',value:40}],now=new Date('2026-12-23T08:00:00Z');
 test('the daily chart leaves the unfinished day out and names its peak and its last full day',()=>{
   expect(dailyPanel(days,now)).toEqual({days:days.slice(0,3),last:days[2],peak:days[1]});

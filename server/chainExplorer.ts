@@ -161,7 +161,7 @@ export const explorerRestTtl=(q:ExplorerQuery)=>['tokens','txChart'].includes(q.
 export async function explorerData(chain:string,q:ExplorerQuery,background=false,liveTtl?:number,transferBackup:typeof alchemyArcTransferItems=alchemyArcTransferItems):Promise<ExplorerResult>{
  q=arcResearchQuery(chain,q);
  const network=(await networkDirectory()).networks.find(n=>n.id===chain);if(!network)throw new ExplorerError('Bu ağ güncel PRO destek listesinde yok.',400);
- const next=q.cursor?decodeExplorerCursor(chain,q):{};const id=JSON.stringify([chain,q,liveTtl?'live':'']);const old=cache.get(id);if(old&&old.until>Date.now()){cacheHit();return old.value;}
+ const next=q.cursor?decodeExplorerCursor(chain,q):{};const id=JSON.stringify([chain,q,liveTtl??'']);/* Readers that accept different ages do not share an answer. */const old=cache.get(id);if(old&&old.until>Date.now()){cacheHit();return old.value;}
  const policy=discoveryPolicy(),ttl=liveTtl??(chain==='5042'?explorerRestTtl(q):null)??(background?(chain==='5042'?policy.arcMs:policy.otherMs):60000);
  const value=(async()=>{const block=chain==='5042'&&['block','blockTransactions','blockInternals'].includes(q.kind)&&q.block?await resolveBlockReference(q.block):null,path=explorerPath(block?{...q,block}:q,next);
   let up:Awaited<ReturnType<typeof upstream>>|null=null,failure:unknown=null;

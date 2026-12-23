@@ -1,7 +1,7 @@
 import type {BridgeFlowSnapshot} from './bridge-flow';
 import type {LiveTx} from './chain-explorer';
 import {lastFullDay} from './number-format';
-import {trustedToken} from './token-name';
+import {trustedName,trustedToken} from './token-name';
 
 export type Day={date:string;value:number};
 
@@ -15,7 +15,7 @@ export function mostCalled(txs:LiveTx[],limit:number):{address:string;calls:numb
 const number=(value:unknown):number|null=>{const n=typeof value==='number'||typeof value==='string'&&value!==''?Number(value):NaN;return Number.isFinite(n)&&n>=0?n:null;};
 export type ListedToken={address:string;symbol:string;name:string;holders:number|null;price:number|null;icon:unknown;trusted:boolean};
 export function tokenList(items:{address:string|null;symbol:string;data:Record<string,unknown>}[]):ListedToken[]{
-  return items.flatMap(({address,symbol,data})=>address?[{address,symbol,name:typeof data.name==='string'?data.name:'',holders:number(data.holders_count),price:number(data.exchange_rate),icon:data.icon_url,trusted:trustedToken(address.toLowerCase(),symbol)}]:[])
+  return items.flatMap(({address,symbol,data})=>address?[{address,symbol,name:typeof data.name==='string'&&trustedName(address.toLowerCase(),data.name)?data.name:'',holders:number(data.holders_count),price:number(data.exchange_rate),icon:data.icon_url,trusted:trustedToken(address.toLowerCase(),symbol)}]:[])
     .sort((a,b)=>(b.holders??-1)-(a.holders??-1));
 }
 
