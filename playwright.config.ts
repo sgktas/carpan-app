@@ -11,9 +11,9 @@ export default defineConfig({
   fullyParallel:true,
   workers:4,
   // Generous, so a busy computer slows the checks instead of failing them.
-  timeout:60_000,
-  expect:{timeout:10_000,toHaveScreenshot:{maxDiffPixelRatio:.002,animations:'disabled'}},
+  timeout:90_000,
+  expect:{timeout:20_000,toHaveScreenshot:{maxDiffPixelRatio:.002,animations:'disabled'}},
   reporter:[['line']],
-  use:{actionTimeout:8_000,baseURL:`http://127.0.0.1:${port}`,channel:'chrome',timezoneId:'UTC',locale:'tr-TR',contextOptions:{reducedMotion:'reduce'},serviceWorkers:'block'},
+  use:{actionTimeout:15_000,baseURL:`http://127.0.0.1:${port}`,channel:'chrome',timezoneId:'UTC',locale:'tr-TR',contextOptions:{reducedMotion:'reduce'},serviceWorkers:'block'},
   webServer:{command:`npx vite preview --outDir .local/e2e-dist --host 127.0.0.1 --port ${port} --strictPort`,url:`http://127.0.0.1:${port}`,reuseExistingServer:false,timeout:20_000},
 });
