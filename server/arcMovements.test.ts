@@ -1,6 +1,6 @@
 import {beforeEach,expect,test} from 'bun:test';
 import {Database} from 'bun:sqlite';
-import {arcMovements,initArcMovements,shapeMovements,type RpcCall} from './arcMovements';
+import {AnswerTooLarge,arcMovements,initArcMovements,readLimited,shapeMovements,type RpcCall} from './arcMovements';
 import sample from './fixtures/arc-live-20261222.json';
 
 const NATIVE='0xfffffffffffffffffffffffffffffffffffffffe',USDC='0x3600000000000000000000000000000000000000',TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
@@ -12,6 +12,7 @@ const meta=new Map(Object.entries(sample.tokens as Record<string,{symbol:string;
 const one=(logs:unknown[],known=new Map<string,{symbol:string;decimals:number|null}>())=>shapeMovements(logs,known)[HASH];
 const abiText=(text:string)=>'0x'+(32).toString(16).padStart(64,'0')+text.length.toString(16).padStart(64,'0')+Buffer.from(text).toString('hex').padEnd(64,'0');
 
+const HEAD='0xffffff';
 let db:Database;
 beforeEach(()=>{db=new Database(':memory:');initArcMovements(db);});
 
@@ -53,6 +54,7 @@ test('malformed logs are skipped and do not break the others',()=>{
 function fakeRpc(logs:unknown[],tokens:Record<string,{symbol:unknown;decimals:unknown}>={}){
   const asked:{method:string;params:unknown[]}[][]=[];
   const rpc:RpcCall=async calls=>{asked.push(calls);return calls.map(call=>{
+    if(call.method==='eth_blockNumber')return HEAD;
     if(call.method==='eth_getLogs')return logs;
     const {to,data}=call.params[0] as {to:string;data:string},token=tokens[to];
     return data==='0x95d89b41'?token?.symbol:token?.decimals;
@@ -76,7 +78,7 @@ test('impossible decimals stay unknown and a bytes32 symbol is read',async()=>{
 });
 
 test('a failed name lookup keeps the movement and is asked again later',async()=>{
-  let names=0;const rpc:RpcCall=async calls=>{if(calls[0].method==='eth_getLogs')return [[log(TOKEN,1n)]];names++;throw Error('busy');};
+  let names=0;const rpc:RpcCall=async calls=>{if(calls[0].method==='eth_blockNumber')return [HEAD,[log(TOKEN,1n)]];names++;throw Error('busy');};
   expect((await arcMovements(1,20,rpc)).movements[HASH][0]).toMatchObject({symbol:'',decimals:null});
   await arcMovements(2,21,rpc);
   expect(names).toBe(2);
@@ -88,12 +90,12 @@ test('the newest 120 blocks are asked, viewers share one request',async()=>{
   expect(one).toEqual({movements:{},from:881,to:1000});expect(two).toBe(one);
   await arcMovements(1,1000,rpc);
   expect(asked).toHaveLength(1);
-  expect(asked[0][0].params[0]).toMatchObject({fromBlock:'0x371',toBlock:'0x3e8',topics:[TRANSFER]});
+  expect(asked[0][1].params[0]).toMatchObject({fromBlock:'0x371',toBlock:'0x3e8',topics:[TRANSFER]});
 });
 
 test('when the range is refused the newest 50 blocks are asked ten at a time',async()=>{
   const ranges:string[][]=[];
-  const rpc:RpcCall=async calls=>calls.map(call=>{const {fromBlock,toBlock}=call.params[0] as {fromBlock:string;toBlock:string};ranges.push([fromBlock,toBlock]);return Number(toBlock)-Number(fromBlock)>9?new Error('up to a 10 block range'):[];});
+  const rpc:RpcCall=async calls=>calls.map(call=>{if(call.method==='eth_blockNumber')return HEAD;const {fromBlock,toBlock}=call.params[0] as {fromBlock:string;toBlock:string};ranges.push([fromBlock,toBlock]);return Number(toBlock)-Number(fromBlock)>9?new Error('up to a 10 block range'):[];});
   expect(await arcMovements(1,1000,rpc)).toEqual({movements:{},from:951,to:1000});
   expect(ranges).toHaveLength(6);expect(ranges[1]).toEqual(['0x3b7','0x3c0']);expect(ranges[5]).toEqual(['0x3df','0x3e8']);
 });
@@ -103,4 +105,48 @@ test('a failed request is reported and not remembered',async()=>{
   await expect(arcMovements(1,20,rpc)).rejects.toThrow('down');
   await expect(arcMovements(1,20,rpc)).rejects.toThrow('down');
   expect(count).toBe(2);
+});
+
+test('a rate limit is not answered with five more requests',async()=>{
+  let count=0;const rpc:RpcCall=async calls=>{count+=calls.length;return calls.map(()=>new Error('rate limit exceeded'));};
+  await expect(arcMovements(1,1000,rpc)).rejects.toThrow('rate limit');
+  expect(count).toBe(2);
+});
+
+test('names of new tokens are asked a few at a time',async()=>{
+  const logs=Array.from({length:30},(_,i)=>log('0x'+(i+1).toString(16).padStart(40,'0'),1n)),{rpc,asked}=fakeRpc(logs);
+  await arcMovements(1,20,rpc);
+  expect(asked[1]).toHaveLength(20);
+});
+
+test('marks, look-alike letters and stand-in signs do not hide a borrowed name',()=>{
+  const flag=(symbol:string)=>one([log(TOKEN,1n)],new Map([[TOKEN,{symbol,decimals:6}]]))[0].trusted;
+  for(const symbol of ['USḌC','ÚSDC','USD₵','U$DC','U.S.D.C','c1rBTC','clrBTC','ЕURС'])expect([symbol,flag(symbol)]).toEqual([symbol,false]);
+  for(const symbol of ['WUSD','AUSD','LINK','代币测试','USDT','EUR','ARC','bbqUSDC'])expect([symbol,flag(symbol)]).toEqual([symbol,true]);
+});
+
+test('one token with an oversized name does not hide the names of the others',async()=>{
+  const bad='0x'+'d4'.repeat(20),logs=[log(bad,1n),log(TOKEN,1n)];
+  const rpc:RpcCall=async calls=>{
+    if(calls[0].method==='eth_blockNumber')return [HEAD,logs];
+    if(calls.some(call=>(call.params[0] as {to:string}).to===bad))throw new AnswerTooLarge();
+    return [abiText('GOOD'),word(18n)];
+  };
+  const rows=(await arcMovements(1,20,rpc)).movements[HASH];
+  expect(rows.map(row=>row.symbol)).toEqual(['','GOOD']);
+  expect(db.query('SELECT symbol FROM arc_token_meta WHERE address=?').get(bad)).toEqual({symbol:''});
+});
+
+test('an endless answer is cut while it is read',async()=>{
+  let sent=0;const body=new ReadableStream({pull(controller){sent++;controller.enqueue(new Uint8Array(1000));}});
+  await expect(readLimited(new Response(body),5000)).rejects.toBeInstanceOf(AnswerTooLarge);
+  expect(sent).toBeLessThan(10);
+  expect(await readLimited(new Response('çok'),10)).toBe('çok');
+});
+
+test('blocks the node has not reached yet are not reported as read',async()=>{
+  const rpc=(head:unknown):RpcCall=>async()=>[head,[]];
+  expect(await arcMovements(1,20,rpc('0xa'))).toEqual({movements:{},from:1,to:10});
+  await expect(arcMovements(30,40,rpc('0xa'))).rejects.toThrow('behind');
+  await expect(arcMovements(50,60,rpc(new Error('busy')))).rejects.toThrow();
 });

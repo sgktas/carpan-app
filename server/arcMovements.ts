@@ -13,7 +13,7 @@ const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3
 /** Arc writes a native USDC movement with 18 decimals under this address, and its 6-decimal ERC-20 twin under USDC. */
 const NATIVE='0xfffffffffffffffffffffffffffffffffffffffe',USDC='0x3600000000000000000000000000000000000000',TWIN=10n**12n;
 const KNOWN=new Map<string,string>([[USDC,'usdc'],...ARC_ASSETS.map(asset=>[asset.address,asset.symbol.toLowerCase()] as [string,string])]);
-const MAX_BLOCKS=120,SMALL_RANGE=10,SMALL_CALLS=5,MAX_NEW_TOKENS=40,RECHECK_MS=7*86400000,TIMEOUT_MS=8000,MAX_BODY=8_000_000;
+const MAX_BLOCKS=120,SMALL_RANGE=10,SMALL_CALLS=5,MAX_NEW_TOKENS=10,RECHECK_MS=7*86400000,TIMEOUT_MS=8000,MAX_BODY=8_000_000;
 
 const hexBlock=(block:number)=>`0x${block.toString(16)}`;
 const word=(value:unknown):bigint|null=>typeof value==='string'&&/^0x[0-9a-f]{64}$/i.test(value)?BigInt(value):null;
@@ -21,10 +21,14 @@ const address=(value:unknown):string|null=>typeof value==='string'&&/^0x[0-9a-f]
 const topicAddress=(value:unknown):string|null=>typeof value==='string'&&/^0x0{24}[0-9a-f]{40}$/i.test(value)?`0x${value.slice(26).toLowerCase()}`:null;
 
 const cleanSymbol=(value:string)=>[...value.replace(/\p{C}/gu,'').trim()].slice(0,24).join('').trim();
-/** Letters that look like the Latin ones used in the known names. */
-const LOOKALIKE:Record<string,string>={'с':'c','ѕ':'s','е':'e','в':'b','т':'t','і':'i','ԁ':'d','г':'r','υ':'u','ε':'e','β':'b','τ':'t','ι':'i','ϲ':'c'};
-const plain=(symbol:string)=>[...symbol.normalize('NFKC').toLowerCase()].map(letter=>LOOKALIKE[letter]||letter).join('').replace(/[^a-z0-9]/g,'');
-const trusted=(token:string,symbol:string)=>KNOWN.has(token)||![...KNOWN.values()].includes(plain(symbol));
+/** Letters and signs that pass for the ones used in the known names; i, l and 1 count as one letter. */
+const LOOKALIKE:Record<string,string>={'с':'c','ϲ':'c','¢':'c','₵':'c','ѕ':'s','$':'s','е':'e','ε':'e','€':'e','в':'b','β':'b','₿':'b','т':'t','τ':'t','₮':'t','і':'i','ι':'i','ı':'i','l':'i','1':'i','|':'i','ԁ':'d','г':'r','υ':'u','0':'o'};
+const skeleton=(symbol:string)=>[...symbol.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{C}\s._-]/gu,'')].map(letter=>LOOKALIKE[letter]||letter);
+const NAMES=[...KNOWN.values()].map(skeleton);
+/** A sign we cannot read may stand for any letter, as long as at least half of the name is spelled out. */
+const borrows=(symbol:string)=>{const letters=skeleton(symbol);return NAMES.some(name=>name.length===letters.length&&
+  letters.every((letter,i)=>letter===name[i]||!/[a-z0-9]/.test(letter))&&letters.filter((letter,i)=>letter===name[i]).length*2>=name.length);};
+const trusted=(token:string,symbol:string)=>KNOWN.has(token)||!borrows(symbol);
 
 type Transfer={hash:string;index:number;token:string;from:string;to:string;raw:bigint|null;nftId:string|null};
 function readTransfer(value:unknown):Transfer|null{
@@ -35,6 +39,16 @@ function readTransfer(value:unknown):Transfer|null{
   const nft=topics.length===4?word(topics[3]):null,raw=topics.length===3?word(log.data):null;
   if(nft===null&&raw===null)return null;
   return {hash:log.transactionHash.toLowerCase(),index,token,from,to,raw,nftId:nft===null?null:nft.toString()};
+}
+
+/** An answer larger than we are willing to read. */
+export class AnswerTooLarge extends Error{constructor(){super('Arc RPC answer is too large.');}}
+/** Counts bytes while reading, so an endless answer never fills the memory. */
+export async function readLimited(response:Response,limit:number):Promise<string>{
+  if(Number(response.headers.get('content-length'))>limit){await response.body?.cancel();throw new AnswerTooLarge();}
+  const reader=response.body?.getReader(),parts:Uint8Array[]=[];let size=0;if(!reader)return '';
+  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new AnswerTooLarge();}parts.push(value);}
+  return Buffer.concat(parts).toString('utf8');
 }
 
 /** Groups Transfer logs by transaction, in chain order. USDC always comes out in its 18-decimal form and only once. */
@@ -64,7 +78,7 @@ function readSymbol(value:unknown):string{
   return cleanSymbol(bytes.subarray(64,64+Math.min(size,200)).toString('utf8'));
 }
 const readDecimals=(value:unknown):number|null=>{const number=word(value);return number!==null&&number<=36n?Number(number):null;};
-/** The contract itself has no such function. Any other error may pass, so it is not remembered. */
+/** The contract answered or has no such function. Any other error may pass, so it is not remembered. */
 const refused=(value:unknown)=>value instanceof Error?/revert|invalid opcode/i.test(value.message):true;
 
 let store:Database|null=null;
@@ -83,22 +97,34 @@ async function tokenMeta(tokens:string[],rpc:RpcCall):Promise<Map<string,TokenMe
     if(!row||(!row.symbol&&row.checkedAt<Date.now()-RECHECK_MS))missing.push(token);
   }
   const asked=missing.slice(0,MAX_NEW_TOKENS);if(!asked.length)return known;
-  try{
-    const answers=await rpc(asked.flatMap(to=>['0x95d89b41','0x313ce567'].map(data=>({method:'eth_call',params:[{to,data},'latest']}))));
-    asked.forEach((token,i)=>{
+  const ask=async(batch:string[]):Promise<void>=>{
+    let answers:unknown[];
+    try{answers=await rpc(batch.flatMap(to=>['0x95d89b41','0x313ce567'].map(data=>({method:'eth_call',params:[{to,data},'latest']}))));}
+    catch(error){
+      // One contract may answer with megabytes. Asked alone it is remembered as unnamed and the others keep their names.
+      if(!(error instanceof AnswerTooLarge))throw error;
+      if(batch.length===1)answers=['',''];else{for(const token of batch)await ask([token]);return;}
+    }
+    batch.forEach((token,i)=>{
       const [symbol,decimals]=[answers[i*2],answers[i*2+1]],value={symbol:readSymbol(symbol),decimals:readDecimals(decimals)};
       known.set(token,value);
       if(refused(symbol)&&refused(decimals))store?.query('INSERT OR REPLACE INTO arc_token_meta(address,symbol,decimals,checked_at) VALUES(?,?,?,?)').run(token,value.symbol,value.decimals,Date.now());
     });
-  }catch{/* The movements are still true without names; they are asked again with the next blocks. */}
+  };
+  try{await ask(asked);}catch{/* The movements are still true without names; they are asked again with the next blocks. */}
   return known;
 }
 
 async function readRange(from:number,to:number,rpc:RpcCall):Promise<Movements>{
   const call=(start:number,end:number)=>({method:'eth_getLogs',params:[{fromBlock:hexBlock(start),toBlock:hexBlock(end),topics:[TRANSFER]}]});
-  let start=from,[logs]=await rpc([call(from,to)]);
+  // The node's own height is asked with the logs: a node that lags would otherwise answer "none" for blocks it has not seen.
+  let start=from,[height,logs]=await rpc([{method:'eth_blockNumber',params:[]},call(from,to)]);
+  if(height instanceof Error||typeof height!=='string'||!/^0x[0-9a-f]{1,13}$/i.test(height))throw height instanceof Error?height:new Error('Invalid block number.');
+  if(Number(height)<from)throw new Error('Arc RPC is behind.');
+  to=Math.min(to,Number(height));
   if(!Array.isArray(logs)){
-    // Some nodes allow only ten blocks per call.
+    // Some nodes allow only ten blocks per call. A busy node must not get five more calls.
+    if(!(logs instanceof Error)||!/range|block/i.test(logs.message)||/rate|limit exceeded|too many/i.test(logs.message))throw logs instanceof Error?logs:new Error('Invalid log answer.');
     start=Math.max(from,to-SMALL_RANGE*SMALL_CALLS+1);const calls=[];
     for(let block=start;block<=to;block+=SMALL_RANGE)calls.push(call(block,Math.min(to,block+SMALL_RANGE-1)));
     const parts=await rpc(calls),bad=parts.find(part=>!Array.isArray(part));
@@ -122,7 +148,7 @@ export function arcMovements(from:number,to:number,rpc:RpcCall=arcRpc):Promise<M
 export const arcRpc:RpcCall=async calls=>{
   const response=await fetch(process.env.ARC_MAINNET_RPC_URL||'https://rpc.mainnet.arc.io',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(TIMEOUT_MS),
     body:JSON.stringify(calls.map((call,id)=>({jsonrpc:'2.0',id,...call})))});
-  const body=await response.text();if(body.length>MAX_BODY)throw new Error('Arc RPC answer is too large.');
+  const body=await readLimited(response,MAX_BODY);
   let parsed:unknown;try{parsed=JSON.parse(body);}catch{throw new Error(`Arc RPC answered ${response.status}.`);}
   // A node may answer a refused batch with a single error object.
   const rows=(Array.isArray(parsed)?parsed:[parsed]) as {id?:unknown;result?:unknown;error?:{message?:unknown}}[];
