@@ -169,3 +169,9 @@ test('only letters, digits and ordinary separators make a plain name',()=>{
   for(const symbol of ['USDC\u02BC','\u02BCUSDC','USDC\u02D1','USDC\u00B9','LINK\u00B9','LI\u2705NK'])expect([symbol,flag(symbol)]).toEqual([symbol,false]);
   for(const symbol of ['USD\u20AE0','AERO-CL','sUSDe','WETH/USDC','代币'])expect([symbol,flag(symbol)]).toEqual([symbol,true]);
 });
+
+test('letters come from one writing system, without signs that look like punctuation',()=>{
+  const flag=(symbol:string)=>one([log(TOKEN,1n)],new Map([[TOKEN,{symbol,decimals:6}]]))[0].trusted;
+  for(const symbol of ['USDC\u01C3','USDC\u01C0','LINK\u4EE3','\u041B\u0418\u041D\u041A','USDC\u05D0'])expect([symbol,flag(symbol)]).toEqual([symbol,false]);
+  for(const symbol of ['LINK','EÜRO','代币','トークン','토큰2'])expect([symbol,flag(symbol)]).toEqual([symbol,true]);
+});
