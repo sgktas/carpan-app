@@ -24,7 +24,9 @@ export function shapeBackup(head: unknown, blocks: unknown[], fetchedAt: string)
       const hash = txhash(tx?.hash); if (!hash) continue;
       const value = hex(tx.value);
       outTransactions.push({hash, block_number: Number(height), timestamp, from: {hash: addr(tx.from)}, to: tx.to ? {hash: addr(tx.to)} : null,
-        value: (value ?? 0n).toString(), method: typeof tx.input === 'string' && tx.input.length >= 10 ? tx.input.slice(0, 10) : null, status: 'ok'});
+        value: (value ?? 0n).toString(), method: typeof tx.input === 'string' && tx.input.length >= 10 ? tx.input.slice(0, 10) : null,
+        // A block lists its transactions without their result.
+        status: null});
     }
   }
   outBlocks.sort((a, b) => (b.height as number) - (a.height as number));

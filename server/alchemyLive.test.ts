@@ -15,7 +15,7 @@ describe('shapeBackup', () => {
     expect(out.blocks.map(b => b.height)).toEqual([100, 99]);
     expect(out.blocks[1]).toMatchObject({transactions_count: 2, gas_used_percentage: 50});
     expect(out.transactions.map(t => t.hash)).toEqual([hash(2), hash(1)]);
-    expect(out.transactions[0]).toMatchObject({value: '5', method: '0xa9059cbb', to: {hash: addr('b')}, status: 'ok'});
+    expect(out.transactions[0]).toMatchObject({value: '5', method: '0xa9059cbb', to: {hash: addr('b')}, status: null});
   });
   test('rejects an invalid head', () => {expect(() => shapeBackup('nope', [], 'now')).toThrow();});
 });

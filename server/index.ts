@@ -19,6 +19,8 @@ import {readReleaseInfo} from './releaseInfo';
 import {createProductUsage} from './productUsage';
 import {FINANCE_API_ENABLED,createFinanceApiAvailabilityGuard} from './apiAvailability';
 import {linkVerifiedXAccount,XAccountLinkConflictError} from './xAccountLink';
+import {initArcMovements} from './arcMovements';
+import {initMethodNames} from './arcMethodNames';
 import {initExplorerBudget,explorerBudgetStatus} from './explorerBudget';
 import {initProjectAddresses,projectAddresses,saveProjectAddress,relatedProjects} from './projectAddresses';
 import {parseProjectSubmission} from './projectSubmission';
@@ -80,6 +82,8 @@ import { createWalletLoginChallenge, finishWalletLogin, normalizedEmail,
 import { hasTrustedProjectProof } from './project-validation.js';
 
 initExplorerBudget(db);
+initArcMovements(db);
+initMethodNames(db);
 initGoogleWalletLink(db);
 if (DEMO_MODE) seedDemo();
 initWalletTables(db);

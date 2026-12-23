@@ -1,5 +1,7 @@
 import {alchemyLiveBackup} from './alchemyLive';
 import {alchemyArcTransferItems} from './alchemyFeeds';
+import {arcMovements} from './arcMovements';
+import {lookupMethod,methodNames,nextLookup} from './arcMethodNames';
 import {explorerRequest,discoveryPolicy,cacheHit,isStoredSource} from './explorerBudget';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import snapshot from './blockscout-networks.json';
@@ -177,10 +179,32 @@ async function arcNetworkFallback(chain:string):Promise<ExplorerNetwork>{
  try{const found=(await networkDirectory()).networks.find(n=>n.id===chain);if(found)return found;}catch{/* use the static Arc entry */}
  return {id:'5042',name:'Arc Mainnet',explorer:'https://explorer.arc.io',isTestnet:false,nativeSymbol:'USDC',nativeDecimals:18};
 }
+const MOVEMENT_WAIT_MS=1500;
+let lastMovements:{movements:LiveSnapshot['movements'];from:number;to:number}|null=null;
+/** Waits briefly; a slow or failing node leaves the last good answer, which names the blocks it covers. */
+async function liveMovements(rows:ExplorerRow[],read:typeof arcMovements):Promise<Pick<LiveSnapshot,'movements'|'movementBlocks'>>{
+ const numbers=rows.flatMap(row=>row.block??[]);
+ if(numbers.length){
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const reading=read(Math.min(...numbers),Math.max(...numbers)).then(value=>{if(!lastMovements||value.to>=lastMovements.to)lastMovements=value;},()=>{});
+  await Promise.race([reading,new Promise<void>(resolve=>{timer=setTimeout(resolve,MOVEMENT_WAIT_MS);})]);clearTimeout(timer);
+ }
+ return lastMovements?{movements:lastMovements.movements,movementBlocks:{from:lastMovements.from,to:lastMovements.to}}:{movements:{},movementBlocks:null};
+}
+/** Known names now; one unknown code is asked behind the answer. */
+function liveMethods(rows:ExplorerRow[],mode:string,load:typeof explorerData):Record<string,string>{
+ const codes=rows.flatMap(row=>typeof row.data.method==='string'&&row.data.method.startsWith('0x')&&row.hash?[{selector:row.data.method,hash:row.hash}]:[]);
+ const wanted=mode==='normal'?nextLookup(codes):null;
+ if(wanted)void lookupMethod(wanted.selector,wanted.hash,async hash=>{
+  const detail=object((await load('5042',{kind:'tx',hash},true)).detail),call=object(detail.decoded_input).method_call;
+  return typeof call==='string'&&call?call.split('(')[0].trim():typeof detail.method==='string'&&!detail.method.startsWith('0x')?detail.method:null;
+ });
+ return methodNames(codes.map(code=>code.selector));
+}
 /** Latest blocks, validated transactions and chain stats for one network. Every viewer
  * shares the same short-lived server snapshot, so provider calls do not scale with viewers.
  * A failed section is reported on its own; the others remain usable. */
-export async function liveSnapshot(chain:string,load:typeof explorerData=explorerData,backup:typeof alchemyLiveBackup=alchemyLiveBackup):Promise<LiveSnapshot>{
+export async function liveSnapshot(chain:string,load:typeof explorerData=explorerData,backup:typeof alchemyLiveBackup=alchemyLiveBackup,readMovements:typeof arcMovements=arcMovements):Promise<LiveSnapshot>{
  const policy=discoveryPolicy(),ttl=policy.liveMs;
  const sections=['blocks','transactions','stats'] as const;
  const results=await Promise.allSettled(sections.map(kind=>load(chain,{kind},false,ttl)));
@@ -197,7 +221,9 @@ export async function liveSnapshot(chain:string,load:typeof explorerData=explore
  const spareBlocks=fromSpare('blocks'),spareTransactions=fromSpare('transactions');
  const failed=sections.flatMap((kind,i)=>results[i].status==='rejected'&&!(kind==='blocks'&&spareBlocks)&&!(kind==='transactions'&&spareTransactions)?[{section:kind,error:(results[i] as PromiseRejectedResult).reason instanceof Error?(results[i] as PromiseRejectedResult).reason.message:'Alınamadı'}]:[]);
  const fetchedAt=[...ok.map(r=>Date.parse(r.fetchedAt)),...(spareBlocks||spareTransactions?[Date.parse(spare!.fetchedAt)]:[])].filter(Number.isFinite);
- return {network:ok[0]?.network||await arcNetworkFallback(chain),blocks:(spareBlocks||pick('blocks')?.items||[]).slice(0,20),transactions:(spareTransactions||pick('transactions')?.items||[]).slice(0,50),stats:pick('stats')?.detail||null,
+ const blocks=(spareBlocks||pick('blocks')?.items||[]).slice(0,20),transactions=(spareTransactions||pick('transactions')?.items||[]).slice(0,50);
+ const onArc=chain==='5042',moved=onArc?await liveMovements([...blocks,...transactions],readMovements):{movements:{},movementBlocks:null};
+ return {network:ok[0]?.network||await arcNetworkFallback(chain),blocks,transactions,...moved,methods:onArc?liveMethods(transactions,policy.mode,load):{},stats:pick('stats')?.detail||null,
   fetchedAt:new Date(fetchedAt.length?Math.min(...fetchedAt):Date.now()).toISOString(),source:spareBlocks||spareTransactions?(ok.length?`${ok[0].source} + Alchemy RPC (yedek)`:'Alchemy RPC (yedek)'):ok[0].source,liveMs:ttl,mode:policy.mode,failed};
 }
 // Legacy discovery requests are also restricted to Arc Mainnet; no multichain sweep.
