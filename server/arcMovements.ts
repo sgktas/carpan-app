@@ -32,7 +32,8 @@ const borrows=(symbol:string)=>{const letters=skeleton(symbol);return NAMES.some
 /** Characters that draw nothing: controls, joiners and the blank Hangul and Braille signs. */
 const BLANK=/[\p{C}\p{Default_Ignorable_Code_Point}\u2800\u3164\u115F\u1160\uFFA0]/gu;
 /** Latin capitals and small letters, or East Asian writing, never mixed; then digits, currency signs and ordinary separators. */
-const PLAIN=[/(?=[\p{Lu}\p{Ll}])\p{Script=Latin}/u,/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u].map(({source:letter})=>new RegExp(`^${letter}(?:${letter}|[0-9\\p{Sc}._+/-])*$`,'u'));
+const LATIN='(?=[\\p{Lu}\\p{Ll}])\\p{Script=Latin}',ASIAN='(?=\\p{Lo})[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}]',REST='[0-9\\p{Sc}._+/-]';
+const PLAIN=[new RegExp(`^${LATIN}(?:${LATIN}|${REST})*$`,'u'),new RegExp(`^${ASIAN}(?:${ASIAN}|ー|${REST})*$`,'u')];
 const misleads=(symbol:string)=>!PLAIN.some(form=>form.test(symbol))||borrows(symbol)||[/[^\p{L}\p{N}\p{M}\p{S}]/u,/[^\p{L}\p{N}\p{M}]/u].some(end=>borrows(symbol.split(end)[0]));
 const trusted=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);
 
