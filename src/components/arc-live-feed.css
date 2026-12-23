@@ -10,7 +10,7 @@
 /* Stats + chart */
 .at-live-chart{display:flex;flex-direction:column;min-width:0;padding:12px 14px 10px;border:1px solid var(--at-border);border-radius:12px;background:var(--at-surface);color:var(--at-accent)}
 .at-live-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.at-live-chart-head span,.at-live-chart.is-empty span{color:var(--at-secondary);font:500 9px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.3px}
+.at-live-chart-head span,.at-live-chart.is-empty span{color:var(--at-secondary);font:500 9px 'JetBrains Mono',monospace;letter-spacing:.3px}
 .at-live-chart-head b{display:inline-flex;align-items:center;gap:3px;font:600 10px 'JetBrains Mono',monospace}
 .at-live-chart-head b.is-up{color:#48c9a0}.at-live-chart-head b.is-down{color:#ef7d7d}
 .at-live-chart strong{margin-top:4px;color:var(--at-ink);font:700 22px 'JetBrains Mono',monospace;letter-spacing:-.5px}
@@ -19,7 +19,7 @@
 /* Lists */
 .at-live-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px}
 .at-live-panel{position:relative;display:flex;flex-direction:column;min-height:260px}
-.at-live-heading{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--at-border);background:var(--surface-muted);color:var(--at-secondary);font:500 10px 'JetBrains Mono',monospace;text-transform:uppercase}
+.at-live-heading{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--at-border);background:var(--surface-muted);color:var(--at-secondary);font:500 10px 'JetBrains Mono',monospace}
 .at-live-hold{margin-left:auto;padding:1px 7px;border-radius:999px;border:1px solid var(--at-border);text-transform:none}
 .at-live-more{position:absolute;top:44px;left:50%;z-index:3;transform:translateX(-50%);padding:5px 12px;border:1px solid color-mix(in srgb,var(--at-accent) 55%,var(--at-border));border-radius:999px;background:var(--at-surface);color:var(--at-accent);font:600 11px 'JetBrains Mono',monospace;cursor:pointer;box-shadow:0 8px 20px #0004}
 .at-live-list{list-style:none;margin:0;padding:0;max-height:440px;overflow:auto}

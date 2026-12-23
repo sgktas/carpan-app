@@ -25,7 +25,7 @@ body:has(.aw-terminal){background:var(--bg)}
 .aw-network i,.aw-status-dot,.aw-side-note i{display:inline-block;width:6px;height:6px;flex:none;background:#d9ed95;border-radius:50%}
 .aw-shell{display:grid;grid-template-columns:214px minmax(0,1fr);min-height:calc(100dvh - 86px)}
 .aw-sidebar{display:flex;flex-direction:column;align-self:stretch;gap:5px;padding:20px 14px;background:var(--surface-muted);border-right:1px solid var(--aw-line)}
-.aw-sidebar>span{margin:16px 12px 8px;color:#92879f;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase}
+.aw-sidebar>span{margin:16px 12px 8px;color:#92879f;font-size:11px;font-weight:600;letter-spacing:1px}
 .aw-sidebar>button,.aw-sidebar>a{display:flex;align-items:center;gap:12px;padding:13px 12px;border:1px solid transparent;border-radius:5px;background:none;color:#b9afc9;text-align:left;font-size:13px;transition:background .15s,color .15s}
 .aw-sidebar>button[aria-current=page]{background:var(--surface-strong);border-color:var(--border-strong);color:#e7d7ff}
 .aw-sidebar>button[aria-current=page] svg{color:#c2a3fc}
