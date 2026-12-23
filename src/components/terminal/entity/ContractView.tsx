@@ -41,7 +41,7 @@ export function ContractView({subject}:{subject:Subject}){
     <AddressHead subject={subject} kind={t('Kontrat')} title={read?.name||shortAddress(address)} tokens={tokens} flowToken={ARC_USDC} lead={proxyLead(read?.proxy)}/>
     <Strip facts={[[t('Aldığı işlem'),known(count?.transactions_count)],[t('Token hareketi'),known(count?.token_transfers_count)],[t('Kaynak kodu'),sourceState(read?.verified??profile.data?.sourceVerified)],
       !!txs.length&&[t('Son {0} çağrı',[whole(txs.length)]),calls.seconds===null?t('{0} ayrı adresten',[whole(calls.callers)]):lasted(calls.seconds),calls.seconds!==null&&t('{0} ayrı adresten',[whole(calls.callers)])]]}/>
-    <ReadNotes reads={[!!balance&&!!overview.error&&[t('USDC bakiyesi'),{data:{fetchedAt:balance.timestamp},error:overview.error,retry:overview.retry}],[t('İşlem sayıları'),counters]]}/>
+    <ReadNotes reads={[!!balance&&!!overview.error&&[t('USDC bakiyesi'),{data:{fetchedAt:balance.timestamp},error:overview.error,loading:overview.loading,retry:overview.retry}],[t('İşlem sayıları'),counters]]}/>
     <div className="en-core"><div><EntityTabs label={t('Adresin bölümleri')} start={asked?'transfers':'transactions'} tabs={[
       {key:'transactions',label:t('İşlemler'),count:count?whole(count.transactions_count):null,body:()=><Callers pages={pages} seen={seen}/>},
       {key:'transfers',also:'held',label:t('Token hareketleri'),count:count?whole(count.token_transfers_count):null,body:()=><TransferPanel address={address} filters={filters} onFilters={setFilters} seen={seen}/>},

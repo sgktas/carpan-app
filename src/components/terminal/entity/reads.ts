@@ -25,7 +25,7 @@ function useKept<T>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):v
     let entry=kept.get(key);
     if(!entry){const fresh:Kept={value:latest.current()};entry=fresh;kept.set(key,fresh);fresh.value.then(data=>{fresh.data=data;},()=>{if(kept.get(key)===fresh)kept.delete(key);});}
     let alive=true;
-    setHeld(old=>({key,data:entry.data!==undefined?entry.data as T:old?.key===key?old.data:null,error:null,loading:entry.data===undefined}));
+    setHeld(old=>({key,data:entry.data!==undefined?entry.data as T:old?.key===key?old.data:null,/* Old data stays old until the new answer is there. */error:entry.data===undefined&&old?.key===key&&old.data!==null?old.error:null,loading:entry.data===undefined}));
     // What was put in its place meanwhile is newer than this answer.
     entry.value.then(data=>{if(alive)setHeld({key,data:(kept.get(key)?.data??data) as T,error:null,loading:false});},error=>{if(alive)setHeld(old=>({key,data:old?.key===key?old.data:null,error:asApiError(error),loading:false}));});
     return()=>{alive=false;};

@@ -354,12 +354,16 @@ test.describe('wallet page',()=>{
     await page.unrouteAll();await show(page,PATH,{kinds:{...walletKinds,counters:{...recorded.wallet.counters,source:'Blockscout PRO · kayıtlı veri (kaynak hatası)'}}});await expect(page.locator('.tl-note')).toContainText('İşlem sayıları: kaynak yanıt vermiyor');
   });
   test('a balance that could not be refreshed says from when it is',async({page})=>{
-    let down=false;await show(page,PATH,{kinds:{...walletKinds,counters:()=>down?new Refusal(429,'x'):recorded.wallet.counters},routes:{[`/arc/wallets/${WALLET}`]:()=>down?new Refusal(503,'x'):recorded.wallet.overview}});
+    let down=false,held:Promise<void>|null=null;await show(page,PATH,{kinds:{...walletKinds,counters:()=>down?new Refusal(429,'x'):recorded.wallet.counters},routes:{[`/arc/wallets/${WALLET}`]:async()=>{await held;return down?new Refusal(503,'x'):recorded.wallet.overview;}}});
     await expect(strip(page)).toContainText('5,71833 USDC');await expect(page.locator('.tl-note')).toHaveCount(0);await expect(box(page,/bakiye/i)).toContainText('şimdi 5,71833 USDC');down=true;await page.getByRole('button',{name:'Yenile'}).click();
     // Which source failed is not known here, so none is blamed.
     await expect(page.locator('.tl-note').filter({hasText:'USDC bakiyesi'})).toContainText('yenilenemedi, 23 Aralık 2026');await expect(page.locator('.tl-note').filter({hasText:'İşlem sayıları'})).toContainText('yenilenemedi');await expect(strip(page)).toContainText('5,71833 USDC');await expect(box(page,/bakiye/i)).toBeVisible();await expect(page.locator('main')).not.toContainText('şimdi 5,7');
     // The button leaves with its sentence; the reader's place does not.
-    await page.locator('.tl-note').filter({hasText:'USDC bakiyesi'}).getByRole('button',{name:'Yeniden dene'}).click();await expect(page.locator('.en-notes')).toBeFocused();
+    let answer=()=>{};held=new Promise(done=>{answer=done;});const old=page.locator('.tl-note').filter({hasText:'USDC bakiyesi'});
+    await old.getByRole('button',{name:'Yeniden dene'}).click();await expect(page.locator('.en-notes')).toBeFocused();
+    // Until the new answer is there, the balance on the screen is still the old one.
+    await expect(old.getByRole('button',{name:'Yükleniyor…'})).toBeDisabled();await expect(old).toContainText('yenilenemedi, 23 Aralık 2026');await expect(page.locator('main')).not.toContainText('şimdi 5,7');
+    down=false;answer();await expect(old).toHaveCount(0);await expect(box(page,/bakiye/i)).toContainText('şimdi 5,71833 USDC');
   });
   test('a mint comes from no one, and a token without decimals has no amount',async({page})=>{
     const mint={...items[0],id:'mint',from:`0x${'0'.repeat(40)}`,to:WALLET,direction:'in'},asset=recorded.wallet.balances.items[1];

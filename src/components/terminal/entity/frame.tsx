@@ -57,13 +57,13 @@ export function SourceLine({source,fetchedAt,failed}:{source?:string;fetchedAt?:
   const name=(source||'').split(' · ')[0].replace('(yedek)',t('(yedek)')).replace('Çarpan',t('Çarpan'))||'Arc';
   return <p className={`en-source${isStored(source)||failed?' is-old':''}`}>{isStored(source)?t('Kaynak yanıt vermiyor. {0} tarihli kayıtlı veri gösteriliyor.',[fullTime(fetchedAt)]):failed?t('Yenilenemedi. {0} tarihli okuma gösteriliyor.',[fullTime(fetchedAt)]):t('Kaynak: {0}, {1} okundu.',[name,fullTime(fetchedAt)])}</p>;
 }
-type Told={data:unknown;error:ApiError|null;retry():void};
+type Told={data:unknown;error:ApiError|null;loading:boolean;retry():void};
 /** Numbers under a title that are old or could not be read say so; a dash alone would look like "there is none". */
 export const ReadNotes=({reads}:{reads:([what:string,read:Told]|null|false)[]})=><div className="en-notes" tabIndex={-1}>{reads.map(entry=>{
   if(!entry)return null;
-  const [what,{data,error,retry}]=entry,{source,fetchedAt}=(data||{}) as {source?:string;fetchedAt?:string};
+  const [what,{data,error,loading,retry}]=entry,{source,fetchedAt}=(data||{}) as {source?:string;fetchedAt?:string};
   if(data?!error&&!isStored(source):!error||error.status===404)return null;
-  return <p className="tl-note" role="status" key={what}>{data?isStored(source)?t('{0}: kaynak yanıt vermiyor, {1} tarihli okuma gösteriliyor.',[what,fullTime(fetchedAt)]):t('{0}: yenilenemedi, {1} tarihli okuma gösteriliyor.',[what,fullTime(fetchedAt)]):t('{0} şu anda okunamadı. Bu, kayıt olmadığı anlamına gelmez.',[what])}{error&&<> <button type="button" onClick={event=>{/* The button leaves with its sentence; the reader's place must not. */event.currentTarget.closest<HTMLElement>('.en-notes')?.focus();retry();}}>{t('Yeniden dene')}</button></>}</p>;
+  return <p className="tl-note" role="status" key={what}>{data?isStored(source)?t('{0}: kaynak yanıt vermiyor, {1} tarihli okuma gösteriliyor.',[what,fullTime(fetchedAt)]):t('{0}: yenilenemedi, {1} tarihli okuma gösteriliyor.',[what,fullTime(fetchedAt)]):t('{0} şu anda okunamadı. Bu, kayıt olmadığı anlamına gelmez.',[what])}{error&&<> <button type="button" disabled={loading} onClick={event=>{/* The button leaves with its sentence; the reader's place must not. */event.currentTarget.closest<HTMLElement>('.en-notes')?.focus();retry();}}>{loading?t('Yükleniyor…'):t('Yeniden dene')}</button></>}</p>;
 })}</div>;
 export const RefreshButton=({onClick,busy}:{onClick():void;busy?:boolean})=><button type="button" className="tl-button en-refresh" disabled={busy} onClick={onClick}><RefreshCw size={15} aria-hidden="true"/>{t('Yenile')}</button>;
 export function RawRecord({value}:{value:unknown}){
