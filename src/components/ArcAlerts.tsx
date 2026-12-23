@@ -6,6 +6,7 @@ import {Link,useSearchParams} from 'react-router-dom';
 import {Bell,Check,ExternalLink,Pause,Play,Plus,RefreshCw,Trash2} from 'lucide-react';
 import {toast} from 'sonner';
 import {api} from '../api';
+import {txUrl} from '../entity-routes';
 import {useAuth} from '../hooks/useAuth';
 import {ARC_USDC,displayRaw} from '../arc-wallet';
 import {ARC_ALERT_SKIP_LIMIT,type ArcAlertDashboard,type ArcAlertDraft} from '../arc-alerts';
@@ -49,7 +50,7 @@ export function ArcAlerts({lagBlocks,indexLive}:{lagBlocks?:number;indexLive?:bo
         </article>)}</div>}
       </section><section className="aw-panel"><h2><span>{t("Bildirim geçmişi")}</span><button className="aw-text" disabled={!data?.unread||working} onClick={()=>void change(()=>api.markArcAlertsRead())}><Check size={14}/>{t("Okundu işaretle")}</button></h2>
         {!data?<div className="aw-empty" role="status">{loading?t('Bildirimler yükleniyor…'):t('Bildirimler alınamadı.')}</div>:!data.notifications.length?<div className="aw-empty"><p>{t("Henüz eşleşen hareket yok.")}</p><small>{t("Bildirim geldiğinde işlem kanıtıyla burada görünür.")}</small></div>:<div className="at-alert-notifications">{data.notifications.map(n=><article className={n.readAt?'':'unread'} key={n.id}>
-          <strong>{n.name}</strong><p>{n.kind==='deployment'?t("Yeni kontrat dağıtıldı"):`${n.symbol} ${n.direction==='in'?t("girişi"):t("çıkışı")} · ${displayRaw(n.raw||'0',n.decimals)} ${n.symbol}`}</p><div><Link to={`/arc/addresses/${n.address}?tx=${n.hash}&token=${n.token}`}>{short(n.address)} {t("· İşlemi araştır ↗")}</Link><time>{time(n.timestamp)}</time></div><a href={`https://explorer.arc.io/tx/${n.hash}`} target="_blank" rel="noopener noreferrer">{t("Explorer kanıtı")}<ExternalLink size={12}/></a>
+          <strong>{n.name}</strong><p>{n.kind==='deployment'?t("Yeni kontrat dağıtıldı"):`${n.symbol} ${n.direction==='in'?t("girişi"):t("çıkışı")} · ${displayRaw(n.raw||'0',n.decimals)} ${n.symbol}`}</p><div><Link to={txUrl(n.hash,{wallet:n.address})}>{short(n.address)} {t("· İşlemi araştır ↗")}</Link><time>{time(n.timestamp)}</time></div><a href={`https://explorer.arc.io/tx/${n.hash}`} target="_blank" rel="noopener noreferrer">{t("Explorer kanıtı")}<ExternalLink size={12}/></a>
         </article>)}</div>}
         <div className="aw-note">{t("Son 100 bildirim gösterilir. Alarmlar yalnızca Carpan içinde görünür; harici bildirim kanalı henüz bağlı değildir.")}</div>
       </section></div>

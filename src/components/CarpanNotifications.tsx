@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {Bell,ArrowUpRight,RefreshCw,X} from 'lucide-react';
 import {api} from '../api';
+import {txUrl} from '../entity-routes';
 import {useAuth} from '../hooks/useAuth';
 import {useI18n} from '../i18n';
 import {useCarpanLogin} from './CarpanLogin';
@@ -42,7 +43,7 @@ export function CarpanNotifications({open,onToggle,onClose}:{open:boolean;onTogg
   },[open,owner,retry]);
   const unread=current?.arc&&current.ecosystem?current.arc.unread+current.ecosystem.unread:null;
   const items=[
-    ...(current?.arc?.notifications||[]).map(n=>({id:`arc-${n.id}`,title:n.name,detail:n.kind==='deployment'?s('New contract deployment','Yeni kontrat dağıtımı'):`${n.symbol} · ${n.direction==='in'?t('Giriş'):t('Çıkış')}`,at:n.timestamp,read:!!n.readAt,source:'Terminal',to:`/arc/addresses/${n.address}?tx=${n.hash}&token=${n.token}`})),
+    ...(current?.arc?.notifications||[]).map(n=>({id:`arc-${n.id}`,title:n.name,detail:n.kind==='deployment'?s('New contract deployment','Yeni kontrat dağıtımı'):`${n.symbol} · ${n.direction==='in'?t('Giriş'):t('Çıkış')}`,at:n.timestamp,read:!!n.readAt,source:'Terminal',to:txUrl(n.hash,{wallet:n.address})})),
     ...(current?.ecosystem?.notifications||[]).map(n=>({id:`eco-${n.id}`,title:n.update.title[language],detail:n.kind==='reminder'?s('Deadline reminder','Son tarih hatırlatması'):s('Project update','Proje güncellemesi'),at:n.createdAt,read:!!n.readAt,source:'Ecosystem',to:`/ecosystem/${encodeURIComponent(n.projectId)}#notifications`}))
   ].sort((a,b)=>Number(a.read)-Number(b.read)||Date.parse(b.at)-Date.parse(a.at)).slice(0,8);
   return <div className="carpan-notification-control" ref={root}>

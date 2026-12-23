@@ -7,6 +7,7 @@ test('Arc research follows the source wallet for outbound and actual recipient f
  const out=record(),incoming=record(42161,5042);
  expect(arcBridgeResearch(out)?.address).toBe(wallet);expect(arcBridgeResearch(out)?.hash).toBe(burn);
  expect(arcBridgeResearch(incoming)?.address).toBe(recipient);expect(arcBridgeResearch(incoming)?.hash).toBe(mint);
+ expect(arcBridgeResearch(out)?.transactionUrl).toBe(`/arc/tx/${burn}?wallet=${wallet}`);
  expect(bridgeRecordsForAddress([out,incoming],wallet)).toEqual([out]);expect(bridgeRecordsForAddress([out,incoming],recipient.toUpperCase())).toEqual([incoming]);
 });
 test('testnet, unsupported chains and unrelated transactions cannot supply mainnet evidence',()=>{

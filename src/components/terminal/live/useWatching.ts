@@ -3,7 +3,7 @@ import {toast} from 'sonner';
 import {api} from '../../../api';
 import {useAuth} from '../../../hooks/useAuth';
 import {t} from '../../../i18n/index';
-import type {Watching} from './AddressActions';
+import type {Watching} from '../AddressTools';
 
 /** The addresses the signed-in reader already watches, and the switch for one of them. */
 export function useWatching():Watching{

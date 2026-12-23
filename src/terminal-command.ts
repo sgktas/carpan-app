@@ -1,6 +1,7 @@
 import {ARC_USDC} from './arc-wallet';
 import {ARC_ASSETS} from './arc-asset-transfers';
 import {researchUrl,type ExplorerRow} from './chain-explorer';
+import {addressUrl,blockUrl,networkTxUrl} from './entity-routes';
 
 /** Pure logic for the Terminal navigation and command palette: no UI, no network. Labels are Turkish source strings translated by the UI. */
 
@@ -33,7 +34,8 @@ export type DestinationKind='address'|'transaction'|'block'|'token';
 export function destinationUrl(chain:string,kind:DestinationKind,value:string):string{
  const id=encodeURIComponent(chain),v=encodeURIComponent(value);
  if(kind==='address')return researchUrl(chain,value);
- if(kind==='transaction')return `/arc?view=explorer&chain=${id}&hash=${v}&data=tx`;
+ if(kind==='transaction')return networkTxUrl(chain,value);
+ if(chain==='5042')return kind==='block'?blockUrl(value):addressUrl(value);
  if(kind==='block')return `/arc?view=explorer&chain=${id}&block=${v}&data=block`;
  return `/arc?view=explorer&chain=${id}&token=${v}&data=token`;
 }

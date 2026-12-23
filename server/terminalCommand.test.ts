@@ -25,10 +25,13 @@ test('malformed hex and oversized input never become addresses, hashes or blocks
  const long=classifyQuery('a'.repeat(300));expect(long.type).toBe('text');expect((long as {value:string}).value.length).toBe(100);
 });
 
-test('destinations stay on existing URLs and carry the selected network',()=>{
+test('destinations open the Arc pages, and the explorer for the other networks',()=>{
  expect(destinationUrl('5042','address',ADDRESS)).toBe(`/arc/addresses/${ADDRESS}`);
  expect(destinationUrl('8453','address',ADDRESS)).toBe(`/arc?view=explorer&chain=8453&address=${ADDRESS}`);
- expect(destinationUrl('5042','transaction',HASH)).toBe(`/arc?view=explorer&chain=5042&hash=${HASH}&data=tx`);
+ expect(destinationUrl('5042','transaction',HASH)).toBe(`/arc/tx/${HASH}`);
+ expect(destinationUrl('5042','block','123')).toBe('/arc/blocks/123');
+ expect(destinationUrl('5042','token',ADDRESS)).toBe(`/arc/addresses/${ADDRESS}`);
+ expect(destinationUrl('8453','transaction',HASH)).toBe(`/arc?view=explorer&chain=8453&hash=${HASH}&data=tx`);
  expect(destinationUrl('1','block','123')).toBe('/arc?view=explorer&chain=1&block=123&data=block');
  expect(destinationUrl('42161','token',ADDRESS)).toBe(`/arc?view=explorer&chain=42161&token=${ADDRESS}&data=token`);
 });

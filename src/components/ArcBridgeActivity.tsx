@@ -6,6 +6,7 @@ import {api} from '../api';
 import {ARC_BRIDGES,ARC_BRIDGE_SOURCE} from '../arc-bridges';
 import {displayRaw} from '../arc-wallet';
 import {researchUrl} from '../chain-explorer';
+import {addressUrl,txUrl} from '../entity-routes';
 import type {BridgeFlowRow,BridgeFlowSnapshot} from '../bridge-flow';
 import {useVisiblePolling} from '../hooks/useVisiblePolling';
 import './arc-live-feed.css';
@@ -39,7 +40,7 @@ export function ArcBridgeActivity(){
   </div>;})}</div>}
   <div className="at-feed-panel" aria-busy={loading}>
    <div className="at-feed-tools at-discovery-filters"><div className="abf-filter" role="group" aria-label={t('Yön')}>{(['all','in','out'] as const).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f==='all'?t('Tümü'):f==='in'?t('Arc’a giriş'):t('Arc’tan çıkış')}</button>)}</div>
-    <Link className="at-context-link" to={`/arc?view=explorer&chain=5042&data=logs&address=${ARC_BRIDGES[0].address}`}>{t('Kontratı araştır ↗')}</Link></div>
+    <Link className="at-context-link" to={addressUrl(ARC_BRIDGES[0].address,{tab:'events'})}>{t('Kontratı araştır ↗')}</Link></div>
    {error&&<p role="alert" className="at-feed-error">{error}{data?t(' Son başarılı görüntü korunuyor.'):''}</p>}
    {data?.failed.length?<p role="status" className="at-feed-error">{t('Kaynak ağ eşlemesi geçici olarak alınamadı; gelen transferlerin kaynağı “bilinmiyor” görünür.')}</p>:null}
    <ul className="abf-list">{rows.map(row=><FlowRow key={row.id} row={row} now={now}/>)}</ul>
@@ -58,6 +59,6 @@ function FlowRow({row,now}:{row:BridgeFlowRow;now:number}){
   <div className="abf-main"><b>{inbound?t('{0} → Arc',[row.network||t('Bilinmeyen kaynak')]):t('Arc → {0}',[row.network||t('Alan {0}',[row.domain??'—'])])}</b>
    <small>{party?<Link to={researchUrl('5042',party)}>{short(party)}</Link>:'—'}{counterparty&&!inbound&&/^0x[0-9a-f]{40}$/.test(counterparty)?<> → <span title={counterparty}>{short(counterparty)}</span></>:null}</small></div>
   <span className="abf-amount" title={`${displayRaw(row.amount,6)} USDC${row.fee&&row.fee!=='0'?` · ${t('Ücret {0} USDC',[displayRaw(row.fee,6)])}`:''}`}>{usdc(row.amount)} <small>USDC</small></span>
-  <span className="abf-time">{ago(row.timestamp,now)}<Link to={`/arc?view=explorer&chain=5042&data=txLogs&hash=${row.hash}`} aria-label={t('İşlem kanıtı')}><ExternalLink size={11}/></Link></span>
+  <span className="abf-time">{ago(row.timestamp,now)}<Link to={txUrl(row.hash,{tab:'events'})} aria-label={t('İşlem kanıtı')}><ExternalLink size={11}/></Link></span>
  </li>;
 }

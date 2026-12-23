@@ -4,7 +4,7 @@ import {t,getLocale} from '../../../i18n/index';
 import type {LiveTx} from '../../../chain-explorer';
 import {matchesSearch} from '../../../live-search';
 import {amountText,describeTransaction,groupRepeats,groupSentence} from '../../../tx-sentence';
-import type {Watching} from './AddressActions';
+import type {Watching} from '../AddressTools';
 import {SentenceText} from './SentenceText';
 import {TransactionDetail} from './TransactionDetail';
 import {useFailureReason} from './useFailureReason';

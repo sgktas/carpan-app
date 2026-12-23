@@ -3,7 +3,8 @@ import {ArrowRight} from 'lucide-react';
 import {t,getLocale} from '../../../i18n/index';
 import type {LiveTx} from '../../../chain-explorer';
 import {amountText,describeTransaction,movementText} from '../../../tx-sentence';
-import {AddressActions,type Watching} from './AddressActions';
+import {AddressActions} from './AddressActions';
+import type {Watching} from '../AddressTools';
 import {NameWarning,SentenceText,Who} from './SentenceText';
 import {useFailureReason} from './useFailureReason';
 

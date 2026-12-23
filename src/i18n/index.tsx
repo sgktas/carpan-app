@@ -12,6 +12,8 @@ import bridgeOps from './bridge-ops-en.json';
 import terminalUi from './terminal-en.json';
 import {initialLanguage} from '../language-preference';
 const dictionary:Record<string,string>={...en,...extra,...finance,...platform,...sessions,...solana,...grant,...invoices,...live,...bridgeOps,...terminalUi};
+/** Pages that load on their own bring their English with them, so the first screen does not carry it. */
+export function addEnglish(texts:Record<string,string>){for(const [text,english] of Object.entries(texts))dictionary[text]??=english;}
 export type Language='tr'|'en';
 let language:Language='en';
 if(typeof window!=='undefined'){let stored:unknown;try{stored=localStorage.getItem('carpan-language');}catch{/* Private browsing */}language=initialLanguage(stored,new URLSearchParams(window.location.search).get('lang'));}

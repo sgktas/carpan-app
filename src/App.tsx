@@ -42,6 +42,8 @@ const CollectionsPage = pageLazy(() => import('./pages/CollectionsPage').then(m 
 const FinanceInvoicesPage = pageLazy(() => import('./pages/FinanceInvoicesPage').then(m => ({ default: m.FinanceInvoicesPage })));
 const CollectionPaymentPage = pageLazy(() => import('./pages/CollectionsPage').then(m => ({ default: m.CollectionPaymentPage })));
 const ArcRadarPage = pageLazy(() => import('./pages/ArcRadarPage').then(m => ({ default: m.ArcRadarPage })));
+const TransactionPage = pageLazy(() => import('./pages/EntityPages').then(m => ({ default: m.TransactionPage })));
+const BlockPage = pageLazy(() => import('./pages/EntityPages').then(m => ({ default: m.BlockPage })));
 const ArcContractPage = pageLazy(() => import('./pages/ArcContractPage').then(m => ({ default: m.ArcContractPage })));
 const ArcAddressPage = pageLazy(() => import('./pages/ArcWalletPage').then(m => ({ default: m.ArcWalletPage })));
 
@@ -102,6 +104,8 @@ export default function App() {
           <Route path="/ecosystem/:id?" element={<EcosystemPage />} />
           <Route path="/onchain/projects/:id?" element={<EcosystemPage />} />
           <Route path="/arc/addresses/:address" element={<ArcAddressPage />} />
+          <Route path="/arc/tx/:hash" element={<TransactionPage />} />
+          <Route path="/arc/blocks/:block" element={<BlockPage />} />
           <Route path="/arc/contracts/:address" element={<ArcContractPage />} />
           <Route path="/arc/tools" element={<ArcToolsPage />} />
           <Route path="/bridge" element={<BridgePage />} />

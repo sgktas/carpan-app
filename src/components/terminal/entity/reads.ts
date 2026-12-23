@@ -1,0 +1,71 @@
+import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
+import {api,ApiError} from '../../../api';
+import type {ExplorerQuery,ExplorerResult} from '../../../chain-explorer';
+
+/** What one open page has read. A section that is opened again is not asked again; "Yenile" empties it. */
+type Kept={value:Promise<unknown>;data?:unknown};
+type Memory={kept:Map<string,Kept>;round:number;refresh():void};
+export const PageMemory=createContext<Memory>({kept:new Map(),round:0,refresh(){}});
+export function usePageMemory():Memory{
+  const [state,setState]=useState(()=>({kept:new Map<string,Kept>(),round:0}));
+  const refresh=useCallback(()=>setState(old=>({kept:new Map(),round:old.round+1})),[]);
+  return useMemo(()=>({...state,refresh}),[state,refresh]);
+}
+export const useContextRefresh=()=>useContext(PageMemory).refresh;
+export const asApiError=(error:unknown):ApiError=>error instanceof ApiError?error:new ApiError(error instanceof Error?error.message:'',0);
+
+export type Read<T>={data:T|null;error:ApiError|null;loading:boolean;retry():void};
+type Held<T>={key:string;data:T|null;error:ApiError|null;loading:boolean};
+/** Reads once per key. Data of another key is never returned, and an answer that comes after the key changed is dropped. A failed refresh keeps what was on the screen. */
+function useKept<T>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):void}{
+  const {kept,round}=useContext(PageMemory),[again,setAgain]=useState(0),[held,setHeld]=useState<Held<T>|null>(null),latest=useRef(load);
+  latest.current=load;
+  useEffect(()=>{
+    if(!key)return;
+    let entry=kept.get(key);
+    if(!entry){const fresh:Kept={value:latest.current()};entry=fresh;kept.set(key,fresh);fresh.value.then(data=>{fresh.data=data;},()=>{if(kept.get(key)===fresh)kept.delete(key);});}
+    let alive=true;
+    setHeld(old=>({key,data:entry.data!==undefined?entry.data as T:old?.key===key?old.data:null,error:null,loading:entry.data===undefined}));
+    entry.value.then(data=>{if(alive)setHeld({key,data:data as T,error:null,loading:false});},error=>{if(alive)setHeld(old=>({key,data:old?.key===key?old.data:null,error:asApiError(error),loading:false}));});
+    return()=>{alive=false;};
+  },[key,kept,round,again]);
+  const retry=useCallback(()=>setAgain(count=>count+1),[]);
+  const put=useCallback((data:T)=>{if(!key)return;kept.set(key,{value:Promise.resolve(data),data});setHeld(old=>old?.key===key?{...old,data}:old);},[key,kept]);
+  const known=held?.key===key?held:null,saved=key?kept.get(key)?.data as T|undefined:undefined;
+  return {data:known?.data??saved??null,error:known?.error??null,loading:known?known.loading:!!key&&saved===undefined,retry,put};
+}
+export const useRead=<T,>(key:string|null,load:()=>Promise<T>):Read<T>=>useKept(key,load);
+export const useData=(query:ExplorerQuery|null):Read<ExplorerResult>=>useKept(query?JSON.stringify(query):null,()=>api.explorerData('5042',query!));
+
+type Page={items:{id:string}[];nextCursor:string|null;fetchedAt:string;methods?:Record<string,string>};
+/** The rows already on the screen stay, in their order; a row that comes twice is shown once. */
+export function joinPages<P extends Page>(old:P,next:P):P{
+  const seen=new Set(old.items.map(item=>item.id));
+  return {...next,items:[...old.items,...next.items.filter(item=>!seen.has(item.id))],methods:{...old.methods,...next.methods},fetchedAt:old.fetchedAt<next.fetchedAt?old.fetchedAt:next.fetchedAt};
+}
+export type Pages<P>=Read<P>&{busy:boolean;moreError:ApiError|null;/** The page mark is no longer valid (it lasts an hour, or until the server restarts): read again from the start. */expired:boolean;more():void;restart():void};
+export function usePages<P extends Page>(key:string|null,load:(cursor:string)=>Promise<P>):Pages<P>{
+  const read=useKept<P>(key,()=>load('')),[step,setStep]=useState<{key:string|null;busy:boolean;error:ApiError|null}>({key,busy:false,error:null}),current=useRef(key),mine=step.key===key?step:null;
+  current.current=key;
+  const {data,put,retry}=read,{kept}=useContext(PageMemory);
+  const more=()=>{
+    if(!key||!data?.nextCursor||mine?.busy)return;
+    setStep({key,busy:true,error:null});
+    load(data.nextCursor).then(next=>{if(current.current===key&&kept.get(key)?.data===data)put(joinPages(data,next));if(current.current===key)setStep({key,busy:false,error:null});},
+      error=>{if(current.current===key)setStep({key,busy:false,error:asApiError(error)});});
+  };
+  return {...read,busy:!!mine?.busy,moreError:mine?.error??null,expired:mine?.error?.status===400,more,restart:()=>{if(key)kept.delete(key);setStep({key,busy:false,error:null});retry();}};
+}
+export const useRows=(query:ExplorerQuery|null):Pages<ExplorerResult>=>usePages(query?JSON.stringify(query):null,cursor=>api.explorerData('5042',{...query!,...(cursor?{cursor}:{})}));
+
+/** Every page of a list, up to a limit; `whole` tells whether the end was reached. */
+export async function readAll(query:ExplorerQuery,most:number,load:typeof api.explorerData=api.explorerData):Promise<{items:ExplorerResult['items'];whole:boolean}>{
+  const items:ExplorerResult['items']=[];let cursor='';
+  for(let page=0;page<most;page++){
+    const answer=await load('5042',{...query,...(cursor?{cursor}:{})});items.push(...answer.items);cursor=answer.nextCursor||'';
+    if(!cursor)return {items,whole:true};
+  }
+  return {items,whole:false};
+}
+/** The server marks an answer it had to take from storage. */
+export const isStored=(source:string|undefined)=>!!source?.includes('kayıtlı veri');

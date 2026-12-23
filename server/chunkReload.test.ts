@@ -76,6 +76,6 @@ test('once a page with wallet actions was open, this tab no longer reloads itsel
     memory.shown(path);memory.shown('/');expect(memory.possible()).toBe(true);
   }
   const reading=createWalletPageMemory();
-  for(const path of ['/','/arc','/arc/addresses/0xabc','/arc/contracts/0xabc','/ecosystem','/about','/payments'])reading.shown(path);
+  for(const path of ['/','/arc','/arc/addresses/0xabc','/arc/contracts/0xabc','/arc/tx/0xabc','/arc/blocks/1','/ecosystem','/about','/payments'])reading.shown(path);
   expect(reading.possible()).toBe(false);
 });

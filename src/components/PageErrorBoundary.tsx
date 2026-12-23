@@ -18,6 +18,7 @@ function ErrorPanel({failure,retry,home}:{failure:Failure;retry:()=>void;home:Re
 function headerModule(pathname:string){
   if(pathname.startsWith('/finance')||pathname.startsWith('/pay/'))return 'finance';
   if(pathname==='/bridge')return 'bridge';
+  if(/^\/arc\/(tx|blocks|addresses)\//.test(pathname))return 'explorer';
   return pathname==='/'||pathname.startsWith('/arc')?'overview':'account';
 }
 
