@@ -2,7 +2,7 @@ import {ARC_USDC,type WalletTransfer} from './arc-wallet';
 import {ARC_ASSETS} from './arc-asset-transfers';
 import type {ExplorerRow,LiveTx,TxMovement} from './chain-explorer';
 import {partyName,toLiveTx} from './live-history';
-import {trustedToken} from './token-name';
+import {trustedName,trustedToken} from './token-name';
 
 /** Turns the explorer's answers into what the detail pages show. Nothing here reads or draws; what is missing stays null. */
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -21,6 +21,11 @@ export const plainText=(value:unknown,most=24):string=>typeof value==='string'?[
 export function tokenOf(value:unknown):Pick<TxMovement,'token'|'symbol'|'decimals'|'trusted'>|null{
   const given=record(value),token=addressIn(given)||addressIn(given.address),symbol=plainText(given.symbol);
   return token?{token,symbol,decimals:places(given.decimals),trusted:trustedToken(token,symbol)}:null;
+}
+/** The long name of a token or an NFT, or nothing: its owner chose it, so it is judged by itself, not by the symbol. */
+export function longName(token:string,value:unknown):string{
+  const given=record(value),name=plainText(given.name,60),symbol=plainText(given.symbol);
+  return name&&name!==symbol&&trustedToken(token,symbol)&&trustedName(token,name)?name:'';
 }
 /** One row of a token transfer list; null when a part is missing, so the caller knows its list is not whole. */
 export function movementOf(value:unknown):TxMovement|null{

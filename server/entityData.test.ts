@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import fixture from '../e2e/fixtures/entity.json';
 import type {ExplorerRow} from '../src/chain-explorer';
 import type {WalletTransfer} from '../src/arc-wallet';
-import {addressOf,balancePoints,callSummary,canChange,holderShares,movementOf,partyNames,transactionOf,usdcPeers} from '../src/entity-data';
+import {addressOf,balancePoints,callSummary,canChange,longName,holderShares,movementOf,partyNames,transactionOf,usdcPeers} from '../src/entity-data';
 import {toLiveTx} from '../src/live-history';
 import {describeTransaction,movementText,netResult} from '../src/tx-sentence';
 
@@ -119,4 +119,11 @@ test('a proxy that can be pointed at other code is told apart from a fixed copy'
   expect(['eip1967','eip1967_oz','eip1967_beacon','eip1822','eip2535'].map(canChange)).toEqual([true,true,true,true,true]);expect(['eip1167','clone_with_immutable_arguments'].map(canChange)).toEqual([false,false]);
   // A kind we do not know is not claimed either way.
   expect(canChange('something_new')).toBeNull();
+});
+test('the long name of a token is shown only when it borrows nothing, whatever its symbol says',()=>{
+  const token=`0x${'5e'.repeat(20)}`,usdc='0x3600000000000000000000000000000000000000';
+  expect(longName(token,{symbol:'GM',name:'GM Cards'})).toBe('GM Cards');expect(longName(usdc,{symbol:'USDC',name:'USD Coin'})).toBe('USD Coin');
+  for(const name of ['USD Coin','Circle USDC (official)','US\u200bDC',7,null])expect(longName(token,{symbol:'GM',name})).toBe('');
+  // Nothing to add when it only repeats the symbol.
+  expect(longName(token,{symbol:'GM',name:'GM'})).toBe('');
 });

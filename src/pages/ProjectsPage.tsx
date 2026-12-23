@@ -9,6 +9,7 @@ import type { Project, Participation } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { PageHeader, EmptyState, Btn, InlineError, Skeleton } from '../components/Layout';
 import { toast } from 'sonner';
+import { addressUrl } from '../entity-routes';
 import { clearReferralIntent, readPendingReferralIntent } from '../referral-intent';
 
 type Step = 'browse' | 'reserve' | 'submit' | 'done';
@@ -452,7 +453,7 @@ function ProjectCard({ project, joined, expanded, onToggle, onJoin }: {
           </div>
           <div><Link to={`/ecosystem/${project.id}`}>{translateText("Proje adresleri ve zincir analizi ↗")}</Link></div>{project.arcContractAddress && <div>
             <span style={{ color: 'var(--ink-2)' }}>{t("Arc kontratı:")}</span>
-            <Link to={`/arc/contracts/${project.arcContractAddress}`} style={{ color: 'var(--violet)' }}>
+            <Link to={addressUrl(project.arcContractAddress)} style={{ color: 'var(--violet)' }}>
               {project.arcContractAddress} ↗
             </Link>
           </div>}

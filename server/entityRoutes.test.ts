@@ -63,3 +63,8 @@ test('no screen writes an old address for an Arc transaction or block',()=>{
   const old=files.filter(name=>/view=explorer&(chain=5042&|data=tx&)[^`']*(hash|block)=|\/arc\/addresses\/[^`']*[?&]tx=/.test(readFileSync(new URL(name.replaceAll('\\','/'),root),'utf8')));
   expect(old).toEqual([]);
 });
+
+test('no screen writes the old contract address, only the route that forwards it and our own API do',()=>{
+  const root=new URL('../src/',import.meta.url),files=(readdirSync(root,{recursive:true}) as string[]).map(name=>name.replaceAll('\\','/')).filter(name=>/\.tsx?$/.test(name));
+  expect(files.filter(name=>readFileSync(new URL(name,root),'utf8').includes('/arc/contracts/')).sort()).toEqual(['App.tsx','api.ts']);
+});

@@ -1,5 +1,5 @@
 import {ARC_USDC} from '../../../arc-wallet';
-import {holderShares,partyNames,plainText,tokenOf,type HolderShare} from '../../../entity-data';
+import {holderShares,longName,partyNames,tokenOf,type HolderShare} from '../../../entity-data';
 import {getLocale,t} from '../../../i18n/index';
 import {formatPercent} from '../../../number-format';
 import {amountText,shortAddress,tokenLabel} from '../../../tx-sentence';
@@ -22,10 +22,10 @@ const percent=(value:number,digits=1)=>value>0&&value<.01?`<${formatPercent(.01,
 export function TokenView({subject}:{subject:Subject}){
   const {address,read,answer,watching}=subject,{asked,filters,setFilters}=useTransferFilters(),own=useData({kind:'token',token:address}),counters=useData({kind:'tokenCounters',token:address}),profile=useProfile(address);
   const info={...(answer.data?.detail?.token as Record<string,unknown>|null),...own.data?.detail},token=tokenOf({...info,address_hash:address})!,type=typeof info.type==='string'?info.type:read?.token?.type||'',nft=/^ERC-(721|1155)$/.test(type);
-  const holders=useRows(nft?null:{kind:'holders',token:address}),transfers=useRows({kind:'transfers',token:address}),supply=typeof info.total_supply==='string'?info.total_supply:null,count=counters.data?.detail,many=count?.token_holders_count??info.holders_count,name=plainText(info.name,60),wait=own.loading&&!own.data;
+  const holders=useRows(nft?null:{kind:'holders',token:address}),transfers=useRows({kind:'transfers',token:address}),supply=typeof info.total_supply==='string'?info.total_supply:null,count=counters.data?.detail,many=count?.token_holders_count??info.holders_count,name=longName(address,info),wait=own.loading&&!own.data;
   const supplied=supply===null?wait?'…':'—':nft?whole(supply):token.decimals===null?'—':<>{amountText({raw:supply,decimals:token.decimals,symbol:''},getLocale())} {tokenLabel(token)}</>,shares=holders.data?holderShares(holders.data.items,supply):[],names=holders.data?partyNames(holders.data.items.map(row=>row.data.address)):{};
   return <>
-    <AddressHead subject={subject} kind={type?t('Token, {0}',[type]):'Token'} title={<>{tokenLabel(token)}<NameWarning movement={token}/>{token.trusted&&name&&name!==token.symbol&&<> <small>{name}</small></>}</>} tokens={[{token:ARC_USDC,label:'USDC'},...(!nft&&token.decimals!==null&&address!==ARC_USDC?[{token:address,label:tokenLabel(token)}]:[])]} flowToken={nft?ARC_USDC:address} lead={proxyLead(read?.proxy)}/>
+    <AddressHead subject={subject} kind={type?t('Token, {0}',[type]):'Token'} title={<>{tokenLabel(token)}<NameWarning movement={token}/>{name&&<> <small>{name}</small></>}</>} tokens={[{token:ARC_USDC,label:'USDC'},...(!nft&&token.decimals!==null&&address!==ARC_USDC?[{token:address,label:tokenLabel(token)}]:[])]} flowToken={nft?ARC_USDC:address} lead={proxyLead(read?.proxy)}/>
     <Strip facts={[!nft&&[t('Fiyat'),price(info.exchange_rate)||(wait?'…':t('Fiyatı bilinmiyor'))],[t('Arc’taki arz'),supplied],[t('Sahip'),counters.loading&&!count&&many==null?'…':whole(many)],[t('Transfer'),counters.loading&&!count?'…':whole(count?.transfers_count)]]}/>
     <div className="en-core"><div>
       {!nft&&<Concentration shares={shares} names={names} holders={Number(many)} whole_={!!holders.data&&!holders.data.nextCursor}/>}

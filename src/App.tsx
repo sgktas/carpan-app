@@ -1,7 +1,8 @@
 /* carpan-localized */
 import { useI18n } from './i18n/index';
 import React, { Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { contractRedirect } from './entity-routes';
 import { AuthContext, useAuthProvider } from './hooks/useAuth';
 import { Layout } from './components/Layout';
 import { CarpanFooter } from './components/CarpanFooter';
@@ -44,7 +45,6 @@ const CollectionPaymentPage = pageLazy(() => import('./pages/CollectionsPage').t
 const ArcRadarPage = pageLazy(() => import('./pages/ArcRadarPage').then(m => ({ default: m.ArcRadarPage })));
 const TransactionPage = pageLazy(() => import('./pages/EntityPages').then(m => ({ default: m.TransactionPage })));
 const BlockPage = pageLazy(() => import('./pages/EntityPages').then(m => ({ default: m.BlockPage })));
-const ArcContractPage = pageLazy(() => import('./pages/ArcContractPage').then(m => ({ default: m.ArcContractPage })));
 const AddressPage = pageLazy(() => import('./pages/EntityPages').then(m => ({ default: m.AddressPage })));
 
 const EcosystemPage = pageLazy(() => import('./pages/EcosystemPage').then(m => ({ default: m.EcosystemPage })));
@@ -55,6 +55,12 @@ function TerminalEntryRoute() {
   React.useEffect(() => { rememberReferralIntent(referral); }, [referral?.projectId, referral?.linkId]);
   const target = entryRedirect(location.search, location.hash, Boolean(user));
   return target ? <Navigate to={target} replace /> : <ArcRadarPage />;
+}
+
+/** Contracts share the page of every other address. */
+function ContractRedirect(){
+  const {address=''}=useParams(),{search,hash}=useLocation();
+  return <Navigate to={contractRedirect(address,search,hash)} replace/>;
 }
 
 function LegacyAccountRoute(){
@@ -106,7 +112,7 @@ export default function App() {
           <Route path="/arc/addresses/:address" element={<AddressPage />} />
           <Route path="/arc/tx/:hash" element={<TransactionPage />} />
           <Route path="/arc/blocks/:block" element={<BlockPage />} />
-          <Route path="/arc/contracts/:address" element={<ArcContractPage />} />
+          <Route path="/arc/contracts/:address" element={<ContractRedirect />} />
           <Route path="/arc/tools" element={<ArcToolsPage />} />
           <Route path="/bridge" element={<BridgePage />} />
           <Route path="/finance" element={<FinancePage />} />

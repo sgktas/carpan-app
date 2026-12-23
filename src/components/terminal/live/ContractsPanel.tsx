@@ -1,6 +1,7 @@
 import {useState,type KeyboardEvent} from 'react';
 import {Link} from 'react-router-dom';
 import {t,getLocale} from '../../../i18n/index';
+import {addressUrl} from '../../../entity-routes';
 import type {ArcDeployment,ArcVerifiedContract} from '../../../types';
 import {shortAddress} from '../../../tx-sentence';
 
@@ -24,7 +25,7 @@ export function ContractsPanel({deployments,verified,deploymentLoading,deploymen
     <div className="tl-scroll" role="tabpanel" id="tl-contracts-list" aria-labelledby={`tl-contracts-${view}`}>
       {error&&<p className="tl-note is-bad" role="status">{error}</p>}
       {fresh&&lagBlocks>0&&<p className="tl-note">{t('Kontrat indeksi {0} blok geride.',[lagBlocks.toLocaleString(getLocale())])}</p>}
-      {rows.length?<ul className="tl-mini">{rows.map(({address,title,time,note,end})=><li key={address}><Link to={`/arc/contracts/${address}`}><span className="tl-link-text tl-cut">{title}</span><time>{time}</time><small>{note}</small><small>{end}</small></Link></li>)}</ul>
+      {rows.length?<ul className="tl-mini">{rows.map(({address,title,time,note,end})=><li key={address}><Link to={addressUrl(address)}><span className="tl-link-text tl-cut">{title}</span><time>{time}</time><small>{note}</small><small>{end}</small></Link></li>)}</ul>
         :!error&&<p className="tl-none">{loading?t('Yükleniyor…'):t('Kayıt yok.')}</p>}
     </div>
   </section>;

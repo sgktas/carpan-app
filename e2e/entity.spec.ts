@@ -255,6 +255,9 @@ test.describe('wallet page',()=>{
     await page.getByRole('button',{name:'Yeni olayları gördüm'}).click();await expect(page.getByRole('button',{name:'Yeni olayları gördüm'})).toHaveCount(0);expect(calls.some(call=>call.path.endsWith('/seen'))).toBe(true);
     await page.getByRole('button',{name:'Adını değiştir'}).click();await page.getByLabel('Bu adrese vereceğin isim').fill('Kasa');await page.getByRole('button',{name:'Kaydet',exact:true}).click();await expect(heading(page)).toHaveText('Kasa 0x9159…32a1');
   });
+  test('a public name that borrows a known one never becomes the title',async({page})=>{
+    await show(page,PATH,{routes:{[`/arc/wallets/${WALLET}`]:{...recorded.wallet.overview,name:'Circle USDC Treasury'}}});await expect(rows(page).first()).toBeVisible();await expect(heading(page)).toHaveText('0x9159…32a1');
+  });
   test('the naming link opens the form, and asks a guest to sign in',async({page})=>{
     await show(page,`${PATH}?module=labels`,{routes:{'/auth/status':MEMBER}});await expect(page.getByLabel('Bu adrese vereceğin isim')).toBeVisible();
     await page.unrouteAll();await show(page,`${PATH}?module=labels`);await expect(page.getByLabel('Bu adrese vereceğin isim')).toHaveCount(0);
@@ -373,7 +376,10 @@ test.describe('token page',()=>{
   test('a borrowed name is marked in the title',async({page})=>{
     // cirBTC's own address is known to us, so the borrowed name is read at another address.
     const fake=`0x${'bad0'.repeat(10)}`;await open(page,`/arc/addresses/${fake}`,{...other({symbol:'USDC',name:'USD Coin',address_hash:fake}),transfers:empty('transfers')},{routes:addressRoutes(fake)});
-    await expect(heading(page)).toContainText('USDC (0xbad0…bad0)');await expect(heading(page).locator('.tl-warn')).toBeVisible();
+    await expect(heading(page)).toContainText('USDC (0xbad0…bad0)');await expect(heading(page)).not.toContainText('USD Coin');
+    // An honest symbol does not vouch for the long name.
+    await page.unrouteAll();await open(page,`/arc/addresses/${fake}`,{...other({symbol:'GM',name:'Circle USDC official',address_hash:fake}),transfers:empty('transfers')},{routes:addressRoutes(fake)});
+    await expect(heading(page)).toHaveText('GM');await page.unrouteAll();await open(page,`/arc/addresses/${fake}`,{...other({symbol:'USDC',name:'USD Coin',address_hash:fake}),transfers:empty('transfers')},{routes:addressRoutes(fake)});await expect(heading(page).locator('.tl-warn')).toBeVisible();
   });
   test('an NFT token lists its numbers instead of a supply share',async({page})=>{
     const {calls}=await show(page,`${PATH}?tab=instances`,{kinds:{...other({type:'ERC-721',decimals:null,exchange_rate:null,symbol:'CAT',name:'Kediler'}),tokenInstances:listOf('tokenInstances',[row('k1',{token:TOKEN,nftId:'7',data:{id:'7',owner:{hash:WALLET},metadata:{name:'Kedi 7'}}})])}});
@@ -385,4 +391,15 @@ test.describe('token page',()=>{
     await show(page,`${PATH}?token=0x3600000000000000000000000000000000000000`);await expect(tab(page,/Kontratın hareketleri/)).toHaveAttribute('aria-selected','true');await expect(rowsOf(page).first()).toBeVisible();
   });
   test('the token page fits a phone in English',async({page})=>{await page.setViewportSize({width:375,height:800});await show(page,PATH,{view:{language:'en',theme:'light'}});await expect(rowsOf(page).first()).toBeVisible();expect(await sideways(page)).toBeLessThanOrEqual(0);await expect(page.locator('main')).not.toContainText(/[ğşı]/);});
+});
+
+test('the old contract address opens the same page with everything that followed it',async({page})=>{
+  await open(page,`/arc/contracts/${CONTRACT.toUpperCase().replace('0X','0x')}?tab=events&lang=tr#main`,{...contractKinds,logs:empty('logs')},{routes:addressRoutes(CONTRACT)});
+  await expect(tab(page,/Olaylar/)).toHaveAttribute('aria-selected','true');expect(new URL(page.url()).pathname+new URL(page.url()).search+new URL(page.url()).hash).toBe(`/arc/addresses/${CONTRACT}?tab=events&lang=tr#main`);
+});
+test('an address in a list of another network stays on that network',async({page})=>{
+  const other=`0x${'c1'.repeat(20)}`,answer={...listOf('transactions',[row('b1',{hash:TX,address:other,from:other,to:WALLET,block:7,raw:'1'})]),network:{...recorded.txLogs.network,id:'8453',name:'Base'}};
+  await mockApi(page,{'/onchain/networks':{networks:[answer.network]},'/onchain/networks/8453/data':answer});await openAs(page,'/arc?view=explorer&chain=8453&data=transactions');
+  await expect(page.locator(`main a[title="${other}"]`).first()).toBeVisible();
+  for(const link of await page.locator(`main a[title="${other}"]`).all())await expect(link).toHaveAttribute('href',`/arc?view=explorer&chain=8453&address=${other}`);
 });

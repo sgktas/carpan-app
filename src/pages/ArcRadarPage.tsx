@@ -19,6 +19,7 @@ import {ChainResearch} from '../components/ChainResearch';
 import { useAuth } from '../hooks/useAuth';
 import {useVisiblePolling} from '../hooks/useVisiblePolling';
 import { api } from '../api';
+import { addressUrl } from '../entity-routes';
 import type { ArcDeployment, ArcFollowedContract, ArcIndexerStatus, ArcVerifiedContract } from '../types';
 import './arc-radar.css';
 import './arc-wallet.css';
@@ -234,7 +235,7 @@ export function ArcRadarPage() {
             <button className="arc-radar-refresh" onClick={() => { void loadStatus(); void loadDeployments(search); }} aria-label={t("Akışı yenile")}><RefreshCw size={16}/> {t("Yenile")}</button>
           </div>
           {!!status?.lagBlocks&&<p className="arc-radar-small-note">{t("Kontrat indeksi geçmişi tamamlıyor ·")}{status.lagBlocks.toLocaleString(getLocale())} {translateText("blok geride.")}</p>}<details className="arc-radar-coverage"><summary>{t("Akış kapsamı · doğrudan kontrat dağıtımları")}</summary><p>{t("Fabrika içinde oluşturulan kontratlar bu akışa dahil değildir. Bir dağıtım kaydı, projenin güvenli veya doğrulanmış olduğunu göstermez.")}</p></details>
-          {isEvmAddress(search) && <Link className="arc-radar-address-shortcut" to={`/arc/addresses/${search}`}>
+          {isEvmAddress(search) && <Link className="arc-radar-address-shortcut" to={addressUrl(search)}>
             <span><strong>{t("Bu adresin profilini aç")}</strong><small>{t("İşlemlerini, bağlantılarını ve dağıttığı kontratları incele")}</small></span>
             <ArrowUpRight size={17}/>
           </Link>}
@@ -304,10 +305,10 @@ function DeploymentCard({ deployment, isFollowing, working, onFollow }: {
 }) {
   return <article className="arc-radar-card">
     <div className="arc-radar-card-top"><span className="arc-radar-deploy-tag"><span/>{t("Doğrudan dağıtım")}</span><time>{timeLabel(deployment.deployedAt)}</time></div>
-    <div className="arc-radar-address-row"><Link to={`/arc/contracts/${deployment.contractAddress}`} className="arc-radar-address">{deployment.contractAddress}</Link>
+    <div className="arc-radar-address-row"><Link to={addressUrl(deployment.contractAddress)} className="arc-radar-address">{deployment.contractAddress}</Link>
       <a className="arc-radar-explorer" href={`${EXPLORER}/tx/${deployment.transactionHash}`} target="_blank" rel="noopener noreferrer" aria-label={t("Dağıtım işlemini explorer'da aç")}><ExternalLink size={14}/></a>
     </div>
-    <div className="arc-radar-meta"><span>{t("Dağıtan")}<Link to={`/arc/addresses/${deployment.deployerAddress}`}>{shortAddress(deployment.deployerAddress)}</Link></span>
+    <div className="arc-radar-meta"><span>{t("Dağıtan")}<Link to={addressUrl(deployment.deployerAddress)}>{shortAddress(deployment.deployerAddress)}</Link></span>
       <span>{t("Blok")}{deployment.blockNumber.toLocaleString(getLocale())}</span><span>{deployment.followerCount} {t("takipçi")}</span></div>
     <div className="arc-radar-card-bottom"><a href={`${EXPLORER}/tx/${deployment.transactionHash}`} target="_blank" rel="noopener noreferrer">{t("Dağıtım kaydı")}<ArrowUpRight size={13}/></a>
       <button className={isFollowing ? 'following' : ''} onClick={onFollow} disabled={working}>
@@ -320,14 +321,14 @@ function DeploymentCard({ deployment, isFollowing, working, onFollow }: {
 function VerifiedCard({ item }: { item: ArcVerifiedContract }) {
   return <article className="arc-radar-card">
     <div className="arc-radar-card-top"><span className="arc-radar-deploy-tag"><span/>{t("Kaynak kodu doğrulandı")}</span><time>{timeLabel(item.verifiedAt)}</time></div>
-    <div className="arc-radar-address-row"><Link to={`/arc/contracts/${item.contractAddress}`} className="arc-radar-verified-name">{item.name || shortAddress(item.contractAddress)}</Link>
+    <div className="arc-radar-address-row"><Link to={addressUrl(item.contractAddress)} className="arc-radar-verified-name">{item.name || shortAddress(item.contractAddress)}</Link>
       <a className="arc-radar-explorer" href={`${EXPLORER}/address/${item.contractAddress}?tab=contract`} target="_blank" rel="noopener noreferrer" aria-label={t("Doğrulanmış kodu explorer'da aç")}><ExternalLink size={14}/></a>
     </div>
     <div className="arc-radar-meta"><span>{shortAddress(item.contractAddress)}</span>
       {item.language && <span>{item.language}</span>}
       {item.transactionCount !== null && <span>{item.transactionCount} {t("işlem")}</span>}
       {item.proxyType && <span>Proxy · {item.proxyType}</span>}</div>
-    <div className="arc-radar-card-bottom"><Link to={`/arc/contracts/${item.contractAddress}`}>{t("Kontratı incele")}<ArrowUpRight size={13}/></Link></div>
+    <div className="arc-radar-card-bottom"><Link to={addressUrl(item.contractAddress)}>{t("Kontratı incele")}<ArrowUpRight size={13}/></Link></div>
   </article>;
 }
 
@@ -336,13 +337,13 @@ function FollowingCard({ item, working, onRemove }: {
 }) {
   return <article className="arc-radar-card">
     <div className="arc-radar-card-top"><span className="arc-radar-deploy-tag"><span/>{translateText("Adres takibinde")}</span><time>{translateText("Eklenme")}{timeLabel(item.followedAt)}</time></div>
-    <div className="arc-radar-address-row"><Link to={`/arc/addresses/${item.contractAddress}`} className="arc-radar-address">{item.privateLabel || item.contractAddress}</Link>
+    <div className="arc-radar-address-row"><Link to={addressUrl(item.contractAddress)} className="arc-radar-address">{item.privateLabel || item.contractAddress}</Link>
       <a className="arc-radar-explorer" href={`${EXPLORER}/address/${item.contractAddress}`} target="_blank" rel="noopener noreferrer" aria-label={t("Adresi explorer'da aç")}><ExternalLink size={14}/></a>
     </div>
-    <div className="arc-radar-meta"><span>{item.deployerAddress ? <>{t("Dağıtan")}<Link to={`/arc/addresses/${item.deployerAddress}`}>{shortAddress(item.deployerAddress)}</Link></> : t("Dağıtım geçmişi henüz indekslenmedi")}</span>
+    <div className="arc-radar-meta"><span>{item.deployerAddress ? <>{t("Dağıtan")}<Link to={addressUrl(item.deployerAddress)}>{shortAddress(item.deployerAddress)}</Link></> : t("Dağıtım geçmişi henüz indekslenmedi")}</span>
       {item.latestActivityBlock ? <span className="arc-radar-new-events"><Activity size={13}/>{item.unreadEvents ? t('{0} yeni olay',[item.unreadEvents]) : t('Son olay · blok {0}',[item.latestActivityBlock.toLocaleString(getLocale())])}</span>
         : <span>{t("Yeni zincir olayı bekleniyor")}</span>}</div>
-    <div className="arc-radar-card-bottom"><Link to={`/arc/addresses/${item.contractAddress}`}>{t("Adres profilini aç")}<ArrowUpRight size={13}/></Link>
+    <div className="arc-radar-card-bottom"><Link to={addressUrl(item.contractAddress)}>{t("Adres profilini aç")}<ArrowUpRight size={13}/></Link>
       <button className="remove" onClick={onRemove} disabled={working}>
         {working ? <LoaderCircle size={14}/> : <><Trash2 size={14}/> {t("Takipten çıkar")}</>}
       </button>

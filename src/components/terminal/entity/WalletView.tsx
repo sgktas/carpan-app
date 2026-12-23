@@ -3,6 +3,7 @@ import {useSearchParams} from 'react-router-dom';
 import {ARC_USDC} from '../../../arc-wallet';
 import {partyNames,usdcPeers} from '../../../entity-data';
 import {t} from '../../../i18n/index';
+import {partyName} from '../../../live-history';
 import {shortAddress} from '../../../tx-sentence';
 import {WalletBridgeResearch} from '../../BridgeResearch';
 import {AddressHead,type Subject} from './AddressHead';
@@ -25,7 +26,7 @@ export function WalletView({subject}:{subject:Subject}){
   const known=(value:unknown)=>counters.loading&&!counters.data?'…':whole(value),peers=usdcPeers(items),largest=peers.reduce((most,peer)=>{const sum=peer.incoming+peer.outgoing;return sum>most?sum:most;},0n);
   const only=(peer:string)=>{setFilters(old=>({...old,peer}));setParams(old=>{const next=new URLSearchParams(old);next.delete('tab');return next;},{replace:true});};
   return <>
-    <AddressHead subject={subject} kind={delegate?t('Kod yetkisi vermiş cüzdan'):subject.kind?t('Cüzdan'):t('Adres')} title={read?.name||overview.data?.name||shortAddress(address)} tokens={tokens} flowToken={ARC_USDC}
+    <AddressHead subject={subject} kind={delegate?t('Kod yetkisi vermiş cüzdan'):subject.kind?t('Cüzdan'):t('Adres')} title={read?.name||partyName(address,overview.data)||shortAddress(address)} tokens={tokens} flowToken={ARC_USDC}
       lead={delegate?<>{t('Bu cüzdan, işlemlerini yürütmesi için bir programa yetki vermiş (EIP-7702). Program:')} <AddressLink address={delegate} names={names}/></>:gone?t('Bu adreste henüz işlem yok. Kaynakta kaydı bulunmuyor.'):null}/>
     <Strip facts={[[t('USDC bakiyesi'),balance?usdc(balance.raw,6):overview.loading?'…':usdc(native),balance&&t('blok {0}',[whole(balance.block)])],[t('Gönderdiği işlem'),known(count?.transactions_count)],[t('Token hareketi'),known(count?.token_transfers_count)],[t('Son hareket'),all.loading&&!all.data?'…':shortTime(items[0]?.timestamp)]]}/>
     <div className="en-core"><div>

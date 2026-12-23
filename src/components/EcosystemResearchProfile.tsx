@@ -2,6 +2,7 @@ import {Link} from 'react-router-dom';
 import {ArrowUpRight,ExternalLink,FileText,Layers3,ShieldCheck} from 'lucide-react';
 import {useI18n} from '../i18n';
 import type {EcosystemAsset,EcosystemEntry} from '../ecosystem';
+import {addressUrl} from '../entity-routes';
 import {EcosystemUpcoming,EcosystemProjectNotifications} from './EcosystemUpdates';
 import './ecosystem-research.css';
 
@@ -33,9 +34,9 @@ export function EcosystemResearchProfile({project,assets,saved,ready}:{project:E
      <p className="eco-muted">{s('Inspect the current chain evidence in Terminal, then return to the project’s sources.','Güncel zincir kanıtını Terminal’de incele, ardından proje kaynaklarına dön.')}</p>
      {project.addresses.length?project.addresses.map(a=><article className="eco-address" key={a.address}>
       <div><strong>{a.label}</strong><span>Arc {a.chainId===5042?'Mainnet':'Testnet'}</span><code>{a.address}</code></div>
-      <div>{a.chainId===5042?<><Link className="eco-terminal-link" to={`/arc/contracts/${a.address}`}>Terminal<ArrowUpRight size={14}/></Link><Link to={`/arc?view=flow&address=${a.address}`}>{s('Flow map','Akış haritası')}<ArrowUpRight size={14}/></Link></>:external(`https://explorer.testnet.arc.io/address/${a.address}`,s('Testnet explorer','Testnet gezgini'))}{external(a.sourceUrl,s('Address source','Adres kaynağı'))}</div>
+      <div>{a.chainId===5042?<><Link className="eco-terminal-link" to={addressUrl(a.address)}>Terminal<ArrowUpRight size={14}/></Link><Link to={`/arc?view=flow&address=${a.address}`}>{s('Flow map','Akış haritası')}<ArrowUpRight size={14}/></Link></>:external(`https://explorer.testnet.arc.io/address/${a.address}`,s('Testnet explorer','Testnet gezgini'))}{external(a.sourceUrl,s('Address source','Adres kaynağı'))}</div>
      </article>):<div className="eco-no-contract"><Layers3 size={22}/><div><strong>{s('No sourced Arc contract in this snapshot','Bu incelemede kaynaklı Arc kontratı yok')}</strong><p>{s('The project’s official resources remain available. No contract is inferred from its name or token on another chain.','Projenin resmî kaynakları kullanılabilir. Adından veya başka ağdaki tokenından kontrat çıkarımı yapılmaz.')}</p></div></div>}
-     <div className="eco-profile-assets"><h3>{s('Arc token contracts','Arc token kontratları')}</h3>{tokens.length?<div className="eco-asset-chips">{tokens.map(a=><Link key={a.address} to={`/arc/contracts/${a.address}`}>{a.symbol}<ArrowUpRight size={14}/></Link>)}</div>:<p className="eco-muted">{s('No Arc token contract sourced for this entry. Tokens on other networks are outside this snapshot.','Bu kayıt için kaynaklı Arc token kontratı yok. Diğer ağlardaki tokenlar bu incelemenin kapsamı dışında.')}</p>}<Link className="eco-market-link" to="/ecosystem?view=tokens">{s('Open Arc asset directory','Arc varlık kataloğunu aç')}<ArrowUpRight size={14}/></Link></div>
+     <div className="eco-profile-assets"><h3>{s('Arc token contracts','Arc token kontratları')}</h3>{tokens.length?<div className="eco-asset-chips">{tokens.map(a=><Link key={a.address} to={addressUrl(a.address)}>{a.symbol}<ArrowUpRight size={14}/></Link>)}</div>:<p className="eco-muted">{s('No Arc token contract sourced for this entry. Tokens on other networks are outside this snapshot.','Bu kayıt için kaynaklı Arc token kontratı yok. Diğer ağlardaki tokenlar bu incelemenin kapsamı dışında.')}</p>}<Link className="eco-market-link" to="/ecosystem?view=tokens">{s('Open Arc asset directory','Arc varlık kataloğunu aç')}<ArrowUpRight size={14}/></Link></div>
     </>}
     </section>
     {project.research&&<section className="eco-panel eco-funding-panel" id="development">

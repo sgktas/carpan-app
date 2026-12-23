@@ -249,7 +249,7 @@ test('the most called addresses come from the last hundred transactions and filt
 test('new and verified contracts open their own pages and an index that is behind says so',async({page})=>{
   await openLive(page,{routes:{'/arc/status':{chainId:5042,network:'Arc Mainnet',lastProcessedBlock:1,lastObservedHead:1501,lagBlocks:1500,deploymentCount:1,live:true}}});
   const panel=page.getByRole('region',{name:'Kontratlar'});
-  await expect(panel.getByRole('listitem').first().getByRole('link')).toHaveAttribute('href',/^\/arc\/contracts\/0x[0-9a-f]{40}$/);
+  await expect(panel.getByRole('listitem').first().getByRole('link')).toHaveAttribute('href',/^\/arc\/addresses\/0x[0-9a-f]{40}$/);
   await expect(panel).toContainText('Kontrat indeksi 1.500 blok geride.');await expect(panel.getByRole('link',{name:'Tümü'})).toHaveAttribute('href','/arc?view=contracts');
   await panel.getByRole('tab',{name:'Kodu doğrulananlar'}).click();await expect(panel).toContainText('Storage');await expect(panel.getByRole('link',{name:'Tümü'})).toHaveAttribute('href','/arc?view=verified');
 });
