@@ -182,6 +182,8 @@ async function arcNetworkFallback(chain:string):Promise<ExplorerNetwork>{
  try{const found=(await networkDirectory()).networks.find(n=>n.id===chain);if(found)return found;}catch{/* use the static Arc entry */}
  return {id:'5042',name:'Arc Mainnet',explorer:'https://explorer.arc.io',isTestnet:false,nativeSymbol:'USDC',nativeDecimals:18};
 }
+/** The screen reads the four-byte code only; a deployment's whole code made one answer 194 KB. */
+const light=(row:ExplorerRow):ExplorerRow=>{const {raw_input,decoded_input:_,...data}=row.data;return {...row,data:typeof raw_input==='string'?{...data,raw_input:raw_input.slice(0,10)}:data};};
 const MOVEMENT_WAIT_MS=1500;
 let lastMovements:{movements:LiveSnapshot['movements'];from:number;to:number}|null=null;
 /** Waits briefly; a slow or failing node leaves the last good answer, which names the blocks it covers. */
@@ -226,7 +228,7 @@ export async function liveSnapshot(chain:string,load:typeof explorerData=explore
  const fetchedAt=[...ok.map(r=>Date.parse(r.fetchedAt)),...(spareBlocks||spareTransactions?[Date.parse(spare!.fetchedAt)]:[])].filter(Number.isFinite);
  const blocks=(spareBlocks||pick('blocks')?.items||[]).slice(0,20),transactions=(spareTransactions||pick('transactions')?.items||[]).slice(0,50);
  const onArc=chain==='5042',moved=onArc?await liveMovements([...blocks,...transactions],readMovements):{movements:{},movementBlocks:null};
- return {network:ok[0]?.network||await arcNetworkFallback(chain),blocks,transactions,...moved,methods:onArc?liveMethods(transactions,policy.mode,load):{},stats:pick('stats')?.detail||null,
+ return {network:ok[0]?.network||await arcNetworkFallback(chain),blocks,transactions:transactions.map(light),...moved,methods:onArc?liveMethods(transactions,policy.mode,load):{},stats:pick('stats')?.detail||null,
   fetchedAt:new Date(fetchedAt.length?Math.min(...fetchedAt):Date.now()).toISOString(),source:spareBlocks||spareTransactions?(ok.length?`${ok[0].source} + Alchemy RPC (yedek)`:'Alchemy RPC (yedek)'):ok[0].source,liveMs:ttl,mode:policy.mode,failed};
 }
 // Legacy discovery requests are also restricted to Arc Mainnet; no multichain sweep.

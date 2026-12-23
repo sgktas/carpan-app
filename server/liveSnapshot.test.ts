@@ -144,3 +144,10 @@ test('an unknown method code is asked in the background, once, and only with a h
  answer(result('tx','2026-11-11T10:00:00Z',[],{method:'0x2f139e4f',decoded_input:{method_call:'execute_route(address a, bytes b)'}}));await Bun.sleep(1);
  expect((await liveSnapshot('5042',load)).methods).toEqual({'0x2f139e4f':'execute_route'});
 });
+
+test('the live answer carries the method code of a call, not the whole code of a new contract',async()=>{
+ const sent={...row('t',10),data:{raw_input:'0x60806040'+'ab'.repeat(24_000),decoded_input:{parameters:['x'.repeat(50_000)]},method:null,fee:{value:'1'}}};
+ const snapshot=await liveSnapshot('5042',async(_chain,q)=>result(q.kind,'2026-11-11T10:00:00Z',[q.kind==='transactions'?sent:row('b',10)]));
+ expect(snapshot.transactions[0].data).toEqual({raw_input:'0x60806040',method:null,fee:{value:'1'}});
+ expect(sent.data.raw_input).toHaveLength(48_010);
+});

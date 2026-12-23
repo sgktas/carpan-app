@@ -154,7 +154,7 @@
 .tm .tl .tl-tokens a{font-weight:600;color:var(--tm-ink);text-decoration:none}
 .tm .tl .tl-tokens a:hover{color:var(--tm-ac)}
 .tm .tl .tl-tokens .tv-token{color:#fff}
-.tm :is(.tl-flow li,.tl-flow-head){display:grid;grid-template-columns:84px minmax(0,1fr) minmax(0,1fr);align-items:center;font-size:13px}
+.tm :is(.tl-flow li,.tl-flow-head){display:grid;grid-template-columns:118px minmax(0,1fr) minmax(0,1fr);align-items:center;font-size:13px}
 .tm .tl-flow li{padding:6px 0}
 .tm .tl-flow-head{font-size:12px;color:var(--tm-mu)}
 .tm .tl-flow-head :nth-child(2){padding-right:8px;text-align:right}
