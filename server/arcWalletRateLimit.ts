@@ -2,6 +2,8 @@ import type {NextFunction,Request,Response} from 'express';
 import {AuthRequestLimiter,clientKey} from './authRequestGuard';
 
 const paidResearchRoute=/^\/(?:arc\/(?:wallets\/0x[0-9a-f]{40}(?:\/(?:research|transfers))?|addresses\/0x[0-9a-f]{40}|contracts\/0x[0-9a-f]{40}|verified|transfers)|onchain\/(?:transfers|networks\/\d+\/(?:data|blocks\/[^/]+\/around)))$/i;
+// The neighbours of a block come from the node and cost no credit, so stepping through blocks does not use up the paid reads.
+const nodeRoute=/\/around$/i;
 // Keyless reads behind the live screens. [\s\S] also covers an escaped slash inside the network ID.
 const publicLiveRoute=/^\/(?:onchain\/(?:networks\/[\s\S]+\/live|bridge\/live)|arc\/deployments|ecosystem)$/i;
 const crawler=/\b(?:ahrefsbot|gptbot|googlebot|bingbot|petalbot|bytespider|semrushbot|claudebot|claude-web|ccbot|anthropic-ai|facebookexternalhit|meta-externalagent|amazonbot|applebot|yandexbot|duckduckbot|dotbot|mj12bot|sogou|baiduspider)\b|(?:bot\b|crawler|spider)/i;
@@ -21,7 +23,7 @@ export function createArcWalletReadGuard(options:Options={}){
     res.set('Cache-Control','no-store');
     if(crawler.test(String(req.get('User-Agent')||'').slice(0,1000)))
       return res.status(403).json({error:'Automated crawlers cannot access this research API. Use the public website.',code:'crawler_not_supported'});
-    const result=limiter.consume(`arc-public:${clientKey(req.ip||req.socket.remoteAddress)}`,limit,windowMs,clock());
+    const result=limiter.consume(`${nodeRoute.test(path)?'arc-node':'arc-public'}:${clientKey(req.ip||req.socket.remoteAddress)}`,limit,windowMs,clock());
     if(!result.allowed){
       res.set('Retry-After',String(result.retryAfter));
       return res.status(429).json({error:'Too many wallet research requests. Wait before trying again.',code:'research_rate_limited'});

@@ -46,13 +46,13 @@ export function partyNames(parties:unknown[]):Record<string,string>{
   return {...names,...KNOWN_NAMES};
 }
 
-export type ReadTransaction={tx:LiveTx;/** null while it waits for a block */block:number|null;names:Record<string,string>;burnt:string|null;tip:string|null;/** false = some movements are missing from `tx.movements` */complete:boolean};
+export type ReadTransaction={tx:LiveTx;/** null while it waits for a block */block:number|null;names:Record<string,string>;burnt:string|null;tip:string|null;/** false = `tx.fee` is only the most it may cost */feePaid:boolean;/** false = some movements are missing from `tx.movements` */complete:boolean};
 export function transactionOf(detail:Record<string,unknown>,methods:Record<string,string>={}):ReadTransaction|null{
   const block=whole(detail.block_number),given=Array.isArray(detail.token_transfers)&&block!==null?detail.token_transfers:null,movements=given&&given.flatMap(item=>movementOf(item)||[]);
   const base=toLiveTx({id:'',title:'',address:null,from:addressIn(detail.from),to:addressIn(detail.to),hash:hashIn(detail.hash),token:null,symbol:'',raw:null,decimals:null,nftId:null,block:block??0,timestamp:text(detail.timestamp),status:null,data:detail},{movements:{},covered:[]},methods);
   if(!base)return null;
   return {tx:{...base,movements},block,names:partyNames([detail.from,detail.to,detail.created_contract,...list(given).flatMap(item=>[record(item).from,record(item).to])]),
-    burnt:digits(detail.transaction_burnt_fee),tip:digits(detail.priority_fee),complete:!!given&&movements!.length===given.length&&detail.token_transfers_overflow!==true};
+    burnt:digits(detail.transaction_burnt_fee),tip:digits(detail.priority_fee),feePaid:block!==null&&record(detail.fee).type!=='maximum',complete:!!given&&movements!.length===given.length&&detail.token_transfers_overflow!==true};
 }
 
 export type ReadAddress={kind:'wallet'|'contract'|'token';/** The program a wallet lent its address to. */delegate:string|null;name:string|null;verified:boolean|null;
@@ -68,10 +68,10 @@ export function addressOf(detail:Record<string,unknown>):ReadAddress{
 
 /** Whether a proxy of this kind can be pointed at other code later; null = a kind we do not know. */
 export const canChange=(proxyType:string):boolean|null=>/^(eip1967|eip1822|eip2535|master_copy|comptroller|basic_implementation)/.test(proxyType)?true:/^(eip1167|clone_with_immutable_arguments)$/.test(proxyType)?false:null;
-/** What the loaded calls were for. `null` in place of a method = a plain transfer. */
+/** What the loaded calls were for. In place of a method, `null` is a plain transfer and '' the deployment. */
 export function callSummary(txs:LiveTx[]):{methods:[string|null,number][];failed:number;callers:number;seconds:number|null}{
   const counts=new Map<string|null,number>(),times=txs.flatMap(tx=>{const at=Date.parse(tx.timestamp||'');return Number.isFinite(at)?[at]:[];});
-  for(const tx of txs){const key=tx.method||tx.selector;counts.set(key,(counts.get(key)||0)+1);}
+  for(const tx of txs){const key=tx.method||tx.selector||(tx.to?null:'');counts.set(key,(counts.get(key)||0)+1);}
   return {methods:[...counts].sort((a,b)=>b[1]-a[1]),failed:txs.filter(tx=>tx.ok===false).length,callers:new Set(txs.map(tx=>tx.from)).size,seconds:txs.length>1&&times.length===txs.length?(Math.max(...times)-Math.min(...times))/1000:null};
 }
 
@@ -89,7 +89,8 @@ export function usdcPeers(items:WalletTransfer[],most=5):{address:string;incomin
   const peers=new Map<string,{address:string;incoming:bigint;outgoing:bigint}>();
   for(const item of items){
     if(item.token!==ARC_USDC||item.direction==='self')continue;
-    const address=item.direction==='in'?item.from:item.to,peer=peers.get(address)||{address,incoming:0n,outgoing:0n};
+    const address=item.direction==='in'?item.from:item.to;if(/^0x0{40}$/.test(address))continue;
+    const peer=peers.get(address)||{address,incoming:0n,outgoing:0n};
     if(item.direction==='in')peer.incoming+=BigInt(item.raw);else peer.outgoing+=BigInt(item.raw);peers.set(address,peer);
   }
   return [...peers.values()].sort((a,b)=>{const left=a.incoming+a.outgoing,right=b.incoming+b.outgoing;return right>left?1:right<left?-1:0;}).slice(0,most);

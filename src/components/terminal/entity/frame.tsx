@@ -57,6 +57,14 @@ export function SourceLine({source,fetchedAt,failed}:{source?:string;fetchedAt?:
   const name=(source||'').split(' · ')[0]||'Arc';
   return <p className={`en-source${isStored(source)||failed?' is-old':''}`}>{isStored(source)?t('Kaynak yanıt vermiyor. {0} tarihli kayıtlı veri gösteriliyor.',[fullTime(fetchedAt)]):failed?t('Yenilenemedi. {0} tarihli okuma gösteriliyor.',[fullTime(fetchedAt)]):t('Kaynak: {0}, {1} okundu.',[name,fullTime(fetchedAt)])}</p>;
 }
+type Told={data:unknown;error:ApiError|null;retry():void};
+/** Numbers under a title that are old or could not be read say so; a dash alone would look like "there is none". */
+export const ReadNotes=({reads}:{reads:([what:string,read:Told]|null|false)[]})=><>{reads.map(entry=>{
+  if(!entry)return null;
+  const [what,{data,error,retry}]=entry,{source,fetchedAt}=(data||{}) as {source?:string;fetchedAt?:string};
+  if(data?!error&&!isStored(source):!error||error.status===404)return null;
+  return <p className="tl-note" role="status" key={what}>{data?t('{0}: kaynak yanıt vermiyor, {1} tarihli okuma gösteriliyor.',[what,fullTime(fetchedAt)]):t('{0} şu anda okunamadı. Bu, kayıt olmadığı anlamına gelmez.',[what])}{error&&<> <button type="button" onClick={retry}>{t('Yeniden dene')}</button></>}</p>;
+})}</>;
 export const RefreshButton=({onClick,busy}:{onClick():void;busy?:boolean})=><button type="button" className="tl-button en-refresh" disabled={busy} onClick={onClick}><RefreshCw size={15} aria-hidden="true"/>{t('Yenile')}</button>;
 export function RawRecord({value}:{value:unknown}){
   const text=JSON.stringify(value,null,2)||'';

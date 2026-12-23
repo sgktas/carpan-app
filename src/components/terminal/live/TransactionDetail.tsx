@@ -2,7 +2,7 @@ import {useState,type ReactNode} from 'react';
 import {ArrowRight} from 'lucide-react';
 import {t,getLocale} from '../../../i18n/index';
 import type {LiveTx} from '../../../chain-explorer';
-import {amountText,describeTransaction,movementText} from '../../../tx-sentence';
+import {amountText,describeTransaction,movementText,plainCall} from '../../../tx-sentence';
 import {AddressActions} from './AddressActions';
 import type {Watching} from '../AddressTools';
 import {NameWarning,SentenceText,Who} from './SentenceText';
@@ -22,7 +22,7 @@ export function TransactionDetail({tx,names,watching}:{tx:LiveTx;names:Record<st
       {line(t('İşlem no'),tx.hash,'is-wide')}
       {line(t('Durum'),tx.ok===null?t('Durum bilinmiyor'):tx.ok?t('Başarılı'):<span className="tl-bad">{t('Başarısız')}</span>)}
       {tx.ok===false&&line(t('Hata nedeni'),<span className="tl-bad">{reason}</span>)}
-      {line(t('Yöntem'),<>{tx.method||tx.selector||t('Düz transfer')}{tx.method&&tx.selector&&tx.method!==tx.selector?` (${tx.selector})`:''}{(tx.method||tx.selector||'').startsWith('0x')?`, ${t('adı bilinmiyor')}`:''}</>)}
+      {line(t('Yöntem'),<>{tx.method||tx.selector||t(plainCall(tx))}{tx.method&&tx.selector&&tx.method!==tx.selector?` (${tx.selector})`:''}{(tx.method||tx.selector||'').startsWith('0x')?`, ${t('adı bilinmiyor')}`:''}</>)}
       {line(t('Gönderen'),<>{names[tx.from]?`${names[tx.from]} `:''}{tx.from}</>)}
       {line(t('Hedef'),target?<>{names[target]?`${names[target]} `:''}{target}</>:'—')}
       {line(t('Blok'),tx.position===null?whole(tx.block):t('{0}, sıra {1}',[whole(tx.block),tx.position]))}

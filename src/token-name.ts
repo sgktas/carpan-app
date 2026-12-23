@@ -2,7 +2,7 @@ import {ARC_ASSETS} from './arc-asset-transfers';
 
 const KNOWN=new Map<string,string>([['0x3600000000000000000000000000000000000000','usdc'],...ARC_ASSETS.map(asset=>[asset.address,asset.symbol.toLowerCase()] as [string,string])]);
 /** Letters and signs that pass for the ones used in the known names; i, l and 1 count as one letter. */
-const LOOKALIKE:Record<string,string>={'с':'c','ϲ':'c','¢':'c','₵':'c','ѕ':'s','$':'s','е':'e','ε':'e','€':'e','в':'b','β':'b','₿':'b','т':'t','τ':'t','₮':'t','і':'i','ι':'i','ı':'i','l':'i','1':'i','|':'i','ԁ':'d','г':'r','υ':'u','0':'o'};
+const LOOKALIKE:Record<string,string>={'с':'c','ϲ':'c','¢':'c','₵':'c','ѕ':'s','$':'s','е':'e','ε':'e','€':'e','в':'b','β':'b','₿':'b','т':'t','τ':'t','₮':'t','і':'i','ι':'i','ı':'i','l':'i','1':'i','|':'i','ԁ':'d','г':'r','υ':'u','0':'o','5':'s','v':'u'};
 const skeleton=(symbol:string)=>[...symbol.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{C}\s._-]/gu,'')].map(letter=>LOOKALIKE[letter]||letter);
 const NAMES=[...KNOWN.values(),'USD Coin','Euro Coin','Circle Wrapped Bitcoin'].map(skeleton);
 /** A sign we cannot read may stand for any letter, as long as at least half of the name is spelled out. */

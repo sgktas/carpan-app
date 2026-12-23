@@ -3,7 +3,7 @@ import {CircleCheck,CircleHelp,CircleX,X} from 'lucide-react';
 import {t,getLocale} from '../../../i18n/index';
 import type {LiveTx} from '../../../chain-explorer';
 import {matchesSearch} from '../../../live-search';
-import {amountText,describeTransaction,groupRepeats,groupSentence} from '../../../tx-sentence';
+import {amountText,describeTransaction,groupRepeats,groupSentence,plainCall} from '../../../tx-sentence';
 import type {Watching} from '../AddressTools';
 import {SentenceText} from './SentenceText';
 import {TransactionDetail} from './TransactionDetail';
@@ -32,7 +32,7 @@ export function TransactionTable({txs,names:known,query,grouped,fixed,watching,o
   useLayoutEffect(()=>{if(!toTop.current)return;toTop.current=false;if(top.current&&top.current.getBoundingClientRect().top<0)top.current.scrollIntoView({block:'start'});});
   const cells=(tx:LiveTx,what:ReactNode,fee:string|null)=>{const [label,Icon]=RESULT[`${tx.ok}`];return <>
     <span className="tl-st"><Icon size={16} role="img" aria-label={t(label)}/></span><time className="tl-t">{clock(tx.timestamp)}</time><span className="tl-w">{what}</span>
-    <span className="tl-a"><span className="tl-tag" title={(tx.method||tx.selector||'').startsWith('0x')?t('Bu yöntemin adı yayımlanmamış'):undefined}>{tx.method||tx.selector||t('Düz transfer')}</span></span>
+    <span className="tl-a"><span className="tl-tag" title={(tx.method||tx.selector||'').startsWith('0x')?t('Bu yöntemin adı yayımlanmamış'):undefined}>{tx.method||tx.selector||t(plainCall(tx))}</span></span>
     <span className="tl-k">{tx.block.toLocaleString(getLocale())}</span><span className="tl-e">{feeText(fee)}</span></>;};
   const single=(tx:LiveTx,what:ReactNode,kind='')=><Fragment key={tx.hash}>
     <button type="button" className={`tl-row tl-tx${tx.ok===false?' is-failed':''}${kind}`} data-hash={tx.hash} aria-expanded={open===tx.hash} onClick={()=>setOpen(open===tx.hash?null:tx.hash)}>{cells(tx,what,tx.fee)}</button>

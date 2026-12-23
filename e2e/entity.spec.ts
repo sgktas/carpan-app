@@ -6,6 +6,7 @@ const tx=recorded.tx.detail,SENDER=String(tx.from.hash).toLowerCase(),TX_KINDS:K
 async function open(page:Page,path:string,kinds:Kinds,{routes={} as Record<string,Answer>,view={} as Parameters<typeof openAs>[2]}={}){
   const mock=await mockApi(page,{...dataRoute(kinds),...routes});await openAs(page,path,view);return mock;
 }
+const first=MEMBER,OTHER_MEMBER={...MEMBER,user:{...MEMBER.user,id:'ikinci'}} as typeof MEMBER;
 const heading=(page:Page)=>page.getByRole('heading',{level:1}),tab=(page:Page,name:string|RegExp)=>page.getByRole('tab',{name}),strip=(page:Page)=>page.locator('.en-strip');
 const sideways=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
 
@@ -36,9 +37,11 @@ test.describe('transaction page',()=>{
   });
 
   test('arrow keys move between the sections',async({page})=>{
-    await open(page,`/arc/tx/${TX}`,TX_KINDS);
-    await tab(page,/Token hareketleri/).focus();await page.keyboard.press('ArrowRight');
-    await expect(tab(page,/İç çağrılar/)).toBeFocused();await expect(page.locator('#en-panel .en-row')).toHaveCount(recorded.txInternals.items.length);
+    const {calls}=await open(page,`/arc/tx/${TX}`,TX_KINDS);
+    await tab(page,/Token hareketleri/).focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await expect(tab(page,/Olaylar/)).toBeFocused();
+    // Walking past a section reads nothing.
+    expect(kindsAsked(calls)).toEqual(['tx']);await expect(tab(page,/Token hareketleri/)).toHaveAttribute('aria-selected','true');
+    await page.keyboard.press('ArrowLeft');await page.keyboard.press('Enter');await expect(tab(page,/İç çağrılar/)).toBeFocused();await expect(page.locator('#en-panel .en-row')).toHaveCount(recorded.txInternals.items.length);expect(kindsAsked(calls)).toEqual(['tx','txInternals']);
   });
 
   test('a failed transaction says why and what it cost, and claims no movement it did not read',async({page})=>{
@@ -66,6 +69,16 @@ test.describe('transaction page',()=>{
     await open(page,`/arc/tx/${TX}`,{tx:answerOf('tx',{...tx,block_number:null,status:null,result:'pending',timestamp:null,fee:{value:null},gas_used:null,position:null,token_transfers:[]})});
     await expect(page.locator('.en-kind')).toContainText('Bekliyor');await expect(page.locator('.en-ledger,.en-fail')).toHaveCount(0);
     await expect(strip(page)).toContainText('Henüz bloğa girmedi');
+  });
+  test('an amount that did not move and a fee that is not final are not told as paid',async({page})=>{
+    await open(page,`/arc/tx/${FAILED}`,{tx:answerOf('tx',{...recorded.txFail.detail,value:'100000000000000000000'})});
+    await expect(strip(page)).toContainText('Gönderilmek istenen tutar');await expect(strip(page)).toContainText('el değiştirmedi');await expect(strip(page)).not.toContainText('Gönderilen tutar');
+    await page.unrouteAll();await open(page,`/arc/tx/${TX}`,{tx:answerOf('tx',{...tx,block_number:null,status:null,result:'pending',value:'1000000000000000000',fee:{type:'maximum',value:'9365000000000000'},token_transfers:[]})});
+    await expect(strip(page)).toContainText('En çok ödenecek ücret');await expect(strip(page)).toContainText('İşlemdeki tutar');await expect(page.locator('main')).not.toContainText('Ödenen');
+  });
+  test('a deployment has no method',async({page})=>{
+    await open(page,`/arc/tx/${TX}`,{tx:answerOf('tx',{...tx,to:null,created_contract:{hash:CONTRACT},method:null,raw_input:'0x6080604052348015',token_transfers:[]})});
+    await expect(strip(page)).toContainText('Kontrat kurulumu');await expect(strip(page)).not.toContainText('0x60806040');
   });
 
   test('a mistyped number is answered without a read',async({page})=>{
@@ -99,7 +112,7 @@ test.describe('transaction page',()=>{
     const rows=page.locator('#en-panel .en-row');
     await expect(rows.first().locator('.tl-warn').first()).toBeVisible();await expect(rows.first().locator('.en-value .en-token')).toHaveAttribute('href',`/arc/addresses/${token.address_hash}`);
     // Without its address a token cannot be told from a copy, so its name is not repeated.
-    await expect(rows.nth(1).locator('.en-value')).toHaveText('5000000');
+    await expect(rows.nth(1).locator('.en-value')).toHaveText('Sonra: 5000000');
   });
   test('state changes and the call trace show what the source gives and a dash for the rest',async({page})=>{
     const state=listOf('txState',[row('s1',{address:SENDER,data:{type:'coin',balance_before:'5000000000000000000',balance_after:'4000000000000000000'}}),row('s2',{address:SENDER,data:{}})]);
@@ -204,6 +217,9 @@ test.describe('wallet page',()=>{
     await form.getByLabel('Karşı adres').fill(PEER.toUpperCase().replace('0X','0x'));await form.getByLabel('İlk gün').fill('2026-12-01');await form.getByRole('button',{name:'Uygula'}).click();
     await expect(page.locator('#en-panel')).toContainText('Taranan kayıtlarda yok');
     expect(Object.fromEntries(asked.at(-1)!)).toMatchObject({token:USDC,minimum:'1234.567891',peer:PEER,from:'2026-12-01',direction:'all'});
+    await expect(page.getByRole('button',{name:'Süzgeç'})).toBeFocused();
+    // A direction does not throw away what is being typed.
+    await form.getByLabel('Son gün').fill('2026-12-05');await page.getByRole('button',{name:'Giriş',exact:true}).click();await expect(form.getByLabel('Son gün')).toHaveValue('2026-12-05');await page.getByRole('button',{name:'Hepsi'}).click();
     await expect(least).toHaveValue('1.234,567891');expect(await box(page,'En çok kiminle').innerText()).toBe(partners);
     await page.getByRole('button',{name:'Temizle'}).click();await expect(rows(page)).toHaveCount(items.length);
     await page.getByRole('button',{name:'Çıkış'}).click();await expect.poll(()=>asked.at(-1)!.get('direction')).toBe('out');
@@ -213,14 +229,15 @@ test.describe('wallet page',()=>{
     await show(page,`${PATH}?token=${eurc}&tab=assets`,{routes:route});
     await expect(rows(page).first()).toContainText('USDC');
     await box(page,'En çok kiminle').getByRole('button',{name:/Yalnız bunu göster/}).first().click();
-    await expect(tab(page,/Hareketler/)).toHaveAttribute('aria-selected','true');
+    await expect(tab(page,/Hareketler/)).toHaveAttribute('aria-selected','true');await expect(tab(page,/Hareketler/)).toBeFocused();
+    await expect(box(page,'En çok kiminle').getByRole('button',{name:/Yalnız bunu göster/}).first()).toHaveAttribute('aria-pressed','true');
     await expect.poll(()=>asked.at(-1)!.get('peer')).toMatch(/^0x[0-9a-f]{40}$/);expect(asked.at(-1)!.get('token')).toBe(eurc);
   });
 
   test('a wallet that lent its address to a program is still a wallet and names the program',async({page})=>{
     const overview={...recorded.delegated.overview,accountType:'delegated_wallet',delegationAddress:CONTRACT};
     await open(page,`/arc/addresses/${DELEGATED}`,lentKinds,{routes:addressRoutes(DELEGATED,{[`/arc/wallets/${DELEGATED}`]:overview})});
-    await expect(page.locator('.en-kind')).toHaveText('Kod yetkisi vermiş cüzdan');await expect(page.locator('.en-lead').getByRole('link')).toHaveAttribute('href',`/arc/addresses/${CONTRACT}`);
+    await expect(page.locator('.en-kind')).toHaveText('Kod yetkisi vermiş cüzdan');await expect(heading(page)).not.toContainText('DeleGator');await expect(page.locator('.en-lead').getByRole('link')).toHaveAttribute('href',`/arc/addresses/${CONTRACT}`);
     await expect(tab(page,/Hareketler/)).toBeVisible();
   });
   test('an address without records still shows what the node knows',async({page})=>{
@@ -236,10 +253,10 @@ test.describe('wallet page',()=>{
   test('the balance is read with the arrow keys, by day, or as a table',async({page})=>{
     const {calls}=await show(page,PATH,{kinds:{...walletKinds,balanceByDay:listOf('balanceByDay',[row('d1',{raw:'2000000000000000000',timestamp:'2026-12-20'}),row('d2',{raw:'3500000000000000000',timestamp:'2026-12-21'})])}});
     const chart=page.getByRole('slider');await expect(chart).toHaveAttribute('aria-valuetext',/5,71833 USDC/);
-    await chart.focus();await page.keyboard.press('Home');await expect(chart).toHaveAttribute('aria-valuetext',/121,843381 USDC/);await page.keyboard.press('ArrowRight');await expect(chart).toHaveAttribute('aria-valuetext',/107,081927 USDC/);
+    await chart.focus();await page.keyboard.press('Home');await expect(chart).toHaveAttribute('aria-valuetext',/121,843381 USDC/);await page.keyboard.press('ArrowRight');await expect(chart).toHaveAttribute('aria-valuetext',/107,081927 USDC/);await expect(page.getByRole('button',{name:'24 saat'})).toBeVisible();
     await page.getByText('Tablo olarak göster').click();await expect(page.locator('.en-table tbody tr')).toHaveCount(50);
     expect(kindsAsked(calls)).not.toContain('balanceByDay');
-    await page.getByRole('button',{name:'Günlük'}).click();await expect(chart).toHaveAttribute('aria-valuetext',/3,5 USDC/);
+    await page.getByRole('button',{name:'Günlük'}).click();await expect(chart).toHaveAttribute('aria-valuetext','21 Aralık 2026: 3,5 USDC');await expect(page.getByRole('button',{name:'24 saat'})).toHaveCount(0);
   });
   test('without a balance history the hourly readings are drawn; one reading is not a chart',async({page})=>{
     const overview=recorded.wallet.overview,two={...overview,snapshots:[{raw:'1000000',block:1,timestamp:'2026-12-22T10:00:00.000Z'},...overview.snapshots]};
@@ -252,8 +269,49 @@ test.describe('wallet page',()=>{
     const {calls}=await show(page,PATH,{routes:{'/auth/status':MEMBER,[`/arc/wallets/${WALLET}/label`]:{label:'Hazinem'},[`PUT /arc/wallets/${WALLET}/label`]:(call:Call)=>({label:(call.body as {label:string}).label}),'/arc/following':followed(WALLET,{unreadEvents:3,lastSeenBlock:5,latestActivityBlock:9}),[`POST /arc/following/${WALLET}/seen`]:{ok:true}}});
     await expect(heading(page)).toHaveText('Hazinem 0x9159…32a1');await expect(page.getByRole('button',{name:'İzleniyor'})).toBeVisible();
     expect(calls.some(call=>call.path.endsWith('/seen'))).toBe(false);
-    await page.getByRole('button',{name:'Yeni olayları gördüm'}).click();await expect(page.getByRole('button',{name:'Yeni olayları gördüm'})).toHaveCount(0);expect(calls.some(call=>call.path.endsWith('/seen'))).toBe(true);
+    await page.getByRole('button',{name:'Yenileri gördüm'}).click();await expect(page.getByRole('button',{name:'Yenileri gördüm'})).toHaveCount(0);expect(calls.some(call=>call.path.endsWith('/seen'))).toBe(true);
     await page.getByRole('button',{name:'Adını değiştir'}).click();await page.getByLabel('Bu adrese vereceğin isim').fill('Kasa');await page.getByRole('button',{name:'Kaydet',exact:true}).click();await expect(heading(page)).toHaveText('Kasa 0x9159…32a1');
+  });
+  test('what came since your last look is marked in the lists',async({page})=>{
+    const at=(index:number)=>items[index].block,seen=at(1);
+    await show(page,PATH,{routes:{'/auth/status':MEMBER,'/arc/following':followed(WALLET,{unreadEvents:1,lastSeenBlock:seen,latestActivityBlock:at(0)}),[HISTORY]:history({items:[{...items[0],block:seen+1},items[1]]})}});
+    await expect(page.locator('.tl-note')).toContainText('1 yeni işlem');await expect(rows(page).nth(0).locator('.en-new')).toHaveText('yeni');await expect(rows(page).nth(1).locator('.en-new')).toHaveCount(0);
+  });
+  test('a name given in one account is not shown to the next one',async({page})=>{
+    let user=first;await show(page,PATH,{routes:{'/auth/status':()=>user,[`/arc/wallets/${WALLET}/label`]:()=>({label:user===first?'':'İkincinin adı'}),[`PUT /arc/wallets/${WALLET}/label`]:{label:'Ahmet borç'}}});
+    await page.getByRole('button',{name:'Ad ver'}).click();await page.getByLabel('Bu adrese vereceğin isim').fill('Ahmet borç');await page.getByRole('button',{name:'Kaydet',exact:true}).click();await expect(heading(page)).toContainText('Ahmet borç');
+    user=OTHER_MEMBER;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(heading(page)).toContainText('İkincinin adı');await expect(heading(page)).not.toContainText('Ahmet');
+  });
+  test('a shared reading of a few minutes is not an outage, and a real one is',async({page})=>{
+    let answer=history({stale:true,source:'Blockscout PRO'});await show(page,PATH,{routes:{[HISTORY]:()=>answer}});
+    await expect(page.locator('#en-panel .en-source')).toContainText('Kaynak: Blockscout PRO');
+    answer=history({stale:true,source:'Blockscout PRO · kayıtlı veri (kaynak hatası)'});await page.getByRole('button',{name:'Yenile'}).click();await expect(page.locator('#en-panel .en-source')).toContainText('Kaynak yanıt vermiyor');
+  });
+  test('after a failed refresh the older rows can still be added',async({page})=>{
+    let down=false;await show(page,PATH,{routes:{[HISTORY]:(call:Call)=>call.path.includes('cursor=c')?history({items:[{...items[0],id:'older'}],nextCursor:null}):down?new Refusal(503,'x'):history({items:items.slice(0,2),nextCursor:'c'})}});
+    await expect(rows(page)).toHaveCount(2);down=true;await page.getByRole('button',{name:'Yenile'}).click();await expect(page.locator('#en-panel .en-source')).toContainText('Yenilenemedi');
+    await page.getByRole('button',{name:'Daha eskiler'}).click();await expect(rows(page)).toHaveCount(3);
+  });
+  test('a refresh keeps the page of an address without a record, and what was typed in it',async({page})=>{
+    let wait:Promise<void>=Promise.resolve(),go=()=>{};
+    await show(page,PATH,{kinds:{...walletKinds,address:async()=>{await wait;return new Refusal(404,'x');}}});await expect(rows(page)).toHaveCount(items.length);
+    await page.getByRole('button',{name:'Süzgeç'}).click();await page.getByLabel('Karşı adres').fill('0x77');wait=new Promise(resolve=>{go=resolve;});await page.getByRole('button',{name:'Yenile'}).click();
+    await expect(page.getByLabel('Karşı adres')).toHaveValue('0x77');await expect(strip(page)).toContainText('5,71833 USDC');go();await expect(page.locator('.en-lead')).toContainText('henüz işlem yok');await expect(page.getByLabel('Karşı adres')).toHaveValue('0x77');
+  });
+  test('our own read waits for the explorer record on a refresh too',async({page})=>{
+    const order:string[]=[];await show(page,PATH,{kinds:{...walletKinds,address:async()=>{order.push('record');await new Promise(resolve=>setTimeout(resolve,150));order.push('answered');return walletKinds.address;}},routes:{[`/arc/wallets/${WALLET}`]:()=>{order.push('own');return recorded.wallet.overview;}}});
+    await expect(strip(page)).toContainText('5,71833 USDC');order.length=0;await page.getByRole('button',{name:'Yenile'}).click();await expect.poll(()=>order).toEqual(['record','answered','own']);
+  });
+  test('numbers that could not be read say so instead of a bare dash',async({page})=>{
+    await show(page,PATH,{kinds:{...walletKinds,counters:new Refusal(503,'x')},routes:{[`/arc/wallets/${WALLET}`]:{...recorded.wallet.overview,balance:null}}});
+    await expect(page.locator('.tl-note')).toContainText('İşlem sayıları şu anda okunamadı');await expect(strip(page)).toContainText('kaynağın kaydı');
+    await page.unrouteAll();await show(page,PATH,{kinds:{...walletKinds,counters:{...recorded.wallet.counters,source:'Blockscout PRO · kayıtlı veri (kaynak hatası)'}}});await expect(page.locator('.tl-note')).toContainText('İşlem sayıları: kaynak yanıt vermiyor');
+  });
+  test('a mint comes from no one, and a token without decimals has no amount',async({page})=>{
+    const mint={...items[0],id:'mint',from:`0x${'0'.repeat(40)}`,to:WALLET,direction:'in'},asset=recorded.wallet.balances.items[1];
+    await show(page,PATH,{kinds:{...walletKinds,balances:listOf('balances',[{...asset,raw:'5000000000000000000',data:{...asset.data,token:{...asset.data.token,decimals:null}}}])},routes:{[HISTORY]:history({items:[mint]})}});
+    await expect(rows(page).first()).toContainText('Yeni basım');await expect(box(page,'En çok kiminle')).toHaveCount(0);
+    await tab(page,/Varlıklar/).click();await expect(rows(page).first().locator('.en-value')).toContainText('ondalığı bilinmiyor');await expect(rows(page).first()).not.toContainText('5.000.000');
   });
   test('a public name that borrows a known one never becomes the title',async({page})=>{
     await show(page,PATH,{routes:{[`/arc/wallets/${WALLET}`]:{...recorded.wallet.overview,name:'Circle USDC Treasury'}}});await expect(rows(page).first()).toBeVisible();await expect(heading(page)).toHaveText('0x9159…32a1');
@@ -347,9 +405,20 @@ test.describe('contract page',()=>{
   });
   test('an address the explorer is silent about is still told as a contract',async({page})=>{
     await show(page,PATH,{kinds:{transactions:recorded.contract.transactions},routes:{[`/arc/wallets/${CONTRACT}`]:{...recorded.wallet.overview,address:CONTRACT,isContract:true,accountType:'contract'}}});
-    await expect(page.locator('.en-kind')).toHaveText('Kontrat');await expect(rowsOf(page)).toHaveCount(calls_.length);
+    await expect(page.locator('.en-kind')).toHaveText('Kontrat');await expect(rowsOf(page)).toHaveCount(calls_.length);await expect(boxOf(page,'Künye')).toContainText('5,71833 USDC');
   });
-  test('the contract page fits a phone',async({page})=>{await page.setViewportSize({width:375,height:800});await show(page);await expect(rowsOf(page)).toHaveCount(calls_.length);expect(await sideways(page)).toBeLessThanOrEqual(0);});
+  test('the lists keep room for the addresses at every width',async({page})=>{
+    await show(page);await expect(rowsOf(page)).toHaveCount(calls_.length);
+    for(const width of [1440,1200,1181,1100,1024,960,861,800,761]){await page.setViewportSize({width,height:800});
+      const found=await page.locator('#en-panel .en-row').first().evaluate(row=>({room:row.querySelector('.en-main')!.getBoundingClientRect().width,over:row.scrollWidth-row.clientWidth}));expect([width,found.room>=95,found.over<=0]).toEqual([width,true,true]);}
+  });
+  test('the name a contract gives itself is told as such in the code section',async({page})=>{
+    await show(page,`${PATH}?tab=code`,{kinds:{...contractKinds,contract:answerOf('contract',{name:'USDC',optimization_enabled:true,source_code:'contract USDC {}',abi:[]})},view:{language:'en'}});
+    await expect(page.locator('#en-panel')).toContainText('The author of the contract chose this name');await expect(page.locator('#en-panel')).toContainText('On');await expect(page.locator('#en-panel')).not.toContainText('Open');
+  });
+  test('the contract page fits a phone',async({page})=>{await page.setViewportSize({width:375,height:800});await show(page);await expect(rowsOf(page)).toHaveCount(calls_.length);expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // Without column heads a number says what it is, and the time is still there.
+    await expect(rowsOf(page).first().locator('.en-label')).toBeVisible();await expect(rowsOf(page).first().locator('.en-label')).toHaveText('Ücret:');await expect(rowsOf(page).first().locator('.en-phone')).toBeVisible();});
 });
 
 test.describe('token page',()=>{
@@ -386,6 +455,17 @@ test.describe('token page',()=>{
     await expect(page.locator('.en-kind')).toHaveText('Token, ERC-721');await expect(boxOf(page,/arzın/)).toHaveCount(0);await expect(rowsOf(page).first().getByRole('link',{name:'#7'})).toHaveAttribute('href',new RegExp(`token=${TOKEN}&tokenId=7`));
     expect(kindsAsked(calls)).not.toContain('holders');
     await page.getByLabel('NFT kimliği').fill('0');await page.getByRole('button',{name:'Aç',exact:true}).click();await expect(page).toHaveURL(/tokenId=0/);
+  });
+  test('an old link to what a token contract moved or holds opens that, not everyone’s transfers',async({page})=>{
+    for(const [data,name] of [['transfers',/Kontratın hareketleri/],['nfts',/NFT/]] as const){await page.unrouteAll();await show(page,`/arc?view=explorer&chain=5042&address=${TOKEN}&data=${data}`,{kinds:{...tokenKinds,nfts:empty('nfts')}});await expect(tab(page,name)).toHaveAttribute('aria-selected','true');}
+  });
+  test('an old price is told to be old, and the newer of two records wins',async({page})=>{
+    const stored='Blockscout PRO · kayıtlı veri (kaynak hatası)';
+    await show(page,PATH,{kinds:{...tokenKinds,token:{...recorded.token.token,source:stored,detail:{...detail,exchange_rate:'1'}}}});
+    await expect(page.locator('.tl-note')).toContainText('Fiyat ve arz: kaynak yanıt vermiyor');await expect(strip(page)).toContainText('$46.755');
+  });
+  test('an unknown number of holders does not make ten of them the whole',async({page})=>{
+    await show(page,PATH,{kinds:{...other({holders_count:null}),tokenCounters:new Refusal(503,'x')}});await expect(boxOf(page,/arzın/)).toContainText('Kalan adresler');
   });
   test('a token in the address opens what this contract itself moved',async({page})=>{
     await show(page,`${PATH}?token=0x3600000000000000000000000000000000000000`);await expect(tab(page,/Kontratın hareketleri/)).toHaveAttribute('aria-selected','true');await expect(rowsOf(page).first()).toBeVisible();

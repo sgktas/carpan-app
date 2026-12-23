@@ -5,6 +5,9 @@ import type {LiveTx,TxMovement} from './chain-explorer';
 export type SentencePart={type:'address';address:string}|{type:'amount';movement:TxMovement}|{type:'count';value:number};
 export type TxSentence={kind:'call'|'create'|'send'|'approve'|'bridge'|'liquidity'|'swap'|'deposit'|'receive'|'move'|'mint'|'burn'|'many';template:string;parts:SentencePart[]};
 
+/** What stands where a method would, when none was called. */
+export const plainCall=(tx:Pick<LiveTx,'to'>)=>tx.to?'Düz transfer':'Kontrat kurulumu';
+
 /** Turkish source texts; the English ones live in i18n/terminal-en.json. */
 export const TEMPLATES={
   call:'{0}, {1} kontratını çağırdı',

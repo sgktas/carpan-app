@@ -31,7 +31,7 @@ const own=(address:string,extra:Record<string,unknown>={})=>answerOf('address',{
 export const walletKinds:Kinds={address:own(WALLET,{coin_balance:'5718330000000000000'}),counters:recorded.wallet.counters,transactions:recorded.wallet.transactions,balances:recorded.wallet.balances,
   balanceHistory:listOf('balanceHistory',recorded.wallet.research.balanceHistory.map((item:any,index:number)=>row(`b${index}`,{raw:`${item.raw}000000000000`,block:item.block,timestamp:item.timestamp})).reverse())};
 /** Hand-made: no wallet that lent its address to a program was recorded. */
-export const lentKinds:Kinds={...walletKinds,address:own(DELEGATED,{proxy_type:'eip7702',is_contract:true,implementations:[{address_hash:CONTRACT,name:null}]})};
+export const lentKinds:Kinds={...walletKinds,address:own(DELEGATED,{proxy_type:'eip7702',is_contract:true,implementations:[{address_hash:CONTRACT,name:'EIP7702StatelessDeleGator'}]})};
 export const contractKinds:Kinds={address:recorded.contract.address,counters:recorded.contract.counters,transactions:recorded.contract.transactions};
 export const tokenKinds:Kinds={address:own(TOKEN,{is_contract:true,is_verified:true,has_logs:true,name:'FiatTokenProxy',proxy_type:'eip1967_oz',implementations:[{address_hash:CONTRACT,name:null}],creator_address_hash:recorded.token.profile.deployerAddress,creation_transaction_hash:recorded.token.profile.deploymentTransactionHash,token:recorded.token.token.detail}),
   token:recorded.token.token,tokenCounters:recorded.token.counters,holders:recorded.token.holders,transfers:recorded.token.transfers};

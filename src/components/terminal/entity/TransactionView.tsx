@@ -5,7 +5,7 @@ import {addressIn,movementOf,partyNames,tokenOf,transactionOf} from '../../../en
 import {isAddress} from '../../../entity-routes';
 import {getLocale,t} from '../../../i18n/index';
 import {record,text,traceAmount} from '../../../explorer-presentation';
-import {amountText,describeTransaction,failureReason,netResult} from '../../../tx-sentence';
+import {amountText,describeTransaction,failureReason,netResult,plainCall} from '../../../tx-sentence';
 import {BridgeTransactionResearch} from '../../BridgeResearch';
 import {TransactionPaymentAnalysis} from '../../TransactionPaymentAnalysis';
 import {AddressSides} from '../live/AddressActions';
@@ -14,7 +14,7 @@ import {useWatching} from '../live/useWatching';
 import {AddressLink,BlockLink,Box,Empty,Facts,Failed,Head,RawRecord,RefreshButton,SourceLine,Strip,Waiting,type Names} from './frame';
 import {fullTime,usdc,whole} from './format';
 import {readAll,useContextRefresh,useData,useRead,useRows} from './reads';
-import {CallRows,EventRows,MoveAmount,MovementRows,PagedList,Result,Rows,ZERO} from './rows';
+import {CallRows,EventRows,Label,MoveAmount,MovementRows,PagedList,Result,Rows,ZERO} from './rows';
 import {EntityTabs} from './tabs';
 
 /** 50 movements a page; a transaction with more than this is told as an incomplete list. */
@@ -35,7 +35,7 @@ export function TransactionView({hash}:{hash:string}){
   const unnamed=(tx.method||tx.selector||'').startsWith('0x');
   return <>
     <Head kind={<>{t('İşlem')} {status}</>} title={<SentenceText sentence={describeTransaction(tx)} names={names} who={address=><AddressLink address={address} names={names}/>}/>} id={hash} explorer={`tx/${hash}`} actions={<RefreshButton onClick={refresh} busy={answer.loading}/>}/>
-    <Strip facts={[[t('Zaman'),fullTime(tx.timestamp)],[t('Blok'),waiting?t('Henüz bloğa girmedi'):<BlockLink key="block" number={block}/>,tx.position!==null&&!waiting&&t('sıra {0}',[tx.position])],[t('Ücret'),usdc(tx.fee)],[t('Yöntem'),unnamed?t('Ad yok'):tx.method||t('Düz transfer'),unnamed&&(tx.method||tx.selector)],tx.value!=='0'&&[t('Gönderilen tutar'),usdc(tx.value)]]}/>
+    <Strip facts={[[t('Zaman'),fullTime(tx.timestamp)],[t('Blok'),waiting?t('Henüz bloğa girmedi'):<BlockLink key="block" number={block}/>,tx.position!==null&&!waiting&&t('sıra {0}',[tx.position])],[read.feePaid?t('Ücret'):t('En çok ödenecek ücret'),usdc(tx.fee)],[t('Yöntem'),unnamed?t('Ad yok'):tx.method||t(plainCall(tx)),unnamed&&(tx.method||tx.selector)],tx.value!=='0'&&[tx.ok?t('Gönderilen tutar'):failed?t('Gönderilmek istenen tutar'):t('İşlemdeki tutar'),usdc(tx.value),failed&&t('el değiştirmedi')]]}/>
     {failed&&<Failure tx={tx} detail={detail}/>}
     <div className="en-core"><div>
       {!failed&&!waiting&&<Ledger tx={tx} names={names} loading={partial&&rest.loading}/>}
@@ -52,9 +52,9 @@ export function TransactionView({hash}:{hash:string}){
       <Box title={t('Künye')}><Facts facts={[
         [t('Gönderen'),<AddressLink key="from" address={tx.from} names={names}/>],
         [tx.to?t('Hedef'):t('Kurulan kontrat'),target?<AddressLink key="to" address={target} names={names}/>:'—'],
-        [t('Yöntem'),tx.method||tx.selector||t('Düz transfer'),tx.method&&tx.selector&&tx.method!==tx.selector?tx.selector:unnamed?t('adı bilinmiyor'):null],
+        [t('Yöntem'),tx.method||tx.selector||t(plainCall(tx)),tx.method&&tx.selector&&tx.method!==tx.selector?tx.selector:unnamed?t('adı bilinmiyor'):null],
         ['Nonce',whole(tx.nonce)]]}/></Box>
-      <Box title={t('Ücret')}><Facts facts={[[t('Ödenen'),usdc(tx.fee)],[t('Yakılan'),usdc(read.burnt)],[t('Blok üretene'),usdc(read.tip)],['Gas',`${whole(tx.gasUsed)} / ${whole(tx.gasLimit)}`],[t('Gas fiyatı'),tx.gasPrice?`${amountText({raw:tx.gasPrice,decimals:9,symbol:''},getLocale())} Gwei`:'—']]}/></Box>
+      <Box title={t('Ücret')}><Facts facts={[[read.feePaid?t('Ödenen'):t('En çok'),usdc(tx.fee)],[t('Yakılan'),usdc(read.burnt)],[t('Blok üretene'),usdc(read.tip)],['Gas',`${whole(tx.gasUsed)} / ${whole(tx.gasLimit)}`],[t('Gas fiyatı'),tx.gasPrice?`${amountText({raw:tx.gasPrice,decimals:9,symbol:''},getLocale())} Gwei`:'—']]}/></Box>
     </aside></div>
     <RawRecord value={detail}/>
     <SourceLine source={answer.data!.source} fetchedAt={answer.data!.fetchedAt} failed={!!answer.error}/>
@@ -93,7 +93,7 @@ function StateChanges({hash}:{hash:string}){
     return token&&token.decimals!==null?<MoveAmount movement={{...token,from:'',to:'',raw,nftId:null}}/>:raw;
   };
   return <PagedList pages={pages} what={t('Durum değişiklikleri')} none={t('Kaynak bu işlem için bakiye değişikliği bildirmedi.')}>{data=><Rows cols="minmax(0,1fr) 180px 180px 110px" heads={[t('Adres'),`>${t('Önce')}`,`>${t('Sonra')}`,'']}>
-    {data.items.map(row=>{const address=row.address||addressIn(row.data.address);return <li className="en-row" key={row.id}><span className="en-main">{address?<AddressLink address={address} names={names(data.items)}/>:'—'}</span><span className="en-second en-number">{side(row,row.data.balance_before)}</span><b className="en-value">{side(row,row.data.balance_after)}</b><RawRecord value={row.data}/></li>;})}
+    {data.items.map(row=>{const address=row.address||addressIn(row.data.address);return <li className="en-row" key={row.id}><span className="en-main">{address?<AddressLink address={address} names={names(data.items)}/>:'—'}</span><span className="en-second en-number"><Label>{t('Önce')}</Label>{side(row,row.data.balance_before)}</span><b className="en-value"><Label>{t('Sonra')}</Label>{side(row,row.data.balance_after)}</b><RawRecord value={row.data}/></li>;})}
   </Rows>}</PagedList>;
 }
 
@@ -103,6 +103,6 @@ function Trace({hash}:{hash:string}){
     {data.items.map(row=>{const depth=Array.isArray(row.data.traceAddress)?row.data.traceAddress.length:0,value=traceAmount(record(row.data.action).value),gas=traceAmount(record(row.data.result).gasUsed),error=text(row.data.error);return <li className={`en-row${error?' is-failed':''}`} key={row.id}>
       <span className="en-wide" style={{paddingLeft:Math.min(depth,6)*8}}><span className="tl-tag">{text(record(row.data.action).callType)||text(row.data.type)||'call'}</span></span>
       <span className="en-main">{row.from?<AddressLink address={row.from}/>:'—'}</span><span className="en-arrow" aria-hidden="true">→</span><span className="en-second">{row.to?<AddressLink address={row.to}/>:'—'}{error&&<span className="tl-warn">{error.slice(0,80)}</span>}</span>
-      <span className="en-value en-quiet">{value&&value!=='0'?usdc(value):'–'}<small>{gas?`${whole(gas)} gas`:''}</small></span><RawRecord value={row.data}/></li>;})}
+      <span className="en-value en-quiet"><Label>USDC</Label>{value&&value!=='0'?usdc(value):'–'}<small>{gas?`${whole(gas)} gas`:''}</small></span><RawRecord value={row.data}/></li>;})}
   </Rows>}</PagedList>;
 }

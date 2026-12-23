@@ -1,6 +1,7 @@
 import {expect,test} from 'bun:test';
 import {isStored,joinPages,readAll} from '../src/components/terminal/entity/reads';
 import type {ExplorerResult,ExplorerRow} from '../src/chain-explorer';
+import {normalizeExplorerPayload} from './chainExplorer';
 
 const row=(id:string)=>({id}) as ExplorerRow,page=(ids:string[],nextCursor:string|null,extra:Partial<ExplorerResult>={})=>({items:ids.map(row),nextCursor,fetchedAt:'2026-12-23T10:00:00Z',...extra}) as ExplorerResult;
 
@@ -23,4 +24,11 @@ test('one stored part makes the whole list stored, and skipped rows add up',()=>
   expect(joinPages(page(['a'],'x',{source:fresh}),page(['b'],null,{source:stored})).source).toBe(stored);
   const list=(id:string,skipped:number)=>({items:[{id}],nextCursor:null,fetchedAt:'2026-12-23T10:00:00Z',skipped});
   expect(joinPages(list('a',2),list('b',1)).skipped).toBe(3);
+});
+test('assets and collections have no hash of their own, and their second page is still added',()=>{
+  for(const kind of ['balances','nftCollections'] as const){
+    const items=(from:number)=>Array.from({length:50},(_,index)=>({token:{address_hash:`0x${String(from+index).padStart(40,'0')}`,symbol:`T${from+index}`,decimals:'6'},value:'1',amount:'1'}));
+    const read=(from:number)=>page([],null,{items:normalizeExplorerPayload({items:items(from)},'5042',{kind}).items});
+    expect(joinPages(read(0),read(50)).items).toHaveLength(100);
+  }
 });

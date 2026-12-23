@@ -14,11 +14,8 @@ export const NO_FILTER:WalletFilters={...DEFAULT_WALLET_FILTERS,token:'all'};
 export const isOpen=(filters:WalletFilters)=>(Object.keys(NO_FILTER) as (keyof WalletFilters)[]).every(key=>filters[key]===NO_FILTER[key]);
 export const assetsQuery=(address:string)=>({kind:'balances',address,type:'ERC-20'}) as const;
 
-/** `null` = nothing to read. A stored answer says so in its source, as the explorer's answers do. */
-export const useTransfers=(address:string,filters:WalletFilters|null):Pages<WalletHistory>=>usePages<WalletHistory>(filters?`history:${address}:${JSON.stringify(filters)}`:null,async cursor=>{
-  const answer=await api.arcWalletHistory(address,filters!,cursor);
-  return answer.stale?{...answer,source:`${answer.source||'Arc'} · kayıtlı veri`}:answer;
-});
+/** `null` = nothing to read. The server shares one reading for five minutes and calls it `stale` after one; only its source tells that the explorer was silent. */
+export const useTransfers=(address:string,filters:WalletFilters|null):Pages<WalletHistory>=>usePages<WalletHistory>(filters?`history:${address}:${JSON.stringify(filters)}`:null,cursor=>api.arcWalletHistory(address,filters!,cursor));
 /** The filters live with the page, so another section does not lose them. `?token=` sets the token. */
 export function useTransferFilters(){
   const [params]=useSearchParams(),given=params.get('token')||'',asked=isAddress(given)?given.toLowerCase():'',[filters,setFilters]=useState<WalletFilters>({...NO_FILTER,token:asked||'all'});

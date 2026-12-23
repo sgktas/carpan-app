@@ -138,8 +138,9 @@ test('the live feed shows the live limit in the reader’s language',async()=>{
  }finally{globalThis.fetch=saved;setLanguage('en');}
 });
 
-test('the neighbours of a block are read from the node, so they share the research limit and are closed to crawlers',async()=>{
+test('the neighbours of a block are read from the node: closed to crawlers, with a limit of their own that takes nothing from the paid reads',async()=>{
  const {request,reads}=fixture(1),path='/onchain/networks/5042/blocks/37904744/around';
  expect((await request(path,'GPTBot/1.0')).status).toBe(403);expect(reads()).toBe(0);
  expect((await request(path)).status).toBe(200);expect((await request(`${path}/`)).status).toBe(429);
+ expect((await request(`/arc/wallets/${address}`)).status).toBe(200);expect((await request(`/arc/wallets/${address}`)).status).toBe(429);
 });

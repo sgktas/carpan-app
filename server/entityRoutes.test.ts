@@ -28,7 +28,7 @@ test('an old Arc link opens the page of its most exact subject',()=>{
 test('the open section, the language and the anchor survive',()=>{
   const tabs:Record<string,string>={txTransfers:'transfers',txInternals:'internals',txLogs:'events',txState:'state',txTrace:'trace'};
   for(const [data,tab] of Object.entries(tabs))expect(go(`hash=${HASH}&data=${data}`)).toBe(`/arc/tx/${HASH}?tab=${tab}`);
-  for(const [data,tab] of Object.entries({transfers:'transfers',transactions:'transactions',balances:'assets',nfts:'nfts',nftCollections:'nfts',internals:'internals',logs:'events',contract:'code',audits:'code'}))expect(go(`address=${A}&data=${data}`)).toBe(`/arc/addresses/${A}?tab=${tab}`);
+  for(const [data,tab] of Object.entries({transfers:'held',transactions:'transactions',balances:'assets',nfts:'nfts',nftCollections:'nfts',internals:'internals',logs:'events',contract:'code',audits:'code'}))expect(go(`address=${A}&data=${data}`)).toBe(`/arc/addresses/${A}?tab=${tab}`);
   for(const data of ['counters','balanceHistory','balanceByDay','address'])expect(go(`address=${A}&data=${data}`)).toBe(`/arc/addresses/${A}`);
   expect(go(`token=${T}&data=holders&lang=en`,'#main')).toBe(`/arc/addresses/${T}?tab=holders&lang=en#main`);
   expect(go(`token=${T}&data=tokenInstances`)).toBe(`/arc/addresses/${T}?tab=instances`);

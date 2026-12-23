@@ -19,9 +19,10 @@ const address=(value:unknown):string|null=>typeof value==='string'&&/^0x[0-9a-f]
 export function toLiveTx(row:ExplorerRow,known:Pick<LiveHistory,'movements'|'covered'>,methods:Record<string,string>):LiveTx|null{
   const {hash,from,block,data}=row;if(!hash||!from||block===null)return null;
   const given=typeof data.method==='string'&&data.method?data.method:null,code=given&&/^0x[0-9a-f]{8}$/i.test(given)?given.toLowerCase():null;
-  const input=typeof data.raw_input==='string'&&/^0x[0-9a-f]{8}/i.test(data.raw_input)?data.raw_input.slice(0,10).toLowerCase():null;
+  // Without a target the input is the code of a new contract, not a call.
+  const calls=!!row.to,input=typeof data.raw_input==='string'&&/^0x[0-9a-f]{8}/i.test(data.raw_input)?data.raw_input.slice(0,10).toLowerCase():null;
   return {hash,from,to:row.to,created:address(record(data.created_contract).hash),block,position:whole(data.position),timestamp:row.timestamp,
-    ok:data.status==='ok'?true:data.status==='error'?false:null,selector:input||code,method:code||given?methodName(code||given!,methods):null,value:digits(data.value)||'0',
+    ok:data.status==='ok'?true:data.status==='error'?false:null,selector:calls?input||code:null,method:calls&&(code||given)?methodName(code||given!,methods):null,value:digits(data.value)||'0',
     fee:digits(record(data.fee).value),gasUsed:digits(data.gas_used),gasLimit:digits(data.gas_limit),gasPrice:digits(data.gas_price),nonce:whole(data.nonce),
     movements:known.movements[hash]||(known.covered.some(range=>block>=range.from&&block<=range.to)?[]:null)};
 }
@@ -48,7 +49,8 @@ function joinRanges(ranges:LiveHistory['covered']):LiveHistory['covered']{
 export function partyName(address:string,value:unknown):string|null{
   const party=record(value),program=record(Array.isArray(party.implementations)?party.implementations[0]:null);
   const clean=(name:unknown)=>typeof name==='string'?[...name.replace(/\p{C}/gu,'').trim()].slice(0,40).join(''):'';
-  const own=clean(party.name),name=own&&!PROXY.test(own)?own:clean(program.name);
+  // A wallet that lends its address to a program does not take the program's name: every such wallet would share it.
+  const own=clean(party.name),name=own&&!PROXY.test(own)||party.proxy_type==='eip7702'?own:clean(program.name);
   return name&&!PROXY.test(name)&&!WALLET.test(name)&&trustedName(address.toLowerCase(),name)?name:null;
 }
 

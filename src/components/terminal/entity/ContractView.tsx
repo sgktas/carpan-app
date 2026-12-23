@@ -7,9 +7,9 @@ import {shortAddress} from '../../../tx-sentence';
 import type {ArcContractProfile} from '../../../types';
 import {AddressHead,type Subject} from './AddressHead';
 import {CodeSection} from './CodeSection';
-import {AddressLink,Box,Facts,RawRecord,SourceLine,Strip,TxLink,type Fact} from './frame';
+import {AddressLink,Box,Facts,RawRecord,ReadNotes,SourceLine,Strip,TxLink,type Fact} from './frame';
 import {fullTime,usdc,whole} from './format';
-import {useData,useRead,useRows,type Read} from './reads';
+import {useAfterAddress,useData,useRead,useRows,type Read} from './reads';
 import {Assets,Callers,Deployed,Events,Internals,Nfts,Projects,readTransactions} from './sections';
 import {EntityTabs} from './tabs';
 import {TransferPanel} from './TransferPanel';
@@ -22,12 +22,12 @@ export function proxyLead(proxy:ReadAddress['proxy']|undefined):ReactNode{
   const names=Object.fromEntries(proxy.targets.flatMap(target=>target.name?[[target.address,target.name]]:[])),open=canChange(proxy.type);
   return <>{t('Vekil kontrat: çağrıları başka bir adresteki koda iletir. Kod adresi:')} {proxy.targets.map((target,index)=><span key={target.address}>{index?', ':''}<AddressLink address={target.address} names={names}/></span>)}.{open!==null&&<> {open?t('Bu türde kod sonradan değiştirilebilir.'):t('Bu türde kod adresi sabittir.')}</>}</>;
 }
-export const useProfile=(address:string)=>useRead(`profile:${address}`,()=>api.arcContractProfile(address));
+export const useProfile=(address:string)=>useRead(`profile:${address}`,useAfterAddress(address)(()=>api.arcContractProfile(address)));
 /** What contracts and tokens have in common. Our own profile fills only its own lines; when it is silent they are dashes. */
-export function contractFacts({read,answer}:Subject,profile:Read<ArcContractProfile>):Fact[]{
+export function contractFacts({read,answer,overview}:Subject,profile:Read<ArcContractProfile>):Fact[]{
   const own=profile.data,creator=read?.creator||own?.deployerAddress?.toLowerCase(),made=read?.creationTx||own?.deploymentTransactionHash,wait=profile.loading&&!own?'…':null,detail=answer.data?.detail,native=detail?.coin_balance;
   return [[t('Kuran'),creator?<AddressLink key="creator" address={creator} names={partyNames([])}/>:wait||'—'],[t('Kurulum işlemi'),made?<TxLink key="made" hash={made}/>:wait||'—'],[t('Kurulum zamanı'),wait||fullTime(own?.deployedAt)],
-    [t('USDC bakiyesi'),usdc(typeof native==='string'?native:null)],[t('Kaynak kodu'),sourceState(read?.verified??own?.sourceVerified),t('Doğrulama, güvenli demek değildir.')],[t('Vekil türü'),read?.proxy?.type||(typeof detail?.proxy_type==='string'?detail.proxy_type:read?t('Vekil değil'):'—')],[t('Takipçi'),wait||whole(own?.followerCount)]];
+    [t('USDC bakiyesi'),typeof native==='string'?usdc(native):usdc(overview.data?.balance?.raw,6)],[t('Kaynak kodu'),sourceState(read?.verified??own?.sourceVerified),t('Doğrulama, güvenli demek değildir.')],[t('Vekil türü'),read?.proxy?.type||(typeof detail?.proxy_type==='string'?detail.proxy_type:read?t('Vekil değil'):'—')],[t('Takipçi'),wait||whole(own?.followerCount)]];
 }
 export const Footer=({answer}:Subject)=><>{answer.data?.detail&&<RawRecord value={answer.data.detail}/>}{answer.data&&<SourceLine source={answer.data.source} fetchedAt={answer.data.fetchedAt} failed={!!answer.error}/>}</>;
 
@@ -36,22 +36,23 @@ const lasted=(seconds:number)=>seconds<120?t('{0} saniyede',[whole(Math.round(se
 /** Who calls a contract, and what for. */
 export function ContractView({subject}:{subject:Subject}){
   const {address,read,watching}=subject,{asked,filters,setFilters}=useTransferFilters(),pages=useRows({kind:'transactions',address}),counters=useData({kind:'counters',address}),profile=useProfile(address),tokens=useTokenChoices(address,[],'all');
-  const count=counters.data?.detail,known=(value:unknown)=>counters.loading&&!counters.data?'…':whole(value),{txs}=pages.data?readTransactions(pages.data):{txs:[]},calls=callSummary(txs),most=calls.methods[0]?.[1]||1;
+  const seen=watching.news(address)?.lastSeen,count=counters.data?.detail,known=(value:unknown)=>counters.loading&&!counters.data?'…':whole(value),{txs}=pages.data?readTransactions(pages.data):{txs:[]},calls=callSummary(txs),most=calls.methods[0]?.[1]||1;
   return <>
     <AddressHead subject={subject} kind={t('Kontrat')} title={read?.name||shortAddress(address)} tokens={tokens} flowToken={ARC_USDC} lead={proxyLead(read?.proxy)}/>
     <Strip facts={[[t('Aldığı işlem'),known(count?.transactions_count)],[t('Token hareketi'),known(count?.token_transfers_count)],[t('Kaynak kodu'),sourceState(read?.verified??profile.data?.sourceVerified)],
       !!txs.length&&[t('Son {0} çağrı',[whole(txs.length)]),calls.seconds===null?t('{0} ayrı adresten',[whole(calls.callers)]):lasted(calls.seconds),calls.seconds!==null&&t('{0} ayrı adresten',[whole(calls.callers)])]]}/>
+    <ReadNotes reads={[[t('İşlem sayıları'),counters]]}/>
     <div className="en-core"><div><EntityTabs label={t('Adresin bölümleri')} start={asked?'transfers':'transactions'} tabs={[
-      {key:'transactions',label:t('İşlemler'),count:count?whole(count.transactions_count):null,body:()=><Callers pages={pages}/>},
-      {key:'transfers',label:t('Token hareketleri'),count:count?whole(count.token_transfers_count):null,body:()=><TransferPanel address={address} filters={filters} onFilters={setFilters}/>},
-      {key:'events',label:t('Olaylar'),body:()=><Events address={address} seen={watching.news(address)?.lastSeen}/>},
+      {key:'transactions',label:t('İşlemler'),count:count?whole(count.transactions_count):null,body:()=><Callers pages={pages} seen={seen}/>},
+      {key:'transfers',also:'held',label:t('Token hareketleri'),count:count?whole(count.token_transfers_count):null,body:()=><TransferPanel address={address} filters={filters} onFilters={setFilters} seen={seen}/>},
+      {key:'events',label:t('Olaylar'),body:()=><Events address={address} seen={seen}/>},
       {key:'assets',label:t('Varlıklar'),body:()=><Assets address={address} chart/>},
       {key:'nfts',label:t('NFT’ler'),body:()=><Nfts address={address}/>},
       {key:'internals',label:t('İç çağrılar'),body:()=><Internals address={address}/>},
       {key:'deployed',label:t('Kurduğu kontratlar'),body:()=><Deployed address={address}/>},
       {key:'code',label:t('Kaynak kodu'),body:()=><CodeSection address={address} proxy={read?.proxy}/>},
     ]}/></div><aside>
-      {!!txs.length&&<Box title={t('Ne için çağrılıyor')}><ul className="en-bars">{calls.methods.slice(0,8).map(([method,times])=><li key={method}><b>{method||t('Düz transfer')}</b><span>{t('{0} çağrı',[whole(times)])}</span><u aria-hidden="true"><i style={{width:`${times/most*100}%`}}/></u></li>)}</ul><p className="en-note">{t('Son {0} işlem.',[whole(txs.length)])} {calls.failed?t('Başarısız olan: {0}.',[whole(calls.failed)]):t('Hiçbiri başarısız değil.')}</p></Box>}
+      {!!txs.length&&<Box title={t('Ne için çağrılıyor')}><ul className="en-bars">{calls.methods.slice(0,8).map(([method,times])=><li key={method}><b>{method||(method===null?t('Düz transfer'):t('Kontrat kurulumu'))}</b><span>{t('{0} çağrı',[whole(times)])}</span><u aria-hidden="true"><i style={{width:`${times/most*100}%`}}/></u></li>)}</ul><p className="en-note">{t('Son {0} işlem.',[whole(txs.length)])} {calls.failed?t('Başarısız olan: {0}.',[whole(calls.failed)]):t('Hiçbiri başarısız değil.')}</p></Box>}
       <Box title={t('Künye')}><Facts facts={contractFacts(subject,profile)}/></Box>
       <Projects address={address} profile={profile}/>
     </aside></div>

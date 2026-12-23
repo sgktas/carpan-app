@@ -13,7 +13,8 @@ export const nftUrl=(token:string,id:string)=>`/arc?view=explorer&chain=5042&tok
 
 const TX_TABS:Record<string,string>={txTransfers:'transfers',txInternals:'internals',txLogs:'events',txState:'state',txTrace:'trace'};
 const TOKEN_TABS:Record<string,string>={transfers:'transfers',holders:'holders',tokenInstances:'instances'};
-const ADDRESS_TABS:Record<string,string>={transfers:'transfers',transactions:'transactions',balances:'assets',nfts:'nfts',nftCollections:'nfts',internals:'internals',logs:'events',contract:'code',audits:'code'};
+/** On a token's page `transfers` is everyone's; what the address itself moved is `held` there, and wallets and contracts know both. */
+const ADDRESS_TABS:Record<string,string>={transfers:'held',transactions:'transactions',balances:'assets',nfts:'nfts',nftCollections:'nfts',internals:'internals',logs:'events',contract:'code',audits:'code'};
 const ONE_NFT=['nft','nftHolders','nftTransfers','nftCounters'];
 
 /** Where an old explorer link for Arc belongs now; null = the older screen still answers it. */

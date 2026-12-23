@@ -77,6 +77,10 @@
 .tm .en-result{display:inline-grid;place-items:center;color:var(--tm-mu)}
 .tm .en .en-open{display:grid;place-items:center;width:32px;height:28px;border-radius:7px;color:var(--tm-mu)}
 .tm .en a.en-open:hover{background:var(--tm-s2);color:var(--tm-ink)}
+.tm .en-row{position:relative}
+.tm .en-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tm .en-phone{display:none}
+.tm .en .en-icon[aria-pressed=true]{border-color:var(--tm-ac);color:var(--tm-ac)}
 .tm .en-new{margin-left:8px;padding:0 6px;border-radius:5px;background:var(--tm-acbg);color:var(--tm-ac);font-size:12px;font-weight:600}
 .tm .en-more{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 20px;font-size:13px;color:var(--tm-mu)}
 .tm .en .en-source{padding:10px 20px;font-size:12px;color:var(--tm-mu)}
@@ -161,7 +165,8 @@
 .tm .en .en-older button{min-height:34px;margin:4px 0;padding:0 13px;border:1px solid var(--tm-ln);border-radius:7px;background:var(--tm-bg);color:var(--tm-ink);font-size:13px;font-weight:600}
 .tm .en .en-older :is(.br-records article,.br-journey li){border-color:var(--tm-ln);background:none;font-size:13px}
 
-@media(max-width:860px){
+/* Below this the lists would leave no room for the addresses beside the side column. */
+@media(max-width:1180px){
   .tm .en-core{display:block}
   .tm .en-core>aside{border-top:1px solid var(--tm-ln);border-left:0}
 }
@@ -175,8 +180,11 @@
   .tm .en-strip>div{white-space:normal}
   .tm .en :is(.en-box,.en-fail,.en-source,.en-more,.en-older>section){padding-inline:16px}
   .tm .en>.en-raw{padding-inline:16px}
-  .tm .en-raw summary{padding:12px 0}
-  .tm .en-row .en-raw summary{padding:4px 0}
+  .tm .en-raw summary{padding:14px 0}
+  .tm .en-row .en-raw summary{padding:13px 0}
+  .tm .en .tl-note button{min-height:44px}
+  .tm .en-row .en-label{position:static;width:auto;height:auto;clip-path:none;font-size:12px;font-weight:400;color:var(--tm-mu)}
+  .tm .en-row .en-phone{display:inline;color:var(--tm-mu)}
   .tm .en-tabs{padding:0 6px}
   .tm .en-ledger .is-sender td{font-size:14px}
   .tm .en .en-heads{display:none}
@@ -185,6 +193,7 @@
   .tm .en-row :is(.en-wide,.en-arrow){display:none}
   .tm .en-row .en-arrow+.en-second::before{content:'→ ';color:var(--tm-mu)}
   .tm .en-row :is(.en-link,.en-token){padding-block:6px}
+  .tm :is(.en-lead,.en-facts,.en-strip,.en-ledger,.en-bars,.en-keys,.en-box) :is(.en-link,.en-token){display:inline-block;min-height:24px;line-height:24px}
   .tm .en-row .en-result{grid-area:1/1;margin-top:3px}
   .tm .en-row .en-main{grid-area:1/1}
   .tm .en-row .en-second{grid-area:2/1;font-size:12px;line-height:24px;text-align:left}
@@ -203,5 +212,5 @@
   .tm .en .en-box>.en-source{padding-inline:0}
   .tm .en-tools .tl-seg button{flex:1 1 auto}
   .tm .en .tl-alert :is(input.is-long,input[type=date]){width:100%}
-  .tm .en-box>.en-raw summary{padding:13px 0}
+  .tm .en-box>.en-raw summary{padding:14px 0}
 }

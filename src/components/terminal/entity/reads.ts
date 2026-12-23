@@ -34,6 +34,11 @@ function useKept<T>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):v
   const known=held?.key===key?held:null,saved=key?kept.get(key)?.data as T|undefined:undefined;
   return {data:known?.data??saved??null,error:known?.error??null,loading:known?known.loading:!!key&&saved===undefined,retry,put};
 }
+/** Our own reads of an address use the stored explorer record; asked before that record is there, they would pay for it a second time. */
+export function useAfterAddress(address:string){
+  const {kept}=useContext(PageMemory);
+  return <T,>(load:()=>Promise<T>)=>()=>Promise.resolve().then(()=>kept.get(JSON.stringify({kind:'address',address}))?.value).then(load,load);
+}
 export const useRead=<T,>(key:string|null,load:()=>Promise<T>):Read<T>=>useKept(key,load);
 export const useData=(query:ExplorerQuery|null):Read<ExplorerResult>=>useKept(query?JSON.stringify(query):null,()=>api.explorerData('5042',query!));
 
@@ -45,14 +50,14 @@ export function joinPages<P extends Page>(old:P,next:P):P{
 }
 export type Pages<P>=Read<P>&{busy:boolean;moreError:ApiError|null;/** The page mark is no longer valid (it lasts an hour, or until the server restarts): read again from the start. */expired:boolean;more():void;restart():void};
 export function usePages<P extends Page>(key:string|null,load:(cursor:string)=>Promise<P>):Pages<P>{
-  const read=useKept<P>(key,()=>load('')),[step,setStep]=useState<{key:string|null;busy:boolean;error:ApiError|null}>({key,busy:false,error:null}),current=useRef(key),mine=step.key===key?step:null;
-  current.current=key;
-  const {data,put,retry}=read,{kept}=useContext(PageMemory);
+  const read=useKept<P>(key,()=>load('')),[step,setStep]=useState<{key:string|null;busy:boolean;error:ApiError|null}>({key,busy:false,error:null}),mine=step.key===key?step:null;
+  const {data,put,retry}=read,{kept}=useContext(PageMemory),shown=useRef({key,data});
+  shown.current={key,data};
   const more=()=>{
-    if(!key||!data?.nextCursor||mine?.busy)return;
+    if(!key||!data?.nextCursor||mine?.busy||read.loading)return;
     setStep({key,busy:true,error:null});
-    load(data.nextCursor).then(next=>{if(current.current===key&&kept.get(key)?.data===data)put(joinPages(data,next));if(current.current===key)setStep({key,busy:false,error:null});},
-      error=>{if(current.current===key)setStep({key,busy:false,error:asApiError(error)});});
+    load(data.nextCursor).then(next=>{if(shown.current.key!==key)return;if(shown.current.data===data)put(joinPages(data,next));setStep({key,busy:false,error:null});},
+      error=>{if(shown.current.key===key)setStep({key,busy:false,error:asApiError(error)});});
   };
   return {...read,busy:!!mine?.busy,moreError:mine?.error??null,expired:mine?.error?.status===400,more,restart:()=>{if(key)kept.delete(key);setStep({key,busy:false,error:null});retry();}};
 }

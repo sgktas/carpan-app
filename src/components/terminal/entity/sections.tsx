@@ -8,27 +8,27 @@ import {record,safeEvidenceUrl} from '../../../explorer-presentation';
 import {getLocale,t} from '../../../i18n/index';
 import {toLiveTx} from '../../../live-history';
 import type {RelatedProject} from '../../../project-onchain';
-import {amountText,tokenLabel} from '../../../tx-sentence';
+import {amountText,plainCall,tokenLabel} from '../../../tx-sentence';
 import type {ArcContractProfile,ArcDeployment} from '../../../types';
 import {NameWarning} from '../live/SentenceText';
 import {BalanceBox} from './BalanceChart';
 import {AddressLink,Box,RawRecord,type Names} from './frame';
 import {price,shortTime,usdc,whole} from './format';
 import {usePages,useRead,useRows,type Read} from './reads';
-import {CallRows,EventRows,MoveAmount,OpenTx,PagedList,Party,Result,Rows,TransactionRows,type RowPages} from './rows';
+import {CallRows,EventRows,Fresh,Label,MoveAmount,OpenTx,PagedList,Party,PhoneTime,Result,Rows,TransactionRows,type RowPages} from './rows';
 import {assetsQuery} from './transfers';
 
 /** The sections that wallets, contracts and tokens have in common. */
 export const readTransactions=(data:ExplorerResult):{txs:LiveTx[];names:Names}=>({txs:data.items.flatMap(row=>toLiveTx(row,{movements:{},covered:[]},data.methods||{})||[]),names:partyNames(data.items.flatMap(row=>[row.data.from,row.data.to,row.data.created_contract]))});
 
 /** The list says only which contract was called: the source does not give the amounts with it. */
-export function Transactions({address}:{address:string}){
+export function Transactions({address,seen}:{address:string;seen?:number|null}){
   const pages=useRows({kind:'transactions',address});
-  return <PagedList pages={pages} what={t('İşlemler')} none={t('Bu adresin işlemi yok.')}>{data=>{const {txs,names}=readTransactions(data);return <><TransactionRows txs={txs} names={names} self={address} wallet={address}/><p className="en-scope">{t('Tutarlar Hareketler bölümünde ve işlemin kendi sayfasında yazar.')}</p></>;}}</PagedList>;
+  return <PagedList pages={pages} what={t('İşlemler')} none={t('Bu adresin işlemi yok.')}>{data=>{const {txs,names}=readTransactions(data);return <><TransactionRows txs={txs} names={names} self={address} wallet={address} seen={seen}/><p className="en-scope">{t('Tutarlar Hareketler bölümünde ve işlemin kendi sayfasında yazar.')}</p></>;}}</PagedList>;
 }
 /** Who called a contract, and what for. */
-export const Callers=({pages}:{pages:RowPages})=><PagedList pages={pages} what={t('İşlemler')} none={t('Bu kontrata işlem gönderilmemiş.')}>{data=>{const {txs,names}=readTransactions(data);return <Rows status cols="18px 110px minmax(0,1fr) 170px 100px 124px 32px" heads={['',t('Zaman'),t('Çağıran'),t('Yöntem'),t('Blok'),`>${t('Ücret')}`,'']}>
-  {txs.map(tx=><li className={`en-row${tx.ok===false?' is-failed':''}`} key={tx.hash}><Result ok={tx.ok}/><span className="en-wide en-quiet">{shortTime(tx.timestamp)}</span><span className="en-main"><AddressLink address={tx.from} names={names}/></span><span className="en-second"><span className="tl-tag">{tx.method||tx.selector||t('Düz transfer')}</span></span><span className="en-wide en-quiet">{whole(tx.block)}</span><span className="en-value en-quiet">{usdc(tx.fee)}</span><OpenTx hash={tx.hash}/></li>)}
+export const Callers=({pages,seen}:{pages:RowPages;seen?:number|null})=><PagedList pages={pages} what={t('İşlemler')} none={t('Bu kontrata işlem gönderilmemiş.')}>{data=>{const {txs,names}=readTransactions(data);return <Rows status cols="18px 110px minmax(0,1fr) 170px 100px 124px 32px" heads={['',t('Zaman'),t('Çağıran'),t('Yöntem'),t('Blok'),`>${t('Ücret')}`,'']}>
+  {txs.map(tx=><li className={`en-row${tx.ok===false?' is-failed':''}`} key={tx.hash}><Result ok={tx.ok}/><span className="en-wide en-quiet">{shortTime(tx.timestamp)}</span><span className="en-main"><AddressLink address={tx.from} names={names}/><Fresh block={tx.block} seen={seen}/></span><span className="en-second"><span className="tl-tag">{tx.method||tx.selector||t(plainCall(tx))}</span><PhoneTime value={tx.timestamp}/></span><span className="en-wide en-quiet">{whole(tx.block)}</span><span className="en-value en-quiet"><Label>{t('Ücret')}</Label>{usdc(tx.fee)}</span><OpenTx hash={tx.hash}/></li>)}
 </Rows>;}}</PagedList>;
 
 export function Assets({address,chart}:{address:string;/** Offers the balance history, where the page does not show it already. */chart?:boolean}){
@@ -36,7 +36,7 @@ export function Assets({address,chart}:{address:string;/** Offers the balance hi
   return <>{chart&&(drawn?<BalanceBox address={address}/>:<div className="en-tools"><button type="button" className="tl-button" onClick={()=>setDrawn(true)}>{t('USDC bakiye geçmişini göster')}</button></div>)}
     <PagedList pages={pages} what={t('Varlıklar')} none={t('Bu adreste token yok.')}>{data=><><Rows cols="minmax(0,1fr) 220px 160px" heads={['Token',`>${t('Miktar')}`,`>${t('Birim fiyat')}`]}>
       {data.items.map(row=>{const token=tokenOf(row.data.token),name=token&&longName(token.token,row.data.token);return <li className="en-row" key={`${row.id}:${row.token}`}><span className="en-main">{token?<><Link className="en-token" to={addressUrl(token.token)} title={token.token}><b>{tokenLabel(token)}</b></Link><NameWarning movement={token}/>{name&&<small>{name}</small>}</>:'—'}</span>
-        <b className="en-value">{row.raw===null?'—':token&&token.decimals!==null?amountText({raw:row.raw,decimals:token.decimals,symbol:''},getLocale()):whole(row.raw)}</b><span className="en-second en-number en-quiet">{price(record(row.data.token).exchange_rate)||t('Fiyatı bilinmiyor')}</span></li>;})}
+        <b className="en-value">{row.raw===null?'—':token&&token.decimals!==null?amountText({raw:row.raw,decimals:token.decimals,symbol:''},getLocale()):<>— <small>{t('ondalığı bilinmiyor')}</small></>}</b><span className="en-second en-number en-quiet"><Label>{t('Birim fiyat')}</Label>{price(record(row.data.token).exchange_rate)||t('Fiyatı bilinmiyor')}</span></li>;})}
     </Rows><p className="en-scope">{t('Birim fiyatı kaynak bildirir. Fiyatı bilinmeyen tokenlar olabileceği için toplam değer yazmıyoruz.')}</p></>}</PagedList></>;
 }
 
@@ -57,13 +57,13 @@ export const NftRows=({rows,collection}:{rows:ExplorerRow[];/** All rows are of 
 function Collections({address}:{address:string}){
   const pages=useRows({kind:'nftCollections',address});
   return <PagedList pages={pages} what={t('NFT koleksiyonları')} none={t('Bu adreste NFT koleksiyonu yok.')}>{data=><Rows cols="minmax(0,1fr) 120px 110px" heads={[t('Koleksiyon'),`>${t('Adet')}`,'']}>
-    {data.items.map((row,index)=>{const token=tokenOf(row.data.token);return <li className="en-row" key={`${row.id}:${index}`}><span className="en-main">{token?<><Link className="en-link" to={addressUrl(token.token)}>{tokenLabel(token)}</Link><NameWarning movement={token}/></>:'—'}</span><b className="en-value">{whole(row.data.amount)}</b><RawRecord value={row.data}/></li>;})}
+    {data.items.map((row,index)=>{const token=tokenOf(row.data.token);return <li className="en-row" key={`${row.id}:${index}`}><span className="en-main">{token?<><Link className="en-link" to={addressUrl(token.token)}>{tokenLabel(token)}</Link><NameWarning movement={token}/></>:'—'}</span><b className="en-value"><Label>{t('Adet')}</Label>{whole(row.data.amount)}</b><RawRecord value={row.data}/></li>;})}
   </Rows>}</PagedList>;
 }
 export const TokenTransferRows=({rows,self,wallet}:{rows:ExplorerRow[];/** The page's own address or token. */self:string;wallet?:string})=>{
   const names=partyNames(rows.flatMap(row=>[row.data.from,row.data.to]));
   return <Rows cols="110px minmax(0,1fr) 16px minmax(0,1fr) minmax(0,210px) 32px" heads={[t('Zaman'),t('Gönderen'),'',t('Alan'),`>${t('Tutar')}`,'']}>
-    {rows.map((row,index)=>{const movement=movementOf(row.data),from=movement?.from||row.from,to=movement?.to||row.to;return <li className="en-row" key={`${row.id}:${index}`}><span className="en-wide en-quiet">{shortTime(row.timestamp)}</span><span className="en-main">{from?<Party address={from} names={names} self={self} end="from"/>:'—'}</span><span className="en-arrow" aria-hidden="true">→</span><span className="en-second">{to?<Party address={to} names={names} self={self} end="to"/>:'—'}</span><b className="en-value">{movement?<MoveAmount movement={movement} self={self}/>:'—'}</b><OpenTx hash={row.hash} wallet={wallet}/></li>;})}
+    {rows.map((row,index)=>{const movement=movementOf(row.data),from=movement?.from||row.from,to=movement?.to||row.to;return <li className="en-row" key={`${row.id}:${index}`}><span className="en-wide en-quiet">{shortTime(row.timestamp)}</span><span className="en-main">{from?<Party address={from} names={names} self={self} end="from"/>:'—'}</span><span className="en-arrow" aria-hidden="true">→</span><span className="en-second">{to?<Party address={to} names={names} self={self} end="to"/>:'—'}<PhoneTime value={row.timestamp}/></span><b className="en-value">{movement?<MoveAmount movement={movement} self={self}/>:'—'}</b><OpenTx hash={row.hash} wallet={wallet}/></li>;})}
   </Rows>;
 };
 
@@ -75,7 +75,7 @@ export function Deployed({address}:{address:string}){
     return {items:rows.filter(row=>row.deployerAddress.toLowerCase()===address).map(row=>({...row,id:row.contractAddress})),nextCursor:rows.length===DEPLOYED?String(offset+DEPLOYED):null,fetchedAt:new Date().toISOString(),source:'Çarpan'};
   });
   return <><PagedList pages={pages} what={t('Kurduğu kontratlar')} none={t('Taradığımız bloklarda bu adresin kurduğu kontrat yok.')}>{data=><Rows cols="110px minmax(0,1fr) 200px 100px 32px" heads={[t('Zaman'),t('Kontrat'),t('Nasıl kuruldu'),t('Blok'),'']}>
-    {data.items.map(row=><li className="en-row" key={row.id}><span className="en-wide en-quiet">{shortTime(row.deployedAt)}</span><span className="en-main"><AddressLink address={row.contractAddress.toLowerCase()}/></span><span className="en-second">{row.deploymentKind==='trace'?t('Başka bir kontrat eliyle'):t('Doğrudan')}</span><span className="en-wide en-quiet">{whole(row.blockNumber)}</span><OpenTx hash={row.transactionHash} wallet={address}/></li>)}
+    {data.items.map(row=><li className="en-row" key={row.id}><span className="en-wide en-quiet">{shortTime(row.deployedAt)}</span><span className="en-main"><AddressLink address={row.contractAddress.toLowerCase()}/></span><span className="en-second">{row.deploymentKind==='trace'?t('Başka bir kontrat eliyle'):t('Doğrudan')}<PhoneTime value={row.deployedAt}/></span><span className="en-wide en-quiet">{whole(row.blockNumber)}</span><OpenTx hash={row.transactionHash} wallet={address}/></li>)}
   </Rows>}</PagedList><p className="en-scope">{t('Bu liste Çarpan’ın kendi taramasından gelir, tam geçmiş değildir.')}</p></>;
 }
 export function Internals({address}:{address:string}){const pages=useRows({kind:'internals',address});return <PagedList pages={pages} what={t('İç çağrılar')} none={t('Bu adresin geçtiği iç çağrı yok.')}>{data=><CallRows rows={data.items} self={address}/>}</PagedList>;}

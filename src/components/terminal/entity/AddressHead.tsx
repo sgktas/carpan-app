@@ -17,14 +17,14 @@ export type Subject={address:string;/** null = no source could tell */kind:ReadA
 
 /** Title and actions of an address: the reader's own name for it comes before the public one. */
 export function AddressHead({subject,kind,title,lead,tokens,flowToken}:{subject:Subject;kind:string;title:ReactNode;lead?:ReactNode;tokens:TokenChoice[];flowToken:string}){
-  const {address,watching,answer}=subject,{user}=useAuth(),signIn=useSignIn(),refresh=useContextRefresh(),[params]=useSearchParams(),[naming,setNaming]=useState(params.get('module')==='labels'),[saved,setSaved]=useState<string|null>(null);
-  const label=useRead(user?`label:${user.id}:${address}`:null,()=>api.arcWalletLabel(address)),name=user?saved??label.data?.label??'':'',news=watching.news(address);
+  const {address,watching,answer}=subject,{user}=useAuth(),signIn=useSignIn(),refresh=useContextRefresh(),[params]=useSearchParams(),[naming,setNaming]=useState(params.get('module')==='labels'),[saved,setSaved]=useState<{user:string;label:string}|null>(null);
+  const label=useRead(user?`label:${user.id}:${address}`:null,()=>api.arcWalletLabel(address)),/* Another account may sign in while the page stays open. */own=saved&&saved.user===user?.id?saved.label:null,name=user?own??label.data?.label??'':'',news=watching.news(address);
   return <>
     <Head kind={kind} title={name?<>{name} <small>{title}</small></>:title} id={address} explorer={`address/${address}`} lead={lead} actions={<>
       <AddressTools address={address} tokens={tokens} flowToken={flowToken} watching={watching}><button type="button" className="tl-button" aria-expanded={naming} onClick={()=>user?setNaming(!naming):signIn(`/arc/addresses/${address}?module=labels`)}>{name?t('Adını değiştir'):t('Ad ver')}</button><RefreshButton onClick={refresh} busy={answer.loading}/></AddressTools>
-      {naming&&(user?<NameForm key={label.loading?'':name} address={address} name={name} read={label} onSaved={value=>{setSaved(value);setNaming(false);}}/>:<p className="en-note en-sign"><button type="button" className="tl-button" onClick={()=>signIn()}>{t('Giriş yap ve ad ver')}</button> {t('Verdiğin ad yalnız senin hesabında görünür.')}</p>)}
+      {naming&&(user?<NameForm key={label.loading?'':name} address={address} name={name} read={label} onSaved={value=>{setSaved({user:user.id,label:value});setNaming(false);}}/>:<p className="en-note en-sign"><button type="button" className="tl-button" onClick={()=>signIn()}>{t('Giriş yap ve ad ver')}</button> {t('Verdiğin ad yalnız senin hesabında görünür.')}</p>)}
     </>}/>
-    {!!news?.unread&&<p className="tl-note" role="status">{t('Son baktığından beri {0} yeni olay var.',[whole(news.unread)])} <button type="button" onClick={()=>watching.markSeen(address)}>{t('Yeni olayları gördüm')}</button></p>}
+    {!!news?.unread&&<p className="tl-note" role="status">{t('Son baktığından beri {0} yeni işlem var. Listelerde “yeni” diye işaretli.',[whole(news.unread)])} <button type="button" onClick={()=>watching.markSeen(address)}>{t('Yenileri gördüm')}</button></p>}
   </>;
 }
 

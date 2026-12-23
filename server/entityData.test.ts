@@ -5,6 +5,8 @@ import type {WalletTransfer} from '../src/arc-wallet';
 import {addressOf,balancePoints,callSummary,canChange,longName,holderShares,movementOf,partyNames,transactionOf,usdcPeers} from '../src/entity-data';
 import {toLiveTx} from '../src/live-history';
 import {describeTransaction,movementText,netResult} from '../src/tx-sentence';
+import {trustedName,trustedToken} from '../src/token-name';
+import {price} from '../src/components/terminal/entity/format';
 
 const A='0x'+'a1'.repeat(20),B='0x'+'b2'.repeat(20),C='0x'+'c3'.repeat(20),ZERO='0x'+'0'.repeat(40),USDC='0x3600000000000000000000000000000000000000';
 const detail=fixture.tx.detail as Record<string,unknown>,failed=fixture.txFail.detail as Record<string,unknown>;
@@ -86,7 +88,10 @@ test('the kind of an address',()=>{
   expect(contract).toMatchObject({kind:'contract',verified:true,name:null,creator:'0x4e59b44847b379578588920ca78fbf26c0b4956c',proxy:{type:'eip1967',targets:[{address:'0xb460c6cbe9011555ed11b629cfe7512830196113',name:null}]}});
   expect(contract.creationTx).toMatch(/^0x[0-9a-f]{64}$/);
   // A wallet that lends its address to a program is still a wallet.
-  expect(addressOf({hash:A,is_contract:true,proxy_type:'eip7702',implementations:[{address_hash:B,name:'Delegator'}]})).toMatchObject({kind:'wallet',delegate:B,proxy:null});
+  const lent={hash:A,is_contract:true,proxy_type:'eip7702',name:null,implementations:[{address_hash:B,name:'CircleTreasury'}]};
+  // The program's name is not the wallet's: anyone can lend an address to a program with any name.
+  expect(addressOf(lent)).toMatchObject({kind:'wallet',delegate:B,proxy:null,name:null});expect(partyNames([lent])[A]).toBeUndefined();
+  expect(addressOf({...lent,name:'Kasa'}).name).toBe('Kasa');
   expect(addressOf({hash:A,is_contract:true,token:{address_hash:A,symbol:'ART',name:'Art',decimals:'2',type:'ERC-20'}})).toMatchObject({kind:'token',verified:null,token:{type:'ERC-20',symbol:'ART',name:'Art',decimals:2}});
 });
 
@@ -95,6 +100,8 @@ test('what a contract is called for',()=>{
   expect(calls).toHaveLength(50);expect(summary.methods.reduce((sum,[,count])=>sum+count,0)).toBe(50);
   expect(summary.methods[0][1]).toBeGreaterThanOrEqual(summary.methods.at(-1)![1]);
   expect(summary.callers).toBe(new Set(calls.map(tx=>tx.from)).size);expect(summary.seconds).toBeGreaterThan(0);
+  // The deployment is in the contract's own list; it called no method.
+  expect(callSummary([{...calls[0],to:null,method:null,selector:null}]).methods).toEqual([['',1]]);expect(callSummary([{...calls[0],method:null,selector:null}]).methods).toEqual([[null,1]]);
   expect(callSummary(calls.slice(0,1)).seconds).toBeNull();expect(callSummary([]).methods).toEqual([]);
 });
 
@@ -108,6 +115,8 @@ test('shares are parts of the supply on Arc; without a supply there is no share'
 test('counterparties are ranked by USDC, not by the number of payments',()=>{
   const item=(from:string,to:string,raw:string,direction:'in'|'out'|'self',token=USDC)=>({from,to,raw,direction,token,decimals:6}) as WalletTransfer;
   expect(usdcPeers([item(A,B,'1','out'),item(A,B,'1','out'),item(C,A,'9','in'),item(A,A,'99','self'),item(A,B,'500','out',C)])).toEqual([{address:C,incoming:9n,outgoing:0n},{address:B,incoming:0n,outgoing:2n}]);
+  // What was minted or burnt was exchanged with no one.
+  expect(usdcPeers([item(ZERO,A,'900','in'),item(A,ZERO,'900','out'),item(C,A,'9','in')])).toEqual([{address:C,incoming:9n,outgoing:0n}]);
   expect(usdcPeers(fixture.wallet.history.items as WalletTransfer[],3)).toHaveLength(3);
 });
 
@@ -126,4 +135,17 @@ test('the long name of a token is shown only when it borrows nothing, whatever i
   for(const name of ['USD Coin','Circle USDC (official)','US\u200bDC',7,null])expect(longName(token,{symbol:'GM',name})).toBe('');
   // Nothing to add when it only repeats the symbol.
   expect(longName(token,{symbol:'GM',name:'GM'})).toBe('');
+});
+test('the first bytes of a deployment are not a method, and its highest fee is not a paid one',()=>{
+  const deployed=transactionOf({...detail,to:null,method:null,raw_input:'0x6080604052348015'})!;
+  expect(deployed.tx).toMatchObject({to:null,method:null,selector:null});expect(deployed.feePaid).toBe(true);
+  expect(transactionOf({...detail,block_number:null,fee:{type:'maximum',value:'9365000000000000'}})!.feePaid).toBe(false);
+});
+test('a digit or a letter that passes for another one does not hide a borrowed name',()=>{
+  for(const name of ['U5DC','EVRC','u5dc'])expect([name,trustedToken(C,name),trustedName(C,name)]).toEqual([name,false,false]);
+  for(const name of ['USDT','WUSD','SOLVE','V5'])expect([name,trustedToken(C,name)]).toEqual([name,true]);
+});
+test('a very small price is not zero',()=>{
+  expect(['0.00000042','0.0000001','0.0000015','0.000123456','0.99979','46755.123'].map(price)).toEqual(['$0.00000042','$0.0000001','$0.0000015','$0.0001235','$0.99979','$46,755.12']);
+  expect([price('0'),price(null),price('x')]).toEqual([null,null,null]);
 });
