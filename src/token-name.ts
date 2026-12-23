@@ -15,10 +15,12 @@ const PLAIN=[new RegExp(`^${LATIN}(?:${LATIN}|${REST})*$`,'u'),new RegExp(`^${AS
 const misleads=(symbol:string)=>!PLAIN.some(form=>form.test(symbol))||borrows(symbol)||[/[^\p{L}\p{N}\p{M}\p{S}]/u,/[^\p{L}\p{N}\p{M}]/u].some(end=>borrows(symbol.split(end)[0]));
 /** False when a token's name could mislead: it borrows a known asset's name, or reads like part of the amount beside it. */
 export const trustedToken=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);
+/** After accents are taken off: plain letters, digits, ordinary separators and East Asian writing. Anything else could stand in for a letter. */
+const READABLE=/^[a-z0-9ı\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー!-/:-@[-`{-~]$/u;
 /** A long name is left out when a known name is anywhere in it, when its letters mix scripts, or when it is too long to be one. */
 export function trustedName(token:string,name:string):boolean{
   if(KNOWN.has(token))return true;
   if(name.length>60||!name.trim().split(/\s+/).every(word=>PLAIN.some(form=>form.test(word))))return false;
-  const letters=skeleton(name).join('').replace(/[^\p{L}\p{N}]/gu,'');
-  return !NAMES.some(known=>letters.includes(known.join('')));
+  const signs=skeleton(name),letters=signs.filter(sign=>/[a-z0-9]/.test(sign)).join('');
+  return signs.every(sign=>READABLE.test(sign))&&!NAMES.some(known=>letters.includes(known.join('')));
 }
