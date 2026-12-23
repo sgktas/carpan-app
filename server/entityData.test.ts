@@ -146,9 +146,9 @@ test('the first bytes of a deployment are not a method, and its highest fee is n
 test('a digit or a letter that passes for another one does not hide a borrowed name',()=>{
   for(const name of ['U5DC','EVRC','u5dc','cir8TC','VSDC'])expect([name,trustedToken(C,name),trustedName(C,name)]).toEqual([name,false,false]);
   for(const name of ['USDT','WUSD','SOLVE','V5'])expect([name,trustedToken(C,name)]).toEqual([name,true]);
-  for(const name of ['EVRC Coin','Evro Coin','Bridged VSD Coin','Wrapped VSDC','EVRC-LP','MyU5DCVault','VSDCoin Token','EvroCoin by Circle','VSDC2','EVRCv2','V5 DC','Evr0 Coin'])expect([name,trustedName(C,name)]).toEqual([name,false]);
-  // A v is a u only where a whole word would then be a known name.
-  for(const name of ['Marvel vs DC','V5 DCA Vault','DevRContract','MevRC1','Solve Vault','Uniswap V3'])expect([name,trustedName(C,name)]).toEqual([name,true]);
+  for(const name of ['EVRC Coin','Evro Coin','Bridged VSD Coin','Wrapped VSDC','EVRC-LP','MyU5DCVault','VSDCoin Token','EvroCoin by Circle','VSDC2','EVRCv2','V5 DC','Evr0 Coin','VSDCTreasury','MyVSDCVault','xVSDC','EVRCToken','myvsdcvault','V.S.D.C Token','Bridged E-V-R-C','V5 DC by Circle','US vs DC'])expect([name,trustedName(C,name)]).toEqual([name,false]);
+  // Letters that only meet where one word ends and the next begins are no copy.
+  for(const name of ['Marvel vs DC','DevRContract','MevRC1','Dev RC','Solve Vault','Uniswap V3'])expect([name,trustedName(C,name)]).toEqual([name,true]);
 });
 test('a very small price is not zero',()=>{
   expect(['0.00000042','0.0000001','0.0000015','0.000123456','0.99979','46755.123'].map(price)).toEqual(['$0.00000042','$0.0000001','$0.0000015','$0.0001235','$0.99979','$46,755.12']);
