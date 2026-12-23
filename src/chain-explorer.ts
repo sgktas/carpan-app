@@ -4,7 +4,8 @@ export const explorerKinds=['transfers','transactions','tokens','blocks','verifi
 export type ExplorerKind=typeof explorerKinds[number];
 export type ExplorerQuery={kind:ExplorerKind;address?:string;hash?:string;token?:string;block?:string;tokenId?:string;type?:string;q?:string;cursor?:string};
 export type ExplorerRow={id:string;title:string;address:string|null;from:string|null;to:string|null;hash:string|null;token:string|null;symbol:string;raw:string|null;decimals:number|null;nftId:string|null;block:number|null;timestamp:string|null;status:string|null;data:Record<string,unknown>};
-export type ExplorerResult={network:ExplorerNetwork;kind:ExplorerKind;items:ExplorerRow[];detail:Record<string,unknown>|null;nextCursor:string|null;fetchedAt:string;source:string;cached?:boolean;page?:{offset:number;total:number;limit:number};policy?:{mode:string;arcMs:number;otherMs:number;pollMs:number;liveMs?:number}};
+/** `methods` comes with Arc transactions: names of the bare four-byte codes among them, as far as they are known. */
+export type ExplorerResult={network:ExplorerNetwork;kind:ExplorerKind;methods?:Record<string,string>;items:ExplorerRow[];detail:Record<string,unknown>|null;nextCursor:string|null;fetchedAt:string;source:string;cached?:boolean;page?:{offset:number;total:number;limit:number};policy?:{mode:string;arcMs:number;otherMs:number;pollMs:number;liveMs?:number}};
 export type LiveSnapshot={network:ExplorerNetwork;blocks:ExplorerRow[];transactions:ExplorerRow[];stats:Record<string,unknown>|null;fetchedAt:string;source:string;liveMs:number;mode:string;failed:{section:string;error:string}[];
  /** Token movements by transaction hash for every transaction in `movementBlocks`; null = not read yet. `methods` maps a four-byte code to its name. */
  movements:Record<string,TxMovement[]>;movementBlocks:{from:number;to:number}|null;methods:Record<string,string>};

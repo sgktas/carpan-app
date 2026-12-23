@@ -16,6 +16,7 @@ function fixture(limit=2,maxKeys=4096){
  const router=Router();router.use(createArcWalletReadGuard({limiter,limit,clock:()=>now}));
  router.get('/arc/wallets/:address/:kind?',(req,res)=>{reads++;const cursor=new URL(req.url,'https://fixture.invalid').searchParams.get('cursor');
    res.json({reads,...cursor?{next:decodeWalletCursor(cursor,req.params.address.toLowerCase(),filters)}:{}});});
+ router.get('/onchain/networks/:id/blocks/:number/around',(_req,res)=>{reads++;res.json({reads});});
  router.get('/arc/wallets/:address/label',(_req,res)=>res.json({label:'private-fixture'}));
  router.get('/',(_req,res)=>res.json({public:true}));
  const request=(path:string,agent=browser,ip='203.0.113.10',extraHeaders:Record<string,string>={})=>new Promise<Response>(resolve=>{
@@ -135,4 +136,10 @@ test('the live feed shows the live limit in the reader’s language',async()=>{
   setLanguage('tr');expect(await shown()).toBe('Çok fazla canlı veri isteği. Biraz bekleyip yeniden dene.');
   setLanguage('en');expect(await shown()).toBe('Too many live data requests. Wait a moment and try again.');
  }finally{globalThis.fetch=saved;setLanguage('en');}
+});
+
+test('the neighbours of a block are read from the node, so they share the research limit and are closed to crawlers',async()=>{
+ const {request,reads}=fixture(1),path='/onchain/networks/5042/blocks/37904744/around';
+ expect((await request(path,'GPTBot/1.0')).status).toBe(403);expect(reads()).toBe(0);
+ expect((await request(path)).status).toBe(200);expect((await request(`${path}/`)).status).toBe(429);
 });

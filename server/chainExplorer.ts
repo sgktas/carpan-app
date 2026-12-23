@@ -2,7 +2,7 @@ import {alchemyLiveBackup} from './alchemyLive';
 import {alchemyArcTransferItems} from './alchemyFeeds';
 import {arcMovements} from './arcMovements';
 import {lookupMethod,methodNames,nextLookup} from './arcMethodNames';
-import {explorerRequest,discoveryPolicy,cacheHit,isStoredSource} from './explorerBudget';
+import {explorerRequest,discoveryPolicy,cacheHit,isStoredSource,SourceNotFoundError} from './explorerBudget';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import snapshot from './blockscout-networks.json';
 import type {Database} from 'bun:sqlite';
@@ -96,7 +96,7 @@ export function explorerPath(q:ExplorerQuery,next:Record<string,unknown>={}):str
 }
 async function upstream(network:ExplorerNetwork,path:string,ttl:number,background:boolean){
  const publicUrl=`${network.explorer}/api/v2${path}`;
- try{return await explorerRequest(key?`https://api.blockscout.com/${network.id}/api/v2${path}`:publicUrl,publicUrl,key,ttl,background);}catch(e){throw new ExplorerError(e instanceof Error?e.message:'Veri kaynagi alinamadi.');}
+ try{return await explorerRequest(key?`https://api.blockscout.com/${network.id}/api/v2${path}`:publicUrl,publicUrl,key,ttl,background);}catch(e){throw new ExplorerError(e instanceof Error?e.message:'Veri kaynagi alinamadi.',e instanceof SourceNotFoundError?404:503);}
 }
 export function normalizeExplorerRow(value:unknown,chain:string,kind:ExplorerKind,index:number):ExplorerRow{
  const v=object(value),token=object(v.token),total=object(v.total),action=object(v.action),metadata=object(v.metadata),a=address(v.address)||address(v.address_hash)||address(v.hash);
@@ -174,7 +174,8 @@ export async function explorerData(chain:string,q:ExplorerQuery,background=false
   }
   if(!up)throw failure;
   const {payload:result,source,fetchedAt,cached}=up,normalized=normalizeExplorerPayload(result,chain,q,next);
-  return {network,kind:q.kind,items:normalized.items,detail:normalized.detail,...('page' in normalized?{page:normalized.page}:{}),nextCursor:normalized.next?encodeExplorerCursor(chain,q,normalized.next):null,fetchedAt:new Date(fetchedAt).toISOString(),cached,policy:discoveryPolicy(),source:`${source} · ${network.name}`};})();
+  const named=chain==='5042'&&['transactions','blockTransactions','tx'].includes(q.kind)?{methods:methodNames([...normalized.items.map(row=>row.data),normalized.detail].flatMap(row=>typeof row?.method==='string'?[row.method.toLowerCase()]:[]))}:{};
+  return {network,kind:q.kind,...named,items:normalized.items,detail:normalized.detail,...('page' in normalized?{page:normalized.page}:{}),nextCursor:normalized.next?encodeExplorerCursor(chain,q,normalized.next):null,fetchedAt:new Date(fetchedAt).toISOString(),cached,policy:discoveryPolicy(),source:`${source} · ${network.name}`};})();
  cache.set(id,{until:Date.now()+Math.min(ttl>0?ttl:60000,60000),value});if(cache.size>300)cache.delete(cache.keys().next().value!);value.catch(()=>cache.delete(id));return value;
 }
 /** Network details for the backup path; the directory itself may be unreachable during an explorer outage. */

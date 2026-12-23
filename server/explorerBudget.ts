@@ -82,6 +82,8 @@ let explorerFetch:ExplorerFetch=(url,init)=>fetch(url,init);
 /** Test seam only. */
 export function setExplorerFetchForTests(fn:ExplorerFetch|null){explorerFetch=fn||((url,init)=>fetch(url,init));}
 const PRO_RETRY_MS=15*60000;
+/** The source answered and does not know this record; anything else that fails is an outage. */
+export class SourceNotFoundError extends Error{constructor(){super('Kayıt bulunamadı.');}}
 async function performRequest(primary:string,publicUrl:string,key:string|undefined,ttl=60000,background=false,allowStale=true,purpose:ExplorerPurpose=background?'discovery':'research'){
  const endpoint=explorerEndpoint(primary),cost=explorerRequestCost(primary,budget?.cost||20);
  const saved=budget?.read(publicUrl,ttl,purpose,endpoint);if(saved)return {...saved,cached:true};
@@ -90,7 +92,7 @@ async function performRequest(primary:string,publicUrl:string,key:string|undefin
  const chain=new URL(primary).pathname.split('/')[1];
  const call=async(url:string,pro:boolean)=>{if(pro)await pace();else{await publicPace();budget?.bump('public_calls');}let response:Response;try{response=await explorerFetch(url,{headers:{...headers,...(pro?{Authorization:`Bearer ${key}`}:{})},signal:AbortSignal.timeout(12000),redirect:'error'});}catch(e){budget?.bump('errors',purpose,endpoint);throw e;}if(pro)budget?.observe(response,purpose,endpoint);else if(!response.ok)budget?.bump('errors',purpose,endpoint);return response;};
  const finish=async(response:Response,source:string)=>{
-  if(!response.ok){const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri (kaynak hatası)`,cached:true};throw new Error(`Veri kaynağı şu anda yanıt vermiyor (HTTP ${response.status}).`);}
+  if(!response.ok){const old=allowStale?budget?.read(publicUrl,86400000,purpose,endpoint):null;if(old)return {...old,source:`${old.source} · kayıtlı veri (kaynak hatası)`,cached:true};throw response.status===404?new SourceNotFoundError():new Error(`Veri kaynağı şu anda yanıt vermiyor (HTTP ${response.status}).`);}
   const payload=await response.json(),fetchedAt=Date.now();budget?.write(publicUrl,payload,source);return {payload,source,fetchedAt,cached:false};
  };
  // The free public explorer is the fallback whenever PRO cannot be used: no credits, a reserved budget,

@@ -9,6 +9,8 @@ const BASE = '/api';
 // Remove the legacy JavaScript-readable bearer token; sessions now use HttpOnly cookies.
 if (typeof localStorage !== 'undefined') localStorage.removeItem('rb_session');
 
+/** A refused request; `status` tells a missing record (404) from an outage. */
+export class ApiError extends Error{constructor(message:string,readonly status:number){super(message);}}
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const res = await fetch(`${BASE}${path}`, {
@@ -19,7 +21,7 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(t(err.error || "İstek başarısız"));
+    throw new ApiError(t(err.error || "İstek başarısız"),res.status);
   }
   return res.json();
 }
@@ -86,6 +88,7 @@ export const api = {
   explorerData:(chain:string,query:import('./chain-explorer').ExplorerQuery)=>req<import('./chain-explorer').ExplorerResult>('GET',`/onchain/networks/${encodeURIComponent(chain)}/data?${new URLSearchParams(Object.entries(query).filter(([,v])=>v!==undefined) as [string,string][])}`),
   bridgeFlow:(calm=false)=>req<import('./bridge-flow').BridgeFlowSnapshot>('GET',`/onchain/bridge/live${calm?'?pace=calm':''}`),
   liveSnapshot:(chain:string)=>req<import('./chain-explorer').LiveSnapshot>('GET',`/onchain/networks/${encodeURIComponent(chain)}/live`),
+  blockAround:(number:number)=>req<import('./chain-explorer').BlockAround>('GET',`/onchain/networks/5042/blocks/${number}/around`),
   networkWatchlist:()=>req<import('./chain-explorer').NetworkWatch[]>('GET','/onchain/watchlist'),
   saveNetworkWatch:(chain:string,address:string,label='')=>req<import('./chain-explorer').NetworkWatch[]>('PUT',`/onchain/networks/${encodeURIComponent(chain)}/watchlist`,{address,label}),
   removeNetworkWatch:(chain:string,address:string)=>req<import('./chain-explorer').NetworkWatch[]>('DELETE',`/onchain/networks/${encodeURIComponent(chain)}/watchlist`,{address}),

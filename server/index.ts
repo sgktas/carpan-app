@@ -20,6 +20,7 @@ import {createProductUsage} from './productUsage';
 import {FINANCE_API_ENABLED,createFinanceApiAvailabilityGuard} from './apiAvailability';
 import {linkVerifiedXAccount,XAccountLinkConflictError} from './xAccountLink';
 import {initArcMovements} from './arcMovements';
+import {blockAround} from './arcBlocks';
 import {initMethodNames} from './arcMethodNames';
 import {initExplorerBudget,explorerBudgetStatus} from './explorerBudget';
 import {initProjectAddresses,projectAddresses,saveProjectAddress,relatedProjects} from './projectAddresses';
@@ -667,6 +668,12 @@ app.get('/onchain/networks/:chainId/live',async(req,res)=>{
 app.get('/onchain/networks/:chainId/data',async(req,res)=>{
   try{res.json(await explorerData(req.params.chainId,parseExplorerQuery(req.query)));}
   catch(e){res.status(e instanceof ExplorerError?e.status:503).json({error:e instanceof ExplorerError?e.message:'Zincir verisi alınamadı.'});}
+});
+app.get('/onchain/networks/:chainId/blocks/:number/around',async(req,res)=>{
+  const number=Number(req.params.number);
+  if(req.params.chainId!=='5042'||!/^(0|[1-9]\d{0,12})$/.test(req.params.number))return res.status(400).json({error:'Geçerli bir Arc blok numarası gerekli.'});
+  try{res.json(await blockAround(number));}
+  catch{res.status(503).json({error:'Komşu bloklar şu anda okunamadı.'});}
 });
 app.get('/onchain/watchlist',requireAuth as any,(req:AuthRequest,res)=>{res.set('Cache-Control','private, no-store');res.json(networkWatchlist(db,req.userId!));});
 for(const method of ['put','delete'] as const)app[method]('/onchain/networks/:chainId/watchlist',requireAuth as any,async(req:AuthRequest,res)=>{
