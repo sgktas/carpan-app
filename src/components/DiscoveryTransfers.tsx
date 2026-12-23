@@ -12,6 +12,7 @@ import {researchUrl} from '../chain-explorer';
 import {type DiscoveryFeed,type DiscoveryTransfer} from '../discovery-transfers';
 import {filterDiscovery,type DiscoveryFilters} from '../discovery-filters';
 import {useArcAsset} from './ArcAssetPicker';
+import './arc-live-feed.css';
 import './discovery-filters.css';
 import {useVisiblePolling} from '../hooks/useVisiblePolling';
 import {AddressAvatar,TokenMark} from './TerminalVisuals';

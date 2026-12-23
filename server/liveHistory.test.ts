@@ -94,3 +94,9 @@ test('a method called like a built-in of the language stays plain text',()=>{
     expect(second.txs[0].method).toBe(name);
   }
 });
+
+test('an answer from a server that does not know movements and method names yet still gives a history',()=>{
+  const {movements:_,movementBlocks:__,methods:___,...older}=snapshot([15],[txRow(1,15,{method:'0x12345678'})]);
+  const history=mergeLive(mergeLive(null,older as LiveSnapshot),older as LiveSnapshot);
+  expect(history.txs[0]).toMatchObject({method:'0x12345678',movements:null});
+});

@@ -8,6 +8,7 @@ import {displayRaw} from '../arc-wallet';
 import {researchUrl} from '../chain-explorer';
 import type {BridgeFlowRow,BridgeFlowSnapshot} from '../bridge-flow';
 import {useVisiblePolling} from '../hooks/useVisiblePolling';
+import './arc-live-feed.css';
 import './arc-bridge-flow.css';
 
 const short=(a:string)=>`${a.slice(0,7)}…${a.slice(-4)}`;

@@ -50,7 +50,9 @@ function partyName(value:unknown):string|null{
   return name&&!PROXY.test(name)&&!WALLET.test(name)?name:null;
 }
 
-export function mergeLive(previous:LiveHistory|null,next:LiveSnapshot):LiveHistory{
+export function mergeLive(previous:LiveHistory|null,given:LiveSnapshot):LiveHistory{
+  // While a release is under way the page may be newer than the server's answer.
+  const next:LiveSnapshot={...given,methods:given.methods||{},movements:given.movements||{},movementBlocks:given.movementBlocks||null};
   const blockMap=new Map((previous?.blocks||[]).map(block=>[block.number,block]));
   for(const row of next.blocks){const block=toLiveBlock(row);if(block)blockMap.set(block.number,fuller(blockMap.get(block.number),block));}
   const blocks=[...blockMap.values()].sort((a,b)=>b.number-a.number).slice(0,MAX_BLOCKS),oldest=blocks.at(-1)?.number??0;

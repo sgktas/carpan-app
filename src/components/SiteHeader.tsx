@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {ArrowLeftRight,LayoutGrid,ReceiptText,Search,SquareTerminal} from 'lucide-react';
 import {BRAND} from '../brand';
@@ -50,7 +50,7 @@ function subLinks(section:Section|null,active:string,pathname:string):{name:stri
 }
 
 /** One menu for every page: the four sections, the section's own links, search and account. On a phone the sections move to the bottom. */
-export function SiteHeader({active,filter}:{active:string;filter?:HeaderFilter}){
+export function SiteHeader({active,filter,status}:{active:string;filter?:HeaderFilter;status?:ReactNode}){
   const {t}=useI18n(),{pathname}=useLocation();
   const [palette,setPalette]=useState<string|null>(null),[searching,setSearching]=useState(false);
   const field=useRef<HTMLInputElement>(null);
@@ -81,7 +81,7 @@ export function SiteHeader({active,filter}:{active:string;filter?:HeaderFilter})
       {filter&&<button type="button" className="sh-icon sh-find-toggle" aria-label={t('Ara')} aria-expanded={searching} onClick={()=>{if(searching)filter.onChange('');setSearching(!searching);}}><Search size={20} aria-hidden="true"/></button>}
       <CarpanHeaderControls/>
     </header>
-    {sub&&<nav className="sh-sub" aria-label={t(sub.name)}>{sub.links.map(link)}{sub.pages.length>0&&<span className="sh-split" aria-hidden="true"/>}{sub.pages.map(link)}</nav>}
+    {sub&&<nav className="sh-sub" aria-label={t(sub.name)}>{sub.links.map(link)}{sub.pages.length>0&&<span className="sh-split" aria-hidden="true"/>}{sub.pages.map(link)}{status&&<span className="sh-status">{status}</span>}</nav>}
     {!paying&&<nav className="sh-bottom" aria-label={t('Ana menü')}>{sections.map(({key,to,label,current,Icon})=><Link key={key} to={to} aria-current={current}><Icon size={21} aria-hidden="true"/>{label}</Link>)}</nav>}
     <CommandPalette open={palette!==null} initial={palette||''} onClose={()=>setPalette(null)}/>
   </div>;

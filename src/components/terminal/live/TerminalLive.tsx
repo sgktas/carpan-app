@@ -1,0 +1,61 @@
+import {useCallback,useState} from 'react';
+import {Pause,Play} from 'lucide-react';
+import {t,getLocale} from '../../../i18n/index';
+import type {ArcDeployment,ArcVerifiedContract} from '../../../types';
+import {useLiveHistory} from '../../../hooks/useLiveHistory';
+import type {LiveBlock} from '../../../live-history';
+import {formatPercent} from '../../../number-format';
+import {ArcBridgeActivity} from '../../ArcBridgeActivity';
+import {DiscoveryTransfers} from '../../DiscoveryTransfers';
+import {SiteHeader} from '../../SiteHeader';
+import {BlockRail} from './BlockRail';
+import {BlockTable} from './BlockTable';
+import {LiveTabs,readTab,saveTab,type LiveTab} from './LiveTabs';
+import {NetworkStrip} from './NetworkStrip';
+import {TransactionTable} from './TransactionTable';
+import {useBlockTransactions} from './useBlockTransactions';
+import {useDailyTransactions} from './useDailyTransactions';
+import './terminal-live.css';
+
+const RECENT=100,TABS:LiveTab[]=['tx','blocks','transfers','bridge'];
+const ignore=()=>{};
+export type TerminalLiveProps={deployments:ArcDeployment[];verified:ArcVerifiedContract[];deploymentLoading:boolean;deploymentError:string;verifiedLoading:boolean;verifiedError:string;lagBlocks:number};
+
+/** The home of the Terminal: what is happening on Arc right now, block by block. */
+export function TerminalLive(_:TerminalLiveProps){
+  const {history,head,snapshot,error,loading,paused,setPaused,reload}=useLiveHistory(),{days}=useDailyTransactions();
+  const [stored,setStored]=useState<LiveTab>(readTab),tab=TABS.includes(stored)?stored:'tx';
+  const picked=useBlockTransactions(history,snapshot);
+  const open=useCallback((next:LiveTab)=>{setStored(next);saveTab(next);},[]);
+  const change=(next:LiveTab)=>{picked.pick(null);open(next);};
+  const pick=(block:LiveBlock)=>{picked.pick(picked.block?.number===block.number?null:block);open('tx');};
+  const state=paused?t('Duraklatıldı'):snapshot?.mode==='cached'?t('Kayıtlı veri'):snapshot?.mode==='saving'?t('Tasarruf modu'):t('Canlı');
+  const status=<><span className={`tl-state${paused?' is-paused':''}`}><i/>{state}</span>
+    <button type="button" className="sh-icon" aria-pressed={paused} aria-label={paused?t('Canlı akışı sürdür'):t('Canlı akışı duraklat')} onClick={()=>setPaused(!paused)}>{paused?<Play size={16}/>:<Pause size={16}/>}</button></>;
+  const {block}=picked,rows=block?picked.txs:(history?.txs||[]).filter(tx=>head===null||tx.block<=head).slice(0,RECENT);
+  return <>
+    <SiteHeader active="overview" status={status}/>
+    <main className="tl">
+      <h1 className="tl-hidden">{t('Canlı Arc ağı')}</h1>
+      {error&&<div className="tl-error" role="alert"><span>{error}{history?t(' Son başarılı görüntü korunuyor.'):''}</span>{!history&&<button type="button" onClick={reload}>{t('Yeniden dene')}</button>}</div>}
+      {!!snapshot?.failed.length&&<div className="tl-error" role="status">{snapshot.failed.map(item=>`${item.section}: ${item.error}`).join(', ')}</div>}
+      <NetworkStrip snapshot={snapshot} head={head} days={days}/>
+      {history&&head!==null?<BlockRail blocks={history.blocks} txs={history.txs} head={head} selected={block?.number??null} onSelect={pick}/>:loading&&<p className="tl-none" role="status">{t('Bloklar yükleniyor…')}</p>}
+      <section className="tl-main" aria-label={t('Canlı Arc ağı')}>
+        <div className="tl-bar"><LiveTabs tabs={TABS} active={tab} onChange={change}/></div>
+        <div className="tl-scroll" role="tabpanel" id="tl-panel" aria-labelledby={`tl-tab-${tab}`}>
+          {tab==='tx'&&<>
+            {block&&<div className="tl-pick"><b>{t('Blok')} {block.number.toLocaleString(getLocale())}</b><span>{block.timestamp?new Date(block.timestamp).toLocaleTimeString('tr-TR',{hour12:false}):'—'}</span><span>{t('{0} işlem',[block.count])}</span><span>Gas {block.gasPercent===null?'—':formatPercent(block.gasPercent,getLocale())}</span><button type="button" onClick={()=>picked.pick(null)}>{t('Canlı akışa dön')}</button></div>}
+            {block&&picked.loading&&<p className="tl-note" role="status">{t('Bloğun diğer işlemleri yükleniyor…')}</p>}
+            {block&&picked.error&&<p className="tl-note is-bad" role="alert">{t('Bloğun bütün işlemleri alınamadı.')} {picked.error} <button type="button" onClick={picked.retry}>{t('Yeniden dene')}</button></p>}
+            {block&&!picked.loading&&!picked.error&&rows.length>0&&rows.length<block.count&&<p className="tl-note">{t('{0} işlemden {1} tanesi yüklendi.',[block.count,rows.length])}</p>}
+            {block&&!block.count&&!rows.length?<p className="tl-none">{t('Bu blok boş, içinde işlem yok. Arc işlem gelmese de blok üretir.')}</p>:rows.length>0&&<TransactionTable txs={rows} names={history?.names||{}}/>}
+          </>}
+          {tab==='blocks'&&history&&head!==null&&<BlockTable blocks={history.blocks} head={head} onPick={pick}/>}
+          {tab==='transfers'&&<div className="tl-older"><DiscoveryTransfers onPage={ignore}/></div>}
+          {tab==='bridge'&&<div className="tl-older"><ArcBridgeActivity/></div>}
+        </div>
+      </section>
+    </main>
+  </>;
+}

@@ -30,6 +30,9 @@ div.sh :focus-visible{outline:2px solid var(--tm-ac);outline-offset:2px;border-r
 .sh .sh-sub a:focus-visible{outline-offset:-2px}
 .sh .sh-split{flex:none;width:1px;height:18px;margin:0 8px;background:var(--tm-ln)}
 
+.sh .sh-status{display:flex;align-items:center;gap:4px;margin-left:auto}
+.sh .sh-status .sh-icon{width:32px;height:32px}
+
 .sh .carpan-header-controls{gap:4px;font:inherit;color:var(--tm-ink)}
 .sh .sh-signin{min-height:36px;padding:0 14px;margin-right:6px;border:1px solid var(--tm-ac);border-radius:8px;background:var(--tm-ac);color:var(--tm-onac);font:600 14px/1 var(--tm-font);white-space:nowrap}
 .sh .sh-signin:hover{filter:brightness(1.08)}
@@ -56,6 +59,7 @@ div.sh :focus-visible{outline:2px solid var(--tm-ac);outline-offset:2px;border-r
   .sh .sh-signin{font-size:13px;padding:0 12px;margin-right:2px}
   .sh .sh-sub{height:46px;padding:0 10px}
   .sh .sh-sub a{padding:8px 12px}
+  .sh .sh-status .sh-icon{width:44px;height:44px}
   .sh .sh-bottom{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--tm-ln);background:var(--tm-bg);padding-bottom:env(safe-area-inset-bottom)}
   .sh .sh-bottom a{display:grid;justify-items:center;align-content:center;gap:2px;height:56px;font-size:12px;color:var(--tm-mu)}
   .sh .sh-bottom a[aria-current]{color:var(--tm-ac);font-weight:600}

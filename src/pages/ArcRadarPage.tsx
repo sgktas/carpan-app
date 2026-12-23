@@ -11,9 +11,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ArcTerminalHeader } from '../components/ArcTerminalHeader';
-import { HomeIntro } from '../components/HomeIntro';
 import { ArcTokenModule } from '../components/ArcDiscovery';
-import {TerminalHome} from '../components/terminal/TerminalHome';
+import {TerminalLive} from '../components/terminal/live/TerminalLive';
 import {ArcAlerts} from '../components/ArcAlerts';
 import {ArcFlowMap} from '../components/ArcFlowMap';
 import {ChainResearch} from '../components/ChainResearch';
@@ -206,12 +205,12 @@ export function ArcRadarPage() {
     } finally { setMoreLoading(false); }
   };
 
+  if(view==='overview')return <div className="tm"><TerminalLive deployments={deployments} verified={verified} deploymentLoading={loading} deploymentError={error} verifiedLoading={verifiedLoading} verifiedError={verifiedError} lagBlocks={status?.lagBlocks||0}/></div>;
+
   return <div className="arc-radar aw-terminal aw-terminal-v3 at-home carpan-data-workspace">
     <ArcTerminalHeader active={view}/>
-    {location.pathname==='/'&&view==='overview'&&<HomeIntro/>}
-    <main className={view==='overview'?'at-root-main':'at-root-main at-module-main'}>
-      {view==='overview'?<TerminalHome deployments={deployments} verified={verified} deploymentLoading={loading} deploymentError={error} verifiedLoading={verifiedLoading} verifiedError={verifiedError} lagBlocks={status?.lagBlocks||0}/>:
-        view==='explorer'?<ChainResearch/>:
+    <main className="at-root-main at-module-main">
+      {view==='explorer'?<ChainResearch/>:
         view==='flow'?<ArcFlowMap/>:
         view==='bridge'?<Suspense fallback={<CarpanPageLoading/>}><ArcBridge/></Suspense>:
         view==='token'?<ArcTokenModule/>:
@@ -295,7 +294,7 @@ export function ArcRadarPage() {
 
       }
       
-      {['overview','contracts','verified','following','alerts'].includes(view)&&<div className="at-footer"><span>{t("ARC KONTRAT İNDEKSİ ·")}{status?.lastProcessedBlock?t("BLOK {0}", [status.lastProcessedBlock.toLocaleString(getLocale())]):t("BAĞLANIYOR")}</span></div>}
+      {['contracts','verified','following','alerts'].includes(view)&&<div className="at-footer"><span>{t("ARC KONTRAT İNDEKSİ ·")}{status?.lastProcessedBlock?t("BLOK {0}", [status.lastProcessedBlock.toLocaleString(getLocale())]):t("BAĞLANIYOR")}</span></div>}
     </main>
   </div>;
 }

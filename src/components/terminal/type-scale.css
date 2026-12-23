@@ -9,10 +9,10 @@
  * the scale lives in a single place instead of being re-edited in each page's stylesheet.
  * The landing hero keeps its own showcase sizes (it has no shared header). */
 
-html:has(.sh) body :is(h1,h2,h3,h4){font-family:Manrope,'DM Sans',sans-serif!important}
+html:has(.sh):not(:has(.tm)) body :is(h1,h2,h3,h4){font-family:Manrope,'DM Sans',sans-serif!important}
 
 /* Tables (Explorer and the other research tables) */
-html:has(.sh) body :is(.aw-table,.cx-table,.at-feed-table) th{font-size:11px!important}
+html:has(.sh):not(:has(.tm)) body :is(.aw-table,.cx-table,.at-feed-table) th{font-size:11px!important}
 html:has(.sh) body :is(.aw-table,.cx-table) td{font-size:13px!important}
 html:has(.sh) body .aw-text{font-size:13px!important}
 html:has(.sh) body .aw-number{font-size:13px!important}
