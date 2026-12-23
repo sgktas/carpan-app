@@ -15,8 +15,10 @@ const PLAIN=[new RegExp(`^${LATIN}(?:${LATIN}|${REST})*$`,'u'),new RegExp(`^${AS
 const misleads=(symbol:string)=>!PLAIN.some(form=>form.test(symbol))||borrows(symbol)||[/[^\p{L}\p{N}\p{M}\p{S}]/u,/[^\p{L}\p{N}\p{M}]/u].some(end=>borrows(symbol.split(end)[0]));
 /** False when a token's name could mislead: it borrows a known asset's name, or reads like part of the amount beside it. */
 export const trustedToken=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);
-/** A long name may have several words; no run of them may pass for a known asset. Shown small beside the symbol, so it is left out rather than marked. */
+/** A long name is left out when a known name is anywhere in it, when its letters mix scripts, or when it is too long to be one. */
 export function trustedName(token:string,name:string):boolean{
-  const words=name.trim().split(/\s+/);
-  return KNOWN.has(token)||words.every(word=>!misleads(word))&&!words.some((_,from)=>words.some((_,to)=>to>=from&&borrows(words.slice(from,to+1).join(' '))));
+  if(KNOWN.has(token))return true;
+  if(name.length>60||!name.trim().split(/\s+/).every(word=>PLAIN.some(form=>form.test(word))))return false;
+  const letters=skeleton(name).join('').replace(/[^\p{L}\p{N}]/gu,'');
+  return !NAMES.some(known=>letters.includes(known.join('')));
 }
