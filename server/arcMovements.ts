@@ -28,7 +28,9 @@ const NAMES=[...KNOWN.values()].map(skeleton);
 /** A sign we cannot read may stand for any letter, as long as at least half of the name is spelled out. */
 const borrows=(symbol:string)=>{const letters=skeleton(symbol);return NAMES.some(name=>name.length===letters.length&&
   letters.every((letter,i)=>letter===name[i]||!/[a-z0-9]/.test(letter))&&letters.filter((letter,i)=>letter===name[i]).length*2>=name.length);};
-const trusted=(token:string,symbol:string)=>KNOWN.has(token)||!borrows(symbol);
+/** "000 USDC" next to an amount would read as a larger amount, and "USDC official" as the real one. */
+const misleads=(symbol:string)=>/\s/u.test(symbol)||/^[^\p{L}]/u.test(symbol)||borrows(symbol)||borrows(symbol.split(/[^\p{L}\p{N}\p{M}\p{S}]/u)[0]);
+const trusted=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);
 
 type Transfer={hash:string;index:number;token:string;from:string;to:string;raw:bigint|null;nftId:string|null};
 function readTransfer(value:unknown):Transfer|null{

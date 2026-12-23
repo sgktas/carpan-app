@@ -150,3 +150,9 @@ test('blocks the node has not reached yet are not reported as read',async()=>{
   await expect(arcMovements(30,40,rpc('0xa'))).rejects.toThrow('behind');
   await expect(arcMovements(50,60,rpc(new Error('busy')))).rejects.toThrow();
 });
+
+test('a name that could be read as part of the amount, or that starts with a known name, is marked',()=>{
+  const flag=(symbol:string)=>one([log(TOKEN,1n)],new Map([[TOKEN,{symbol,decimals:6}]]))[0].trusted;
+  for(const symbol of ['000 USDC','000USDC','.5M','-USD','free USDC','USDC official','USDC.e','USDC-x','ЕURС_1',',000'])expect([symbol,flag(symbol)]).toEqual([symbol,false]);
+  for(const symbol of ['AERO-CL','bbqUSDC','cbBTC','LINK','代币'])expect([symbol,flag(symbol)]).toEqual([symbol,true]);
+});
