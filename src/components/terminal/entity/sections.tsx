@@ -60,10 +60,10 @@ function Collections({address}:{address:string}){
     {data.items.map((row,index)=>{const token=tokenOf(row.data.token);return <li className="en-row" key={`${row.id}:${index}`}><span className="en-main">{token?<><Link className="en-link" to={addressUrl(token.token)}>{tokenLabel(token)}</Link><NameWarning movement={token}/></>:'—'}</span><b className="en-value"><Label>{t('Adet')}</Label>{whole(row.data.amount)}</b><RawRecord value={row.data}/></li>;})}
   </Rows>}</PagedList>;
 }
-export const TokenTransferRows=({rows,self,wallet}:{rows:ExplorerRow[];/** The page's own address or token. */self:string;wallet?:string})=>{
+export const TokenTransferRows=({rows,self,wallet,seen}:{rows:ExplorerRow[];/** The page's own address or token. */self:string;wallet?:string;seen?:number|null})=>{
   const names=partyNames(rows.flatMap(row=>[row.data.from,row.data.to]));
   return <Rows cols="110px minmax(0,1fr) 16px minmax(0,1fr) minmax(0,210px) 32px" heads={[t('Zaman'),t('Gönderen'),'',t('Alan'),`>${t('Tutar')}`,'']}>
-    {rows.map((row,index)=>{const movement=movementOf(row.data),from=movement?.from||row.from,to=movement?.to||row.to;return <li className="en-row" key={`${row.id}:${index}`}><span className="en-wide en-quiet">{shortTime(row.timestamp)}</span><span className="en-main">{from?<Party address={from} names={names} self={self} end="from"/>:'—'}</span><span className="en-arrow" aria-hidden="true">→</span><span className="en-second">{to?<Party address={to} names={names} self={self} end="to"/>:'—'}<PhoneTime value={row.timestamp}/></span><b className="en-value">{movement?<MoveAmount movement={movement} self={self}/>:'—'}</b><OpenTx hash={row.hash} wallet={wallet}/></li>;})}
+    {rows.map((row,index)=>{const movement=movementOf(row.data),from=movement?.from||row.from,to=movement?.to||row.to;return <li className="en-row" key={`${row.id}:${index}`}><span className="en-wide en-quiet">{shortTime(row.timestamp)}</span><span className="en-main">{from?<Party address={from} names={names} self={self} end="from"/>:'—'}<Fresh block={row.block} seen={seen}/></span><span className="en-arrow" aria-hidden="true">→</span><span className="en-second">{to?<Party address={to} names={names} self={self} end="to"/>:'—'}<PhoneTime value={row.timestamp}/></span><b className="en-value">{movement?<MoveAmount movement={movement} self={self}/>:'—'}</b><OpenTx hash={row.hash} wallet={wallet}/></li>;})}
   </Rows>;
 };
 

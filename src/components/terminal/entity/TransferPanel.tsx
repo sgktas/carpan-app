@@ -23,7 +23,7 @@ export function TransferPanel({address,filters,onFilters,all,seen}:{address:stri
   return <>
     <div className="en-tools"><div className="tl-seg" role="group" aria-label={t('Yön')}>{directions.map(([key,label])=><button key={key} type="button" aria-pressed={filters.direction===key} onClick={()=>onFilters({...filters,direction:key})}>{label}</button>)}</div>
       <button type="button" className="tl-button" ref={toggle} aria-expanded={open} onClick={()=>setOpen(!open)}>{t('Süzgeç')}</button>
-      {narrowed&&<><span className="en-note">{t('Süzülen: {0}',[told])}</span><button type="button" className="tl-button" onClick={()=>onFilters({...NO_FILTER,direction:filters.direction})}>{t('Temizle')}</button></>}</div>
+      {narrowed&&<><span className="en-note">{t('Süzülen: {0}',[told])}</span><button type="button" className="tl-button" onClick={()=>{onFilters({...NO_FILTER,direction:filters.direction});toggle.current?.focus();}}>{t('Temizle')}</button></>}</div>
     {/* A new direction leaves what was typed; a new filter draws the form again, so the focus goes to its button. */}
     {open&&<FilterForm key={JSON.stringify({...filters,direction:''})} filters={filters} choices={choices} onApply={next=>{onFilters(next);toggle.current?.focus();}}/>}
     <PagedList pages={pages} what={t('Token hareketleri')} none={isOpen(filters)?t('Bu adreste token hareketi yok.'):t('Bu süzgece uyan hareket yok.')}>{data=><><Sum items={data.items}/><TransferRows address={address} items={data.items} seen={seen}/></>}</PagedList>
@@ -49,8 +49,8 @@ function TransferRows({address,items,seen}:{address:string;items:WalletHistory['
 
 const OTHER='other';
 function FilterForm({filters,choices,onApply}:{filters:WalletFilters;choices:TokenChoice[];onApply(filters:WalletFilters):void}){
-  const [token,setToken]=useState(filters.token),[typed,setTyped]=useState(''),[minimum,setMinimum]=useState(filters.minimum&&written(filters.minimum)),[peer,setPeer]=useState(filters.peer),[from,setFrom]=useState(filters.from),[to,setTo]=useState(filters.to),[error,setError]=useState('');
-  const isUsdc=token===ARC_USDC;
+  const [token,setToken]=useState(filters.token),[picked,setPicked]=useState(''),[typed,setTyped]=useState(''),[minimum,setMinimum]=useState(filters.minimum&&written(filters.minimum)),[peer,setPeer]=useState(filters.peer),[from,setFrom]=useState(filters.from),[to,setTo]=useState(filters.to),[error,setError]=useState('');
+  const isUsdc=token===ARC_USDC,/* The choices come from the loaded rows; what was chosen stays when those rows go. */options=token==='all'||token===OTHER||choices.some(item=>item.token===token)?choices:[...choices,{token,label:picked||shortAddress(token)}];
   function apply(event:FormEvent){
     event.preventDefault();
     const chosen=token===OTHER?typed.trim().toLowerCase():token,least=isUsdc&&minimum.trim()?readAmount(minimum,getLocale()):'',other=peer.trim().toLowerCase();
@@ -58,10 +58,10 @@ function FilterForm({filters,choices,onApply}:{filters:WalletFilters;choices:Tok
     if(least===null||least&&(least.split('.')[1]||'').length>6)return setError(t('En az tutarı en çok 6 ondalıklı bir sayı olarak yaz.'));
     if(other&&!isAddress(other))return setError(t('Karşı adres 0x ile başlayan 42 karakter olmalı.'));
     if(from&&to&&from>to)return setError(t('İlk gün, son günden sonra olamaz.'));
-    onApply({...filters,token:chosen,minimum:least,peer:other,from,to});
+    setError('');onApply({...filters,token:chosen,minimum:least,peer:other,from,to});
   }
   return <form className="tl-alert en-filter" aria-label={t('Hareket süzgeci')} noValidate onSubmit={apply}>
-    <label>Token<select value={token} onChange={event=>setToken(event.target.value)}><option value="all">{t('Bütün tokenlar')}</option>{choices.map(item=><option key={item.token} value={item.token}>{item.label}</option>)}<option value={OTHER}>{t('Başka bir token')}</option></select></label>
+    <label>Token<select value={token} onChange={event=>{setToken(event.target.value);setPicked(event.target.selectedOptions[0].text);}}><option value="all">{t('Bütün tokenlar')}</option>{options.map(item=><option key={item.token} value={item.token}>{item.label}</option>)}<option value={OTHER}>{t('Başka bir token')}</option></select></label>
     {token===OTHER&&<label>{t('Token adresi')}<input className="is-long" value={typed} spellCheck={false} onChange={event=>setTyped(event.target.value)}/></label>}
     <label>{t('En az (USDC)')}<input inputMode="decimal" value={isUsdc?minimum:''} disabled={!isUsdc} onChange={event=>setMinimum(event.target.value)}/></label>
     <label>{t('Karşı adres')}<input className="is-long" value={peer} spellCheck={false} onChange={event=>setPeer(event.target.value)}/></label>

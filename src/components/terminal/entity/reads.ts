@@ -26,7 +26,8 @@ function useKept<T>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):v
     if(!entry){const fresh:Kept={value:latest.current()};entry=fresh;kept.set(key,fresh);fresh.value.then(data=>{fresh.data=data;},()=>{if(kept.get(key)===fresh)kept.delete(key);});}
     let alive=true;
     setHeld(old=>({key,data:entry.data!==undefined?entry.data as T:old?.key===key?old.data:null,error:null,loading:entry.data===undefined}));
-    entry.value.then(data=>{if(alive)setHeld({key,data:data as T,error:null,loading:false});},error=>{if(alive)setHeld(old=>({key,data:old?.key===key?old.data:null,error:asApiError(error),loading:false}));});
+    // What was put in its place meanwhile is newer than this answer.
+    entry.value.then(data=>{if(alive)setHeld({key,data:(kept.get(key)?.data??data) as T,error:null,loading:false});},error=>{if(alive)setHeld(old=>({key,data:old?.key===key?old.data:null,error:asApiError(error),loading:false}));});
     return()=>{alive=false;};
   },[key,kept,round,again]);
   const retry=useCallback(()=>setAgain(count=>count+1),[]);
@@ -39,7 +40,7 @@ export function useAfterAddress(address:string){
   const {kept}=useContext(PageMemory);
   return <T,>(load:()=>Promise<T>)=>()=>Promise.resolve().then(()=>kept.get(JSON.stringify({kind:'address',address}))?.value).then(load,load);
 }
-export const useRead=<T,>(key:string|null,load:()=>Promise<T>):Read<T>=>useKept(key,load);
+export const useRead=<T,>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):void}=>useKept(key,load);
 export const useData=(query:ExplorerQuery|null):Read<ExplorerResult>=>useKept(query?JSON.stringify(query):null,()=>api.explorerData('5042',query!));
 
 type Page={items:{id:string}[];nextCursor:string|null;fetchedAt:string;methods?:Record<string,string>;source?:string;skipped?:number};
@@ -50,16 +51,18 @@ export function joinPages<P extends Page>(old:P,next:P):P{
 }
 export type Pages<P>=Read<P>&{busy:boolean;moreError:ApiError|null;/** The page mark is no longer valid (it lasts an hour, or until the server restarts): read again from the start. */expired:boolean;more():void;restart():void};
 export function usePages<P extends Page>(key:string|null,load:(cursor:string)=>Promise<P>):Pages<P>{
-  const read=useKept<P>(key,()=>load('')),[step,setStep]=useState<{key:string|null;busy:boolean;error:ApiError|null}>({key,busy:false,error:null}),mine=step.key===key?step:null;
-  const {data,put,retry}=read,{kept}=useContext(PageMemory),shown=useRef({key,data});
+  type Step={key:string|null;round:number;busy:boolean;error:ApiError|null};
+  const {kept,round}=useContext(PageMemory),read=useKept<P>(key,()=>load('')),[step,setStep]=useState<Step>({key,round,busy:false,error:null}),mine=step.key===key&&step.round===round?step:null;
+  const {data,put,retry}=read,shown=useRef({key,data});
   shown.current={key,data};
   const more=()=>{
     if(!key||!data?.nextCursor||mine?.busy||read.loading)return;
-    setStep({key,busy:true,error:null});
-    load(data.nextCursor).then(next=>{if(shown.current.key!==key)return;if(shown.current.data===data)put(joinPages(data,next));setStep({key,busy:false,error:null});},
-      error=>{if(shown.current.key===key)setStep({key,busy:false,error:asApiError(error)});});
+    const end=(error:ApiError|null)=>setStep(old=>old.key===key&&old.round===round?{...old,busy:false,error}:old);
+    setStep({key,round,busy:true,error:null});
+    // The reader may be at another filter by now; the rows still belong to this one.
+    load(data.nextCursor).then(next=>{if((shown.current.key===key?shown.current.data:kept.get(key)?.data)===data)put(joinPages(data,next));end(null);},error=>end(asApiError(error)));
   };
-  return {...read,busy:!!mine?.busy,moreError:mine?.error??null,expired:mine?.error?.status===400,more,restart:()=>{if(key)kept.delete(key);setStep({key,busy:false,error:null});retry();}};
+  return {...read,busy:!!mine?.busy,moreError:mine?.error??null,expired:mine?.error?.status===400,more,restart:()=>{if(key)kept.delete(key);setStep({key,round,busy:false,error:null});retry();}};
 }
 export const useRows=(query:ExplorerQuery|null):Pages<ExplorerResult>=>usePages(query?JSON.stringify(query):null,cursor=>api.explorerData('5042',{...query!,...(cursor?{cursor}:{})}));
 

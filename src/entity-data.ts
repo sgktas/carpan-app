@@ -80,8 +80,8 @@ export function holderShares(rows:ExplorerRow[],supply:string|null):HolderShare[
   const total=BigInt(digits(supply)||0);
   return rows.flatMap(row=>{
     const address=row.address||row.from;if(!address||row.raw===null)return [];
-    const contract=record(row.data.address).is_contract;
-    return [{address,contract:typeof contract==='boolean'?contract:null,raw:row.raw,percent:total?Number(BigInt(row.raw)*1_000_000n/total)/10_000:null}];
+    const {is_contract:contract,proxy_type:proxy}=record(row.data.address);
+    return [{address,contract:proxy==='eip7702'?false:typeof contract==='boolean'?contract:null,raw:row.raw,percent:total?Number(BigInt(row.raw)*1_000_000n/total)/10_000:null}];
   });
 }
 

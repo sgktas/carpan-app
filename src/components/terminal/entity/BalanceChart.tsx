@@ -4,7 +4,7 @@ import {balancePoints} from '../../../entity-data';
 import {t} from '../../../i18n/index';
 import {Box,Failed,SourceLine,Waiting} from './frame';
 import {dayOnly,fullDay,fullTime,usdc,whole} from './format';
-import {useData,type Read} from './reads';
+import {isStored,useData,type Read} from './reads';
 
 type Point={at:number;raw:string};
 const DAY=86_400_000,amount=(raw:string)=>usdc(raw,6);
@@ -14,7 +14,9 @@ export function BalanceBox({address,overview}:{address:string;overview?:Read<Wal
   const [daily,setDaily]=useState(false),[days,setDays]=useState(0),changes=useData({kind:'balanceHistory',address}),byDay=useData(daily?{kind:'balanceByDay',address}:null),answer=daily?byDay:changes;
   const read=answer.data?balancePoints(answer.data.items):[],ours=!daily&&read.length<2?(overview?.data?.snapshots||[]).map(item=>({at:Date.parse(item.timestamp),raw:item.raw})).sort((a,b)=>a.at-b.at):[],hourly=ours.length>1,known=hourly?ours:read;
   const waiting=!known.length&&(answer.loading||!daily&&!!overview?.loading),silent=!hourly&&!answer.data&&answer.error&&answer.error.status!==404,/* Daily records are whole UTC days, so they are counted in whole UTC days too. */start=days?(daily?Math.floor(Date.now()/DAY)*DAY:Date.now())-days*DAY:0;
-  const before=!daily&&!hourly?known.filter(point=>point.at<start).at(-1):undefined,shown=[...(before?[{at:start,raw:before.raw}]:[]),...known.filter(point=>point.at>=start)],first=known[0],now=overview?.data?.balance?.raw??known.at(-1)?.raw;
+  const before=!daily&&!hourly?known.filter(point=>point.at<start).at(-1):undefined,shown=[...(before?[{at:start,raw:before.raw}]:[]),...known.filter(point=>point.at>=start)],first=known[0],balance=overview?.data?.balance;
+  // Only a reading of this moment is told as "now".
+  const now=balance?overview.error?undefined:balance.raw:hourly||answer.error||isStored(answer.data?.source)?undefined:known.at(-1)?.raw;
   return <Box title={known.length>1&&now!==undefined&&!daily?t('Bakiye {0} günü {1} idi, şimdi {2}',[dayOnly(first.at),amount(first.raw),amount(now)]):t('USDC bakiyesi')} note={known.length>1&&(hourly?t('Çarpan’ın saatlik okumaları, {0} kayıt',[whole(known.length)]):daily?t('Gün gün, {0} kayıt',[whole(known.length)]):t('Zincirdeki son {0} değişiklik',[whole(known.length)]))}>
     <div className="en-tools is-chart"><div className="tl-seg" role="group" aria-label={t('Grafik türü')}><button type="button" aria-pressed={!daily} onClick={()=>setDaily(false)}>{t('Son değişiklikler')}</button><button type="button" aria-pressed={daily} onClick={()=>{setDaily(true);if(days===1)setDays(7);}}>{t('Günlük')}</button></div>
       <div className="tl-seg" role="group" aria-label={t('Süre')}>{(daily?[7,30,0]:[1,7,30,0]).map(length=><button key={length} type="button" aria-pressed={days===length} onClick={()=>setDays(length)}>{length===1?t('24 saat'):length?t('{0} gün',[length]):t('Yüklenen')}</button>)}</div></div>

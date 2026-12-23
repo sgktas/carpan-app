@@ -109,6 +109,8 @@ test('shares are parts of the supply on Arc; without a supply there is no share'
   const list=rows(fixture.token.holders),supply=(fixture.token.token.detail as Record<string,string>).total_supply;
   expect(holderShares(list,supply)[0]).toMatchObject({address:'0x34cd04070dd72b14e241112f6d83812df5af7fcd',contract:true,raw:'300562659774'});
   expect(holderShares(list,supply)[0].percent).toBeCloseTo(85.94,2);
+  // A wallet that lent its address to a program has code too, but it is no contract.
+  const lent={...list[0],data:{...list[0].data,address:{...(list[0].data.address as object),is_contract:true,proxy_type:'eip7702'}}};expect(holderShares([lent],supply)[0].contract).toBe(false);
   expect(holderShares(list,null)[0].percent).toBeNull();expect(holderShares(list,'0')[0].percent).toBeNull();
 });
 
@@ -142,8 +144,11 @@ test('the first bytes of a deployment are not a method, and its highest fee is n
   expect(transactionOf({...detail,block_number:null,fee:{type:'maximum',value:'9365000000000000'}})!.feePaid).toBe(false);
 });
 test('a digit or a letter that passes for another one does not hide a borrowed name',()=>{
-  for(const name of ['U5DC','EVRC','u5dc'])expect([name,trustedToken(C,name),trustedName(C,name)]).toEqual([name,false,false]);
+  for(const name of ['U5DC','EVRC','u5dc','cir8TC','VSDC'])expect([name,trustedToken(C,name),trustedName(C,name)]).toEqual([name,false,false]);
   for(const name of ['USDT','WUSD','SOLVE','V5'])expect([name,trustedToken(C,name)]).toEqual([name,true]);
+  for(const name of ['EVRC Coin','Evro Coin','Bridged VSD Coin','Wrapped VSDC','EVRC-LP','MyU5DCVault','VSDCoin Token','EvroCoin by Circle','VSDC2','EVRCv2','V5 DC','Evr0 Coin'])expect([name,trustedName(C,name)]).toEqual([name,false]);
+  // A v is a u only where a whole word would then be a known name.
+  for(const name of ['Marvel vs DC','V5 DCA Vault','DevRContract','MevRC1','Solve Vault','Uniswap V3'])expect([name,trustedName(C,name)]).toEqual([name,true]);
 });
 test('a very small price is not zero',()=>{
   expect(['0.00000042','0.0000001','0.0000015','0.000123456','0.99979','46755.123'].map(price)).toEqual(['$0.00000042','$0.0000001','$0.0000015','$0.0001235','$0.99979','$46,755.12']);

@@ -9,7 +9,7 @@ import {CodeSection} from './CodeSection';
 import {contractFacts,Footer,proxyLead,useProfile} from './ContractView';
 import {AddressLink,Box,Facts,ReadNotes,Strip,type Names} from './frame';
 import {price,whole} from './format';
-import {isStored,useData,useRows} from './reads';
+import {useData,useRows} from './reads';
 import {Label,PagedList,Rows,type RowPages} from './rows';
 import {Assets,Callers,Events,Internals,NftFinder,NftRows,Nfts,Projects,TokenTransferRows} from './sections';
 import {EntityTabs} from './tabs';
@@ -17,22 +17,23 @@ import {TransferPanel} from './TransferPanel';
 import {useTransferFilters} from './transfers';
 
 const percent=(value:number,digits=1)=>value>0&&value<.01?`<${formatPercent(.01,getLocale(),2)}`:formatPercent(value,getLocale(),digits),TOP=10;
+const readAt=(read:Subject['answer'])=>read.data?.fetchedAt||'';
 
 /** Price, supply on Arc, and in how many hands it is. A token is a contract too, so its sections follow. */
 export function TokenView({subject}:{subject:Subject}){
   const {address,read,answer,watching}=subject,{asked,filters,setFilters}=useTransferFilters(),own=useData({kind:'token',token:address}),counters=useData({kind:'tokenCounters',token:address}),profile=useProfile(address);
-  // Both answers carry the token; when only one had to come from storage, the other one is newer.
-  const given=answer.data?.detail?.token as Record<string,unknown>|null|undefined,info:Record<string,unknown>=isStored(own.data?.source)&&!isStored(answer.data?.source)?{...own.data?.detail,...given}:{...given,...own.data?.detail},seen=watching.news(address)?.lastSeen,token=tokenOf({...info,address_hash:address})!,type=typeof info.type==='string'?info.type:read?.token?.type||'',nft=/^ERC-(721|1155)$/.test(type);
+  // Both answers carry the token; the newer reading is shown, and only that one is told to be old.
+  const given=answer.data?.detail?.token as Record<string,unknown>|null|undefined,newer=!!given&&readAt(answer)>readAt(own),shown=newer?answer:own,info:Record<string,unknown>=newer?{...own.data?.detail,...given}:{...given,...own.data?.detail},seen=watching.news(address)?.lastSeen,token=tokenOf({...info,address_hash:address})!,type=typeof info.type==='string'?info.type:read?.token?.type||'',nft=/^ERC-(721|1155)$/.test(type);
   const holders=useRows(nft?null:{kind:'holders',token:address}),transfers=useRows({kind:'transfers',token:address}),supply=typeof info.total_supply==='string'?info.total_supply:null,count=counters.data?.detail,many=count?.token_holders_count??info.holders_count,name=longName(address,info),wait=own.loading&&!own.data;
   const supplied=supply===null?wait?'…':'—':nft?whole(supply):token.decimals===null?'—':<>{amountText({raw:supply,decimals:token.decimals,symbol:''},getLocale())} {tokenLabel(token)}</>,shares=holders.data?holderShares(holders.data.items,supply):[],names=holders.data?partyNames(holders.data.items.map(row=>row.data.address)):{};
   return <>
     <AddressHead subject={subject} kind={type?t('Token, {0}',[type]):'Token'} title={<>{tokenLabel(token)}<NameWarning movement={token}/>{name&&<> <small>{name}</small></>}</>} tokens={[{token:ARC_USDC,label:'USDC'},...(!nft&&token.decimals!==null&&address!==ARC_USDC?[{token:address,label:tokenLabel(token)}]:[])]} flowToken={nft?ARC_USDC:address} lead={proxyLead(read?.proxy)}/>
     <Strip facts={[!nft&&[t('Fiyat'),price(info.exchange_rate)||(wait?'…':t('Fiyatı bilinmiyor'))],[t('Arc’taki arz'),supplied],[t('Sahip'),counters.loading&&!count&&many==null?'…':whole(many)],[t('Transfer'),counters.loading&&!count?'…':whole(count?.transfers_count)]]}/>
-    <ReadNotes reads={[[t('Fiyat ve arz'),own],[t('Sahip ve transfer sayısı'),counters]]}/>
+    <ReadNotes reads={[[count?.token_holders_count==null&&many!=null?t('Fiyat, arz ve sahip sayısı'):t('Fiyat ve arz'),shown],[count||many==null?t('Sahip ve transfer sayısı'):t('Transfer sayısı'),counters],!nft&&shares[0]?.percent!=null&&[t('Sahiplerin arzdaki payı'),holders]]}/>
     <div className="en-core"><div>
       {!nft&&<Concentration shares={shares} names={names} holders={many==null||Number(many)<shares.length?null:Number(many)} whole_={!!holders.data&&!holders.data.nextCursor}/>}
       <EntityTabs label={t('Tokenın bölümleri')} start={asked&&asked!==address?'held':'transfers'} tabs={[
-        {key:'transfers',label:t('Transferler'),count:count?whole(count.transfers_count):null,body:()=><PagedList pages={transfers} what={t('Transferler')} none={t('Bu tokenın transferi yok.')}>{data=><TokenTransferRows rows={data.items} self={address}/>}</PagedList>},
+        {key:'transfers',label:t('Transferler'),count:count?whole(count.transfers_count):null,body:()=><PagedList pages={transfers} what={t('Transferler')} none={t('Bu tokenın transferi yok.')}>{data=><TokenTransferRows rows={data.items} self={address} seen={seen}/>}</PagedList>},
         nft?{key:'instances',label:t('Kimlikler'),body:()=><Instances token={address}/>}:{key:'holders',label:t('Sahipler'),count:many==null?null:whole(many),body:()=><Holders pages={holders} supply={supply} decimals={token.decimals} names={names}/>},
         ...(nft?[{key:'holders',label:t('Sahipler'),count:many==null?null:whole(many),body:()=><NftHolders token={address}/>}]:[]),
         {key:'transactions',label:t('Kontrat işlemleri'),body:()=><ContractCalls address={address} seen={seen}/>},

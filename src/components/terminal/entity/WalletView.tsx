@@ -32,7 +32,7 @@ export function WalletView({subject}:{subject:Subject}){
     <AddressHead subject={subject} kind={delegate?t('Kod yetkisi vermiş cüzdan'):subject.kind?t('Cüzdan'):t('Adres')} title={read?.name||partyName(address,overview.data)||shortAddress(address)} tokens={tokens} flowToken={ARC_USDC}
       lead={delegate?<>{t('Bu cüzdan, işlemlerini yürütmesi için bir programa yetki vermiş (EIP-7702). Program:')} <AddressLink address={delegate} names={names}/></>:gone?t('Bu adreste henüz işlem yok. Kaynakta kaydı bulunmuyor.'):null}/>
     <Strip facts={[[t('USDC bakiyesi'),balance?usdc(balance.raw,6):overview.loading?'…':usdc(native),balance?t('blok {0}',[whole(balance.block)]):native!==null&&!overview.loading&&t('kaynağın kaydı, {0}',[shortTime(answer.data?.fetchedAt)])],[t('Gönderdiği işlem'),known(count?.transactions_count)],[t('Token hareketi'),known(count?.token_transfers_count)],[t('Son hareket'),all.loading&&!all.data?'…':shortTime(items[0]?.timestamp)]]}/>
-    <ReadNotes reads={[unread&&[t('USDC bakiyesi'),{data:null,error:overview.error||new ApiError('',503),retry:overview.error?overview.retry:refresh}],[t('İşlem sayıları'),counters]]}/>
+    <ReadNotes reads={[(unread||!!balance&&!!overview.error)&&[t('USDC bakiyesi'),{data:balance?{fetchedAt:balance.timestamp}:null,error:overview.error||new ApiError('',503),retry:overview.error?overview.retry:refresh}],[t('İşlem sayıları'),counters]]}/>
     <div className="en-core"><div>
       <BalanceBox address={address} overview={overview}/>
       <div className="en-older"><WalletBridgeResearch address={address}/></div>
