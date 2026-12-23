@@ -13,6 +13,9 @@
     "test": "bun test --parallel=5 server",
     "contracts:build": "forge build",
     "contracts:test": "forge test",
+    "e2e:build": "vite build --outDir .local/e2e-dist --logLevel error",
+    "e2e": "npm run e2e:build && playwright test --grep-invert @visual",
+    "e2e:visual": "npm run e2e:build && playwright test --grep @visual",
     "test:chain": "bun test server/chain.test.ts",
     "test:auth": "bun test server/oauth.test.ts",
     "test:login": "bun test server/alternativeAuth.test.ts",
@@ -50,6 +53,7 @@
     "wagmi": "^2.12.17"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.5.4",
