@@ -36,23 +36,32 @@ const APPROVE='0x095ea7b3',RECEIVE_MESSAGE='0x57ecfd28';
 const who=(address:string):SentencePart=>({type:'address',address}),what=(movement:TxMovement):SentencePart=>({type:'amount',movement});
 const tell=(kind:TxSentence['kind'],name:keyof typeof TEMPLATES,...parts:SentencePart[]):TxSentence=>({kind,template:TEMPLATES[name],parts});
 
+const sizeOf=(item:TxMovement)=>item.nftId===null?BigInt(item.raw||0):BigInt(item.quantity??1);
 type Side={asset:string;movement:TxMovement;value:bigint};
 /** What each address gave (−1) and got (1) in total. An asset is a token address, or one NFT of it; the name plays no part. */
-function balances(movements:TxMovement[]){
+function balances(movements:TxMovement[],withZero=false){
   const assets=new Map<string,TxMovement>(),born=new Set<string>(),net=new Map<string,Map<string,bigint>>();
   for(const item of movements){
-    const asset=item.token+(item.nftId===null?'':`#${item.nftId}`),value=item.nftId===null?BigInt(item.raw||0):1n;
+    const asset=item.token+(item.nftId===null?'':`#${item.nftId}`),value=sizeOf(item);
     if(!assets.has(asset))assets.set(asset,item);
     if(item.from===ZERO)born.add(asset);
-    for(const [address,change] of [[item.from,-value],[item.to,value]] as const)if(address!==ZERO){
+    for(const [address,change] of [[item.from,-value],[item.to,value]] as const)if(withZero||address!==ZERO){
       const own=net.get(address)||new Map<string,bigint>();net.set(address,own);own.set(asset,(own.get(asset)||0n)+change);
     }
   }
   const side=(address:string,sign:1|-1):Side[]=>[...net.get(address)||[]].filter(([,value])=>sign>0?value>0n:value<0n).map(([asset,value])=>{
     const size=value<0n?-value:value,item=assets.get(asset)!;
-    return {asset,value:size,movement:{...item,...(sign>0?{to:address}:{from:address}),raw:item.nftId===null?size.toString():null}};
+    return {asset,value:size,movement:{...item,...(sign>0?{to:address}:{from:address}),raw:item.nftId===null?size.toString():null,...(item.quantity!==undefined||size>1n&&item.nftId!==null?{quantity:size.toString()}:{})}};
   });
   return {assets,born,addresses:[...net.keys()],side};
+}
+
+/** Who gave what and who got what in the end, the sender first. An address that kept nothing is only named; the zero address stands for minting and burning. */
+export function netResult(movements:TxMovement[],sender:string):{lines:{address:string;gave:TxMovement[];got:TxMovement[]}[];through:string[]}{
+  const real=movements.filter(item=>sizeOf(item)>0n);if(!real.length)return {lines:[],through:[]};
+  const {addresses,side}=balances(real,true),all=[sender,...addresses.filter(address=>address!==sender)].map(address=>({address,gave:side(address,-1).map(item=>item.movement),got:side(address,1).map(item=>item.movement)}));
+  const rank=(line:typeof all[number])=>line.address===ZERO?-1:line.gave.length+line.got.length,[first,...rest]=all;
+  return {lines:[first,...rest.filter(line=>line.gave.length||line.got.length).sort((a,b)=>rank(b)-rank(a))],through:rest.filter(line=>!line.gave.length&&!line.got.length).map(line=>line.address)};
 }
 
 function describeMovements(tx:LiveTx,to:string,movements:TxMovement[]):TxSentence{
@@ -151,7 +160,7 @@ export function tokenLabel({symbol,token,trusted}:Pick<TxMovement,'symbol'|'toke
   return !symbol?shortAddress(token):trusted?symbol:`${symbol} (${shortAddress(token)})`;
 }
 export function movementText(movement:TxMovement,locale:string):string{
-  return movement.nftId!==null?`${tokenLabel(movement)} #${movement.nftId}`:`${amountText(movement,locale)} ${tokenLabel(movement)}`;
+  return movement.nftId!==null?`${movement.quantity&&movement.quantity!=='1'?`${movement.quantity} × `:''}${tokenLabel(movement)} #${movement.nftId}`:`${amountText(movement,locale)} ${tokenLabel(movement)}`;
 }
 
 const NAMES=['USDC',...ARC_ASSETS.map(asset=>asset.symbol)];

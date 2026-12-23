@@ -10,7 +10,7 @@ export type LiveHistory={blocks:LiveBlock[];txs:LiveTx[];names:Record<string,str
   seen:Record<string,number>};
 
 export const MAX_BLOCKS=60,MAX_TXS=150;
-const PROXY=/^(ERC1967Proxy|TransparentUpgradeableProxy|AdminUpgradableProxy|BeaconProxy)$/,WALLET=/^(Kernel|SafeL2|SingleOwnerMSCA)$/;
+const PROXY=/^(ERC1967Proxy|(Optimized)?TransparentUpgradeableProxy|AdminUpgradableProxy|BeaconProxy|SafeProxy|FiatTokenProxy)$/,WALLET=/^(Kernel|SafeL2|SingleOwnerMSCA)$/;
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const digits=(value:unknown):string|null=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0?String(value):typeof value==='string'&&/^\d{1,90}$/.test(value)?value:null;
 const whole=(value:unknown):number|null=>{const text=digits(value),number=Number(text);return text!==null&&Number.isSafeInteger(number)?number:null;};
@@ -45,7 +45,7 @@ function joinRanges(ranges:LiveHistory['covered']):LiveHistory['covered']{
 }
 
 /** A contract picks its own name; one that borrows a known asset's name, or is not plainly written, is shown by its address. */
-function partyName(address:string,value:unknown):string|null{
+export function partyName(address:string,value:unknown):string|null{
   const party=record(value),program=record(Array.isArray(party.implementations)?party.implementations[0]:null);
   const clean=(name:unknown)=>typeof name==='string'?[...name.replace(/\p{C}/gu,'').trim()].slice(0,40).join(''):'';
   const own=clean(party.name),name=own&&!PROXY.test(own)?own:clean(program.name);

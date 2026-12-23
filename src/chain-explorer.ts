@@ -11,7 +11,10 @@ export type LiveSnapshot={network:ExplorerNetwork;blocks:ExplorerRow[];transacti
 export type NetworkWatch={chainId:string;address:string;label:string;createdAt:string};
 export function researchUrl(chain:string,address:string,extra=''){return chain==='5042'?`/arc/addresses/${address}${extra}`:`/arc?view=explorer&chain=${encodeURIComponent(chain)}&address=${encodeURIComponent(address)}`;}
 
-/** One token movement inside a transaction. `raw` is null for an NFT. `trusted` is false when the token's name could mislead: it borrows a known asset's name or reads like part of the amount. */
-export type TxMovement={from:string;to:string;token:string;symbol:string;decimals:number|null;raw:string|null;nftId:string|null;trusted:boolean};
+/** A block with its neighbours, newest first. `movements` belongs to the block itself; null = not read. */
+export type BlockAround={head:number|null;blocks:{number:number;timestamp:string|null;count:number;gasPercent:number|null}[];movements:Record<string,TxMovement[]>|null};
+
+/** One token movement inside a transaction. `raw` is null for an NFT; `quantity` tells how many copies when it is not one. `trusted` is false when the token's name could mislead: it borrows a known asset's name or reads like part of the amount. */
+export type TxMovement={from:string;to:string;token:string;symbol:string;decimals:number|null;raw:string|null;nftId:string|null;quantity?:string;trusted:boolean};
 /** A transaction as the live screen reads it. `ok:null` = result not known yet; `movements:null` = not read, `[]` = read and none. */
 export type LiveTx={hash:string;from:string;to:string|null;created:string|null;block:number;position:number|null;timestamp:string|null;ok:boolean|null;selector:string|null;method:string|null;value:string;fee:string|null;gasUsed:string|null;gasLimit:string|null;gasPrice:string|null;nonce:number|null;movements:TxMovement[]|null};
