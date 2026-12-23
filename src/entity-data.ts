@@ -81,7 +81,7 @@ export function usdcPeers(items:WalletTransfer[],most=5):{address:string;incomin
   return [...peers.values()].sort((a,b)=>{const left=a.incoming+a.outgoing,right=b.incoming+b.outgoing;return right>left?1:right<left?-1:0;}).slice(0,most);
 }
 
-/** Balance after each change, oldest first, with the chain's 18 decimals. */
+/** Balance after each change, oldest first, in USDC's own 6 decimals: the same scale as our hourly readings. */
 export function balancePoints(rows:ExplorerRow[]):{at:number;raw:string}[]{
-  return rows.flatMap(row=>{const at=Date.parse(row.timestamp||'');return row.raw!==null&&Number.isFinite(at)?[{at,raw:row.raw,block:row.block??0}]:[];}).sort((a,b)=>a.at-b.at||a.block-b.block).map(({at,raw})=>({at,raw}));
+  return rows.flatMap(row=>{const at=Date.parse(row.timestamp||'');return row.raw!==null&&Number.isFinite(at)?[{at,raw:row.raw,block:row.block??0}]:[];}).sort((a,b)=>a.at-b.at||a.block-b.block).map(({at,raw})=>({at,raw:(BigInt(raw)/1_000_000_000_000n).toString()}));
 }

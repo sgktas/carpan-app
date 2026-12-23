@@ -113,5 +113,5 @@ test('counterparties are ranked by USDC, not by the number of payments',()=>{
 
 test('balance points run from old to new and skip what is broken',()=>{
   const point=(block:number,timestamp:string|null,raw:string|null)=>({block,timestamp,raw}) as ExplorerRow;
-  expect(balancePoints([point(3,'2026-12-03T00:00:00Z','30'),point(2,null,'20'),point(1,'2026-12-01T00:00:00Z','10'),point(4,'2026-12-04T00:00:00Z',null)])).toEqual([{at:Date.parse('2026-12-01T00:00:00Z'),raw:'10'},{at:Date.parse('2026-12-03T00:00:00Z'),raw:'30'}]);
+  expect(balancePoints([point(3,'2026-12-03T00:00:00Z','30500000999999999999'),point(2,null,'20'),point(1,'2026-12-01T00:00:00Z','10'),point(4,'2026-12-04T00:00:00Z',null)])).toEqual([{at:Date.parse('2026-12-01T00:00:00Z'),raw:'0'},{at:Date.parse('2026-12-03T00:00:00Z'),raw:'30500000'}]);
 });

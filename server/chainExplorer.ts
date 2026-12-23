@@ -139,6 +139,8 @@ export function flattenCallTrace(value:Record<string,unknown>,transactionHash?:s
 const cache=new Map<string,{until:number;value:Promise<ExplorerResult>}>();
 const blockReferences=new Map<string,{until:number;value:Promise<string>}>();
 export function arcBlockHash(value:unknown,expected:string):string{
+ // The node answers null, without an error, for a block that has not been made.
+ if(object(value).result===null&&!object(value).error)throw new ExplorerError('Kayıt bulunamadı.',404);
  const result=object(object(value).result),reference=hash(result.hash);
  if(!reference||typeof result.number!=='string'||!/^0x[0-9a-f]+$/i.test(result.number)||BigInt(result.number)!==BigInt(expected))throw new ExplorerError('Arc RPC bu blok için doğrulanabilir hash döndürmedi.');
  return reference;
@@ -148,7 +150,7 @@ async function resolveBlockReference(block:string):Promise<string>{
  const cached=blockReferences.get(block);if(cached&&cached.until>Date.now())return cached.value;
  // Arc PRO currently resolves some block resources reliably by hash rather than height.
  // A single read-only Arc RPC lookup supplies that hash; no extra chain is queried.
- const value=(async()=>{try{const response=await fetch(process.env.ARC_MAINNET_RPC_URL||'https://rpc.mainnet.arc.io',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getBlockByNumber',params:['0x'+BigInt(block).toString(16),false]}),signal:AbortSignal.timeout(8000),redirect:'error'});if(!response.ok)throw new Error();return arcBlockHash(await response.json(),block);}catch{throw new ExplorerError('Blok numarası Arc RPC üzerinden çözülemedi; blok hash’i ile araştırabilirsin.');}})();
+ const value=(async()=>{try{const response=await fetch(process.env.ARC_MAINNET_RPC_URL||'https://rpc.mainnet.arc.io',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getBlockByNumber',params:['0x'+BigInt(block).toString(16),false]}),signal:AbortSignal.timeout(8000),redirect:'error'});if(!response.ok)throw new Error();return arcBlockHash(await response.json(),block);}catch(e){if(e instanceof ExplorerError&&e.status===404)throw e;throw new ExplorerError('Blok numarası Arc RPC üzerinden çözülemedi; blok hash’i ile araştırabilirsin.');}})();
  blockReferences.set(block,{until:Date.now()+60000,value});if(blockReferences.size>200)blockReferences.delete(blockReferences.keys().next().value!);value.catch(()=>blockReferences.delete(block));return value;
 }
 export function arcResearchQuery(chain:string,q:ExplorerQuery):ExplorerQuery{

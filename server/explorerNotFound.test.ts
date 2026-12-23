@@ -38,3 +38,13 @@ test('bare method codes arrive with the names we already know, on Arc only',asyn
   answer=()=>json({hash:hash(8),method:'0x2f139e4f'});
   expect((await explorerData('5042',{kind:'tx',hash:hash(8)})).methods).toEqual({'0x2f139e4f':'execute_route'});
 });
+
+test('a block the chain has not made is missing; a node that fails is an outage',async()=>{
+  const offline=globalThis.fetch,node=(body:unknown)=>{globalThis.fetch=(async(url:string|URL|Request)=>{if(String(url).includes('rpc'))return json(body);throw new Error('offline');}) as unknown as typeof fetch;};
+  try{
+    node({jsonrpc:'2.0',id:1,result:null});
+    await expect(explorerData('5042',{kind:'block',block:'999999999'})).rejects.toMatchObject({status:404,message:'Kayıt bulunamadı.'});
+    node({jsonrpc:'2.0',id:1,error:{code:-32000,message:'busy'}});
+    await expect(explorerData('5042',{kind:'block',block:'999999998'})).rejects.toMatchObject({status:503});
+  }finally{globalThis.fetch=offline;}
+});
