@@ -163,3 +163,9 @@ test('blank characters and decorated names cannot pass for a known asset',()=>{
   expect(shown('\u3164\u2800').symbol).toBe('');
   expect(shown('LINK\u2800').symbol).toBe('LINK');
 });
+
+test('only letters, digits and ordinary separators make a plain name',()=>{
+  const flag=(symbol:string)=>one([log(TOKEN,1n)],new Map([[TOKEN,{symbol,decimals:6}]]))[0].trusted;
+  for(const symbol of ['USDC\u02BC','\u02BCUSDC','USDC\u02D1','USDC\u00B9','LINK\u00B9','LI\u2705NK'])expect([symbol,flag(symbol)]).toEqual([symbol,false]);
+  for(const symbol of ['USD\u20AE0','AERO-CL','sUSDe','WETH/USDC','代币'])expect([symbol,flag(symbol)]).toEqual([symbol,true]);
+});
