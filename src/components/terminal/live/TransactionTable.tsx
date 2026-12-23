@@ -1,22 +1,65 @@
-import {CircleCheck,CircleHelp,CircleX} from 'lucide-react';
+import {Fragment,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {CircleCheck,CircleHelp,CircleX,X} from 'lucide-react';
 import {t,getLocale} from '../../../i18n/index';
 import type {LiveTx} from '../../../chain-explorer';
-import {amountText,describeTransaction} from '../../../tx-sentence';
+import {matchesSearch} from '../../../live-search';
+import {amountText,describeTransaction,groupRepeats,groupSentence} from '../../../tx-sentence';
+import type {Watching} from './AddressActions';
 import {SentenceText} from './SentenceText';
+import {TransactionDetail} from './TransactionDetail';
+import {useFailureReason} from './useFailureReason';
+import {useHold} from './useHold';
+import {PHONE,useMedia} from './useMedia';
 
+const MOST=100;
 const RESULT={true:['Başarılı',CircleCheck],false:['Başarısız',CircleX],null:['Durum bilinmiyor',CircleHelp]} as const;
 const feeText=(fee:string|null)=>amountText({raw:fee,decimals:18,symbol:''},getLocale());
+const clock=(timestamp:string|null)=>timestamp?new Date(timestamp).toLocaleTimeString('tr-TR',{hour12:false}):'—';
+const feeOf=(items:LiveTx[])=>items.some(tx=>tx.fee===null)?null:items.reduce((sum,tx)=>sum+BigInt(tx.fee!),0n).toString();
 
-export function TransactionTable({txs,names}:{txs:LiveTx[];names:Record<string,string>}){
-  return <div className="tl-rows tl-txs">
-    <div className="tl-row tl-head" aria-hidden="true"><span/><span>{t('Saat')}</span><span>{t('Ne oldu')}</span><span>{t('Yöntem')}</span><span>{t('Blok')}</span><span>{t('Ücret, USDC')}</span></div>
-    {txs.map(tx=>{const [label,Icon]=RESULT[`${tx.ok}`];return <div key={tx.hash} className={`tl-row tl-tx${tx.ok===false?' is-failed':''}`}>
-      <span className="tl-st"><Icon size={16} role="img" aria-label={t(label)}/></span>
-      <time className="tl-t">{tx.timestamp?new Date(tx.timestamp).toLocaleTimeString('tr-TR',{hour12:false}):'—'}</time>
-      <span className="tl-w"><SentenceText sentence={describeTransaction(tx)} names={names}/></span>
-      <span className="tl-a"><span className="tl-tag">{tx.method||tx.selector||t('Düz transfer')}</span></span>
-      <span className="tl-k">{tx.block.toLocaleString(getLocale())}</span>
-      <span className="tl-e">{feeText(tx.fee)}</span>
-    </div>;})}
+type Props={txs:LiveTx[];names:Record<string,string>;query:string;grouped:boolean;watching:Watching;onEmpty:ReactNode};
+/** The live list. While a row is open, or the reader is on the list, nothing moves; what arrives is counted on a button. */
+export function TransactionTable({txs,names,query,grouped,watching,onEmpty}:Props){
+  const phone=useMedia(PHONE),[open,setOpen]=useState<string|null>(null),[spread,setSpread]=useState<string|null>(null),top=useRef<HTMLDivElement>(null);
+  const {shown,release,area}=useHold(txs,open!==null||spread!==null);
+  useEffect(()=>{setOpen(null);setSpread(null);},[query,grouped]);
+  const rows=useMemo(()=>shown.filter(tx=>matchesSearch(tx,names,query)).slice(0,MOST),[shown,names,query]);
+  const groups=useMemo(()=>grouped?groupRepeats(rows):rows.map(tx=>({key:tx.hash,items:[tx]})),[rows,grouped]);
+  const waiting=useMemo(()=>{if(shown===txs)return 0;const old=new Set(shown.map(tx=>tx.hash));return txs.filter(tx=>!old.has(tx.hash)&&matchesSearch(tx,names,query)).length;},[shown,txs,names,query]);
+  const current=open?shown.find(tx=>tx.hash===open):undefined;
+  const showNew=()=>{setOpen(null);setSpread(null);release();const panel=top.current?.closest<HTMLElement>('[role=tabpanel]');panel?.focus({preventScroll:true});panel?.scrollTo({top:0});};
+  const cells=(tx:LiveTx,what:ReactNode,fee:string|null)=>{const [label,Icon]=RESULT[`${tx.ok}`];return <>
+    <span className="tl-st"><Icon size={16} role="img" aria-label={t(label)}/></span><time className="tl-t">{clock(tx.timestamp)}</time><span className="tl-w">{what}</span>
+    <span className="tl-a"><span className="tl-tag" title={(tx.method||tx.selector||'').startsWith('0x')?t('Bu yöntemin adı yayımlanmamış'):undefined}>{tx.method||tx.selector||t('Düz transfer')}</span></span>
+    <span className="tl-k">{tx.block.toLocaleString(getLocale())}</span><span className="tl-e">{feeText(fee)}</span></>;};
+  const single=(tx:LiveTx,what:ReactNode,kind='')=><Fragment key={tx.hash}>
+    <button type="button" className={`tl-row tl-tx${tx.ok===false?' is-failed':''}${kind}`} data-hash={tx.hash} aria-expanded={open===tx.hash} onClick={()=>setOpen(open===tx.hash?null:tx.hash)}>{cells(tx,what,tx.fee)}</button>
+    {!phone&&open===tx.hash&&<section className="tl-detail" aria-label={t('İşlem ayrıntısı')}><TransactionDetail key={tx.hash} tx={tx} names={names} watching={watching}/></section>}
+  </Fragment>;
+  return <div className="tl-rows tl-txs" ref={top} {...area}>
+    {waiting>0&&<button type="button" className="tl-new" onClick={showNew}>{t('{0} yeni işlem',[waiting])}</button>}
+    {!rows.length&&onEmpty}
+    {rows.length>0&&<div className="tl-row tl-head" aria-hidden="true"><span/><span>{t('Saat')}</span><span>{t('Ne oldu')}</span><span>{t('Yöntem')}</span><span>{t('Blok')}</span><span>{t('Ücret, USDC')}</span></div>}
+    {groups.map(({key,items})=>{const [tx]=items;
+      if(items.length<2)return single(tx,<SentenceText sentence={describeTransaction(tx)} names={names}/>);
+      return <Fragment key={key}>
+        <button type="button" className={`tl-row tl-tx is-group${tx.ok===false?' is-failed':''}`} aria-expanded={spread===key} onClick={()=>{setSpread(spread===key?null:key);setOpen(null);}}>{cells(tx,<SentenceText sentence={groupSentence(items)} names={names}/>,feeOf(items))}</button>
+        {spread===key&&<><GroupFacts items={items}/>{items.map(item=>single(item,<span className="tl-link-text">{item.hash.slice(0,14)}…{item.hash.slice(-6)}</span>,' is-part'))}</>}
+      </Fragment>;})}
+    {phone&&current&&<Sheet onClose={()=>setOpen(null)}><TransactionDetail key={current.hash} tx={current} names={names} watching={watching}/></Sheet>}
   </div>;
+}
+
+function GroupFacts({items}:{items:LiveTx[]}){
+  const [newest]=items,reason=useFailureReason(newest.ok===false?newest.hash:null);
+  return <div className="tl-group"><span>{clock(items.at(-1)!.timestamp)} – {clock(newest.timestamp)}</span><span>{t('Toplam ücret')} {feeText(feeOf(items))} USDC</span>{newest.ok===false&&<span>{t('Son işlemin hata nedeni')}: {reason}</span>}</div>;
+}
+
+/** On a phone the detail comes up from the bottom. Escape, a press outside and the button close it; the browser gives the focus back to the row. */
+function Sheet({onClose,children}:{onClose():void;children:ReactNode}){
+  const box=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{const dialog=box.current!,back=document.activeElement as HTMLElement|null;dialog.showModal();return()=>{dialog.close();back?.focus({preventScroll:true});};},[]);
+  return <dialog ref={box} className="tl-sheet" aria-label={t('İşlem ayrıntısı')} onCancel={event=>{event.preventDefault();onClose();}} onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <div><header><b>{t('İşlem ayrıntısı')}</b><button type="button" className="sh-icon" aria-label={t('Kapat')} onClick={onClose}><X size={20}/></button></header><div className="tl-detail">{children}</div></div>
+  </dialog>;
 }

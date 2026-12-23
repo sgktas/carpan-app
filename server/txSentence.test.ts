@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
 import {ARC_ASSETS} from '../src/arc-asset-transfers';
 import type {LiveTx,TxMovement} from '../src/chain-explorer';
-import {TEMPLATES,describeTransaction,failureReason,groupRepeats,groupSentence,movementText,type TxSentence} from '../src/tx-sentence';
+import {TEMPLATES,describeTransaction,failureReason,groupRepeats,groupSentence,movementText,nameWarning,type TxSentence} from '../src/tx-sentence';
 import dictionary from '../src/i18n/terminal-en.json';
 import {shapeMovements} from './arcMovements';
 import sample from './fixtures/arc-live-20261222.json';
@@ -104,4 +104,12 @@ test('every sentence exists in English with the same places',()=>{
   for(const template of Object.values(TEMPLATES)){expect(english[template]).toBeTruthy();expect(places(english[template])).toEqual(places(template));}
   const exec=txs.find(item=>item.method==='exec'&&say(item).includes('ARCLIGHT'))!;
   expect(say(exec,'en-US')).toBe('0x4caa…379a swapped 309,365.64 ARCLIGHT for 11.02 USDC');
+});
+
+test('a token that borrows a known name says so; another odd name asks to look at the address',()=>{
+  const fake=move(A,B,{token:C,trusted:false});
+  expect(nameWarning(fake)).toEqual({text:'Bilinen {0} değil',values:['USDC']});
+  expect(nameWarning({...fake,symbol:' usdc '})).toEqual({text:'Bilinen {0} değil',values:['USDC']});
+  expect(nameWarning({...fake,symbol:'UЅDC'})).toEqual({text:'Token adı doğrulanamadı',values:[]});
+  expect(nameWarning({...fake,symbol:'LINK',trusted:true})).toBeNull();
 });

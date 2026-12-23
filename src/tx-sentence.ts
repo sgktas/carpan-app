@@ -153,3 +153,11 @@ export function tokenLabel({symbol,token,trusted}:Pick<TxMovement,'symbol'|'toke
 export function movementText(movement:TxMovement,locale:string):string{
   return movement.nftId!==null?`${tokenLabel(movement)} #${movement.nftId}`:`${amountText(movement,locale)} ${tokenLabel(movement)}`;
 }
+
+const NAMES=['USDC',...ARC_ASSETS.map(asset=>asset.symbol)];
+/** What to say beside a token whose name must not be taken at its word. */
+export function nameWarning({symbol,trusted}:Pick<TxMovement,'symbol'|'trusted'>):{text:string;values:string[]}|null{
+  if(trusted)return null;
+  const name=NAMES.find(known=>known.toLowerCase()===symbol.trim().toLowerCase());
+  return name?{text:'Bilinen {0} değil',values:[name]}:{text:'Token adı doğrulanamadı',values:[]};
+}

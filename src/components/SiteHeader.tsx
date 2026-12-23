@@ -72,7 +72,7 @@ export function SiteHeader({active,filter,status}:{active:string;filter?:HeaderF
     <header className="sh-top">
       <CarpanHomeLink className="sh-brand" aria-label={BRAND.name}><CarpanEmblem size={26}/><strong>{BRAND.wordmark}</strong></CarpanHomeLink>
       <nav className="sh-main" aria-label={t('Ana menü')}>{sections.map(item=><Link key={item.key} to={item.to} aria-current={item.current}>{item.label}</Link>)}</nav>
-      {filter?<form className={`sh-find${searching?' is-open':''}`} role="search" onSubmit={search}>
+      {filter?<form className={`sh-find${searching?' is-open':''}`} role="search" id="sh-find" onSubmit={search}>
         <Search size={16} aria-hidden="true"/>
         <input ref={field} type="search" aria-label={t('Yüklü işlemlerde ara')} placeholder={t('Adres, işlem, blok veya token ara')} value={filter.value} maxLength={200} autoComplete="off" spellCheck={false}
           onChange={event=>filter.onChange(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'&&filter.value){event.preventDefault();filter.onChange('');}}}/>

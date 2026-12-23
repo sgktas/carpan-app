@@ -76,6 +76,55 @@
 .tm .tl-meter>i>i{display:block;height:100%;background:var(--tm-ac)}
 .tm .tl-older{padding:14px 20px}
 
+.tm .tl .tl-toggle{display:inline-flex;align-items:center;gap:8px;min-height:32px;margin-left:auto;font-size:12px;color:var(--tm-mu);white-space:nowrap}
+.tm .tl-toggle i{position:relative;width:26px;height:15px;border-radius:8px;background:var(--tm-mu)}
+.tm .tl-toggle i::after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:var(--tm-bg)}
+.tm .tl-toggle[aria-pressed=true] i{background:var(--tm-ac)}
+.tm .tl-toggle[aria-pressed=true] i::after{left:13px}
+.tm .tl .tl-new{position:sticky;top:0;z-index:3;display:block;width:100%;height:32px;margin-bottom:-32px;background:var(--tm-acbg);color:var(--tm-ac);font-size:13px;font-weight:600;text-align:center}
+.tm .tl .tl-row[aria-expanded=true]{background:var(--tm-s1)}
+.tm .tl-group{display:flex;flex-wrap:wrap;gap:4px 24px;padding:8px 20px 8px 50px;border-bottom:1px solid var(--tm-ln);background:var(--tm-s1);font-size:12px;color:var(--tm-mu)}
+.tm .tl .tl-row.is-part{min-height:32px;padding-left:50px;background:var(--tm-s1)}
+.tm .tl .tl-row.is-part .tl-a{visibility:hidden}
+.tm .tl-warn{display:inline-block;padding:0 6px;border-radius:5px;background:var(--tm-badbg);color:var(--tm-bad);font-size:12px;font-weight:600}
+.tm .tl :is(.tl-bad,.tl-bad *){color:var(--tm-bad)}
+.tm .tl .tl-again{color:var(--tm-ac);font-weight:600;min-height:24px}
+.tm .tl .tl-button{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 13px;border:1px solid var(--tm-ln);border-radius:7px;background:var(--tm-bg);color:var(--tm-ink);font-size:13px;font-weight:600;text-decoration:none}
+.tm .tl .tl-button:hover{border-color:var(--tm-mu)}
+.tm .tl .tl-button.is-main{border-color:var(--tm-ac);background:var(--tm-ac);color:var(--tm-onac)}
+.tm .tl .tl-button.is-main[aria-pressed=true]{background:var(--tm-acbg);color:var(--tm-ac)}
+.tm .tl .tl-button:disabled{opacity:.6;cursor:default}
+.tm .tl .tl-none .tl-button{margin-top:14px}
+.tm .tl-detail{padding:16px 20px 18px;border-bottom:1px solid var(--tm-ln);background:var(--tm-s1);font-size:13px}
+.tm .tl-detail .tl-say{margin-bottom:14px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.tm .tl .tl-detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+.tm .tl-detail dl>div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px}
+.tm .tl-detail dl>.is-wide{grid-column:1/-1}
+.tm .tl-detail dt{color:var(--tm-mu)}
+.tm .tl .tl-detail dd{overflow-wrap:anywhere}
+.tm .tl .tl-detail h3{margin:16px 0 6px;font-size:13px}
+.tm .tl .tl-quiet{margin-top:12px;color:var(--tm-mu)}
+.tm .tl-moves{list-style:none}
+.tm .tl-moves li{display:grid;grid-template-columns:150px 14px 150px minmax(0,1fr);gap:10px;align-items:center;padding:4px 0}
+.tm .tl-moves li>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tm .tl-moves svg{color:var(--tm-mu)}
+.tm .tl-actions{margin-top:16px;padding-top:14px;border-top:1px solid var(--tm-ln)}
+.tm .tl-choose{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:12px;color:var(--tm-mu)}
+.tm .tl-seg{display:flex;padding:2px;border-radius:8px;background:var(--tm-s2)}
+.tm .tl .tl-seg button{min-height:28px;padding:0 10px;border-radius:6px;color:var(--tm-mu)}
+.tm .tl .tl-seg [aria-pressed=true]{background:var(--tm-bg);color:var(--tm-ink)}
+.tm .tl-seg b{font-weight:500}
+.tm .tl-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.tm .tl-alert{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-top:14px}
+.tm .tl-alert label{display:grid;gap:4px;font-size:12px;color:var(--tm-mu)}
+.tm .tl .tl-alert :is(select,input){height:36px;padding:0 10px;border:1px solid var(--tm-ln);border-radius:7px;background:var(--tm-bg);color:var(--tm-ink);font:14px var(--tm-font)}
+.tm .tl-alert input{width:120px}
+.tm .tl-alert p{flex-basis:100%;font-size:12px;color:var(--tm-mu)}
+.tm .tl .tl-sheet{position:fixed;inset:auto 0 0;width:100%;max-width:100%;max-height:88dvh;margin:0;padding:0;border:0;border-top:1px solid var(--tm-ln);border-radius:18px 18px 0 0;background:var(--tm-s1);color:var(--tm-ink);overflow:auto;overscroll-behavior:contain}
+.tm .tl-sheet::backdrop{background:#0008}
+.tm .tl-sheet header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 16px;background:var(--tm-s1);font-size:15px}
+.tm .tl .tl-sheet header button{display:grid;place-items:center;width:44px;height:44px}
+
 /* Transfers and bridge keep their own parts from the older screen; here they take this screen's colours and type. */
 .tm .tl .tl-older{--at-ink:var(--tm-ink);--at-secondary:var(--tm-mu);--at-border:var(--tm-ln);--at-subtle:var(--tm-s1);--at-surface:var(--tm-bg);--at-accent:var(--tm-ac);--surface-muted:var(--tm-s1)}
 .tm .tl .tl-older *{font-family:var(--tm-font);letter-spacing:0;text-transform:none}
@@ -137,7 +186,8 @@
   .tm .tl-chain{padding:0 16px;overflow-x:auto;scrollbar-width:none}
   .tm .tl .tl-block{flex:0 0 58px;height:74px}
   .tm .tl-main{display:block;height:auto}
-  .tm .tl-bar{padding:0 6px}
+  .tm .tl-bar{flex-wrap:wrap;gap:0;padding:0 6px}
+  .tm .tl-tabs{flex:1 0 100%}
   .tm .tl .tl-tabs button{min-height:44px}
   .tm .tl-scroll{overflow:visible}
   .tm .tl-pick{flex-wrap:wrap;gap:4px 12px;padding:8px 16px}
@@ -157,4 +207,18 @@
   .tm .tl-blocks .tl-a{grid-row:1}
   .tm .tl-blocks .tl-w{grid-row:2;font-size:13px;color:var(--tm-mu)}
   .tm .tl-older{padding:10px 16px}
+  .tm .tl .tl-toggle{flex:1;min-height:44px;margin:0 -6px;padding:0 16px;border-top:1px solid var(--tm-ln);font-size:13px}
+  .tm .tl .tl-new{top:8px;width:fit-content;height:44px;margin:0 auto -44px;padding:0 20px;border-radius:22px;background:var(--tm-ac);color:var(--tm-onac)}
+  .tm .tl-group{padding:10px 16px 10px 43px}
+  .tm .tl .tl-row.is-part{min-height:48px;padding-left:43px}
+  .tm .tl .tl-row.is-part .tl-a{display:none}
+  .tm .tl-detail{padding:4px 16px 24px;border-bottom:0}
+  .tm .tl .tl-detail dl{grid-template-columns:minmax(0,1fr)}
+  .tm .tl-moves li{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr)}
+  .tm .tl-moves .tl-much{grid-column:1/-1;padding-bottom:4px}
+  .tm .tl .tl-button,.tm .tl .tl-seg button,.tm .tl .tl-again{min-height:44px}
+  .tm .tl-seg{flex-wrap:wrap;width:100%}
+  .tm .tl-seg button{flex:1 1 auto}
+  .tm .tl .tl-alert :is(select,input){height:44px;width:100%;font-size:16px}
+  .tm .tl-alert label{flex:1 1 40%}
 }

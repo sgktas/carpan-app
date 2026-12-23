@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
-import {mockApi,openAs,Refusal,type Answer} from './support/api';
-import {FIRST,inBlock,liveAnswer,txRow,type LiveOptions} from './support/live-fixture';
+import {MEMBER,mockApi,openAs,Refusal,type Answer} from './support/api';
+import {FIRST,LAST,inBlock,liveAnswer,sample,txRow,type LiveOptions} from './support/live-fixture';
 
 const LIVE='/onchain/networks/5042/live';
 /** Opens the screen on a recorded head; `state` moves it on. */
@@ -142,4 +142,97 @@ test('blocks are walked with the arrow keys',async({page})=>{
   await openLive(page);const newest=page.locator('.tl-block').first();
   await newest.focus();await page.keyboard.press('ArrowRight');await expect(page.locator('.tl-block').nth(1)).toBeFocused();
   await page.keyboard.press('Enter');await expect(page.locator('.tl-block[aria-pressed=true]')).toHaveCount(1);
+});
+
+const list=(page:Page)=>page.locator('.tl-txs'),toggle=(page:Page)=>page.getByRole('button',{name:'Tekrarları topla'});
+const search=(page:Page)=>page.getByRole('searchbox',{name:'Yüklü işlemlerde ara'});
+const at=(hash:string)=>`.tl-tx[data-hash="${hash}"]`;
+
+test('live rows read as sentences and equal calls share a row until the switch is off',async({page})=>{
+  await openLive(page,{head:LAST,options:{liveMs:60_000}});
+  await expect(rows(page).filter({hasText:'0xbcc4…fbf5, PerpSettlement adresine 99,84 USDC gönderdi'})).toHaveCount(1);
+  const group=rows(page).filter({hasText:'0xb747…e77c, 0xcea0…019c kontratını 15 kez çağırdı, hepsi başarısız'});
+  await expect(group).toHaveCount(1);const grouped=await rows(page).count();
+  await toggle(page).click();await expect(toggle(page)).toHaveAttribute('aria-pressed','false');
+  await expect(rows(page)).toHaveCount(50);expect(grouped).toBeLessThan(40);
+});
+
+test('an opened group shows its span, its total fee and each transaction; the reason is asked once and named',async({page})=>{
+  const {asked}=await openLive(page,{head:LAST,options:{liveMs:700},routes:{'/onchain/networks/5042/data':{items:[],detail:{revert_reason:'succeeded to fail'},nextCursor:null}}});
+  const group=rows(page).filter({hasText:'hepsi başarısız'}).first();expect(asked('kind=tx&')).toBe(0);
+  await group.click();
+  const info=page.locator('.tl-group');await expect(info).toContainText('Toplam ücret');await expect(info).toContainText('Son işlemin hata nedeni: “succeeded to fail”');
+  await expect(page.locator('.tl-tx.is-part')).toHaveCount(15);await page.waitForTimeout(1500);expect(asked('kind=tx&')).toBe(1);
+});
+
+test('search looks in every loaded transaction, leaves the chosen block and offers the whole chain',async({page})=>{
+  await openLive(page,{head:LAST});await block(page,LAST).click();await expect(page.locator('.tl-pick')).toBeVisible();
+  await search(page).fill('EURC');await expect(page.locator('.tl-pick')).toHaveCount(0);await expect(toggle(page)).toHaveCount(0);
+  await search(page).fill('execute_route');const failed=sample.transactions.slice().sort((a,b)=>b.block-a.block||(b.position||0)-(a.position||0)).slice(0,50).filter(tx=>tx.method==='execute_route').length;
+  await expect(rows(page)).toHaveCount(failed);
+  await search(page).fill('böyle bir şey yok');await expect(page.getByText('Eşleşen işlem yok. Aramayı değiştir.')).toBeVisible();
+  await page.getByRole('button',{name:'Bütün zincirde ara'}).click();
+  await expect(page.getByRole('combobox',{name:'Terminal araması'})).toHaveValue('böyle bir şey yok');
+});
+
+const plain=sample.transactions.find(tx=>tx.block>FIRST+100&&tx.ok&&tx.method==='deposit')!,broken=sample.transactions.find(tx=>tx.block>FIRST+100&&tx.ok===false)!;
+test('a row opens at once from what is loaded; the failure reason follows and can be asked again',async({page})=>{
+  let refuse=true;
+  const {asked}=await openLive(page,{head:LAST,routes:{'/onchain/networks/5042/data':()=>refuse?new Refusal(503,'x'):{items:[],detail:{revert_reason:'0x5cd5d233'},nextCursor:null}}});
+  await toggle(page).click();
+  await page.locator(at(plain.hash)).click();const detail=page.getByRole('region',{name:'İşlem ayrıntısı'});
+  await expect(detail).toContainText(plain.hash);await expect(detail).toContainText('Başarılı');await expect(detail).toContainText(plain.from);await expect(detail.locator('.tl-moves li').first()).toContainText('AERO-CL #54322');expect(asked('kind=tx&')).toBe(0);
+  await page.locator(at(broken.hash)).click();await expect(detail).toHaveCount(1);await expect(detail).toContainText('Alınamadı');
+  refuse=false;await detail.getByRole('button',{name:'Yeniden dene'}).click();await expect(detail).toContainText('Kontratın kendi hata kodu 0x5cd5d233');
+});
+
+test('an unknown result is called unknown, an unread movement is not called absent',async({page})=>{
+  await openLive(page,{head:LAST,options:{withoutMovements:true,change:tx=>tx.hash===plain.hash?{...tx,ok:null}:tx}});
+  await toggle(page).click();const row=page.locator(at(plain.hash));
+  await expect(row.getByRole('img',{name:'Durum bilinmiyor'})).toBeVisible();await expect(row).toContainText('kontratını çağırdı');
+  await row.click();const detail=page.getByRole('region',{name:'İşlem ayrıntısı'});await expect(detail).toContainText('Durum bilinmiyor');await expect(detail).toContainText('Token hareketleri okunamadı.');
+});
+
+test('a false USDC is written with its address and a warning',async({page})=>{
+  const token='0x12ab000000000000000000000000000000cdef12';
+  await openLive(page,{head:LAST,options:{movements:{[plain.hash]:[{from:plain.from,to:plain.to!,token,symbol:'USDC',decimals:18,raw:'5000000000000000000',nftId:null,trusted:false}]}}});
+  await toggle(page).click();const row=page.locator(at(plain.hash));
+  await expect(row).toContainText('5,00 USDC (0x12ab…ef12)');await expect(row).toContainText('Bilinen USDC değil');
+});
+
+test('an open row keeps its place, the focus and the scroll while new blocks arrive',async({page})=>{
+  const {state,asked}=await openLive(page,{head:FIRST+90});await toggle(page).click();
+  const chosen=rows(page).nth(20);await chosen.scrollIntoViewIfNeeded();await chosen.click();await page.mouse.move(0,0);
+  const hash=await chosen.getAttribute('data-hash'),panel=page.locator('#tl-panel'),top=await panel.evaluate(node=>node.scrollTop),before=asked(LIVE);expect(top).toBeGreaterThan(0);
+  for(const step of [100,110,119]){state.head=FIRST+step;await expect(block(page,FIRST+step)).toBeVisible();}
+  expect(asked(LIVE)).toBeGreaterThan(before+2);
+  expect(await panel.evaluate(node=>node.scrollTop)).toBe(top);await expect(rows(page).nth(20)).toHaveAttribute('data-hash',hash!);await expect(page.locator(at(hash!))).toBeFocused();
+  await page.getByRole('button',{name:/yeni işlem$/}).click();await expect(rows(page).first()).toContainText(spaced(LAST));await expect(page.getByRole('region',{name:'İşlem ayrıntısı'})).toHaveCount(0);
+});
+
+test('watching without an account leads to the sign-in and back',async({page})=>{
+  await openLive(page,{head:LAST,path:'/arc'});await toggle(page).click();await page.locator(at(plain.hash)).click();
+  await page.getByRole('button',{name:'İzle',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:/Giriş|Carpan/}).first()).toBeVisible();
+});
+
+test('with an account the watch, the alert and the flow carry the chosen address',async({page})=>{
+  const {calls}=await openLive(page,{head:LAST,routes:{'/auth/status':MEMBER,'/arc/following':[],'POST /arc/following':{ok:true},'POST /arc/alerts':{id:'1'}}});
+  await toggle(page).click();await page.locator(at(plain.hash)).click();const detail=page.getByRole('region',{name:'İşlem ayrıntısı'});
+  await detail.getByRole('button',{name:'İzle',exact:true}).click();
+  await expect.poll(()=>calls.filter(call=>call.method==='POST'&&call.path.startsWith('/arc/following')).map(call=>call.body)).toEqual([{contractAddress:plain.from}]);
+  await detail.getByRole('button',{name:/^Hedef/}).click();
+  await expect(detail.getByRole('link',{name:'Akışını gör'})).toHaveAttribute('href',new RegExp(`view=flow&address=${plain.to}&token=0x3600000000000000000000000000000000000000`));
+  await detail.getByRole('button',{name:'Alarm kur'}).click();await expect(detail).toContainText('Bildirim şimdilik yalnız Çarpan içinde görünür.');
+  await detail.getByLabel('Yön').selectOption('in');await detail.getByLabel('En az').fill('1.500,5');await detail.getByRole('button',{name:'Alarmı kaydet'}).click();
+  await expect.poll(()=>calls.filter(call=>call.path==='/arc/alerts'&&call.method==='POST').map(call=>call.body)).toEqual([{address:plain.to,name:expect.stringContaining('alarmı'),kind:'token_transfer',direction:'in',minimum:'1500.5',token:'0x3600000000000000000000000000000000000000'}]);
+});
+
+test('on a phone the detail is a window that closes three ways and gives the focus back',async({page})=>{
+  await page.setViewportSize({width:375,height:812});await openLive(page,{head:LAST});
+  const row=page.locator(at(plain.hash)),sheet=page.getByRole('dialog',{name:'İşlem ayrıntısı'});
+  for(const close of [()=>page.keyboard.press('Escape'),()=>page.mouse.click(180,20),()=>sheet.getByRole('button',{name:'Kapat'}).click()]){
+    await row.click();await expect(sheet).toBeVisible();await expect(sheet).toContainText(plain.hash);await close();await expect(sheet).toHaveCount(0);await expect(row).toBeFocused();
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
 });

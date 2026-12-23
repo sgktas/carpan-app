@@ -8,3 +8,11 @@ export function lastFullDay(points:{date:string;value:number}[],now:Date):{date:
   const today=now.toISOString().slice(0,10);
   return points.filter(point=>point.date.slice(0,10)<today).reduce<{date:string;value:number}|null>((last,point)=>!last||point.date>last.date?point:last,null);
 }
+
+/** A typed amount as a plain decimal, or null when it is not one. In Turkish "1.000" is a thousand, in English "1,000" is. */
+export function readAmount(text:string,locale:string):string|null{
+  const [group,point]=locale.startsWith('tr')?['.',',']:[',','.'],value=text.trim();
+  const grouped=new RegExp(`^\\d{1,3}(\\${group}\\d{3})+(\\${point}\\d+)?$`);
+  if(grouped.test(value))return value.split(group).join('').replace(point,'.');
+  return /^\d+([.,]\d+)?$/.test(value)?value.replace(',','.'):null;
+}
