@@ -1,6 +1,7 @@
 import type {CSSProperties,ReactNode} from 'react';
 import {ArrowRight,CircleCheck,CircleHelp,CircleX} from 'lucide-react';
 import {Link} from 'react-router-dom';
+import {displayRaw} from '../../../arc-wallet';
 import type {ExplorerResult,ExplorerRow,LiveTx,TxMovement} from '../../../chain-explorer';
 import {addressIn,partyNames} from '../../../entity-data';
 import {addressUrl,nftUrl,txUrl} from '../../../entity-routes';
@@ -29,9 +30,9 @@ export function Result({ok}:{ok:boolean|null}){
 /** The sender or receiver of a movement; the zero address is no one. */
 export const Party=({address,names,self,end}:{address:string;names:Names;self?:string;end:'from'|'to'})=>address===ZERO?<span title={address}>{end==='from'?t('Yeni basım'):t('Yakım')}</span>:<AddressLink address={address} names={names} self={self}/>;
 /** An amount whose token leads to its own page; one NFT leads to that NFT. */
-export function MoveAmount({movement,self}:{movement:TxMovement;self?:string}){
+export function MoveAmount({movement,self,exact}:{movement:TxMovement;self?:string;/** Every digit of a currency, where the rows add up to a sum. */exact?:boolean}){
   const {nftId,quantity,token}=movement,label=tokenLabel(movement),nft=nftId!==null;
-  return <>{nft?quantity&&quantity!=='1'?`${whole(quantity)} × `:'':`${amountText(movement,getLocale())} `}{!nft&&token===self?label:<Link className="en-token" to={nft?nftUrl(token,nftId):addressUrl(token)} title={token}>{label}{nft&&` #${nftId.length>14?`${nftId.slice(0,6)}…${nftId.slice(-4)}`:nftId}`}</Link>}<NameWarning movement={movement}/></>;
+  return <>{nft?quantity&&quantity!=='1'?`${whole(quantity)} × `:'':`${exact&&movement.raw!==null&&movement.decimals!==null&&movement.decimals<=6?displayRaw(movement.raw,movement.decimals):amountText(movement,getLocale())} `}{!nft&&token===self?label:<Link className="en-token" to={nft?nftUrl(token,nftId):addressUrl(token)} title={token}>{label}{nft&&` #${nftId.length>14?`${nftId.slice(0,6)}…${nftId.slice(-4)}`:nftId}`}</Link>}<NameWarning movement={movement}/></>;
 }
 const Arrow=()=><span className="en-arrow" aria-hidden="true"><ArrowRight size={14}/></span>;
 

@@ -3,9 +3,9 @@ import {useSearchParams} from 'react-router-dom';
 
 export type EntityTab={key:string;label:string;/** Only a number that is already known; a closed section is not read for it. */count?:string|null;body():ReactNode};
 /** The open section lives in the address (`?tab=`), so a link opens the same view. Only the open one is drawn, and so read. */
-export function EntityTabs({label,tabs}:{label:string;tabs:EntityTab[]}){
-  const [params,setParams]=useSearchParams(),asked=params.get('tab'),active=tabs.find(tab=>tab.key===asked)||tabs[0],list=useRef<HTMLDivElement>(null);
-  const open=(key:string)=>setParams(old=>{const next=new URLSearchParams(old);if(key===tabs[0].key)next.delete('tab');else next.set('tab',key);return next;},{replace:true});
+export function EntityTabs({label,tabs,start=tabs[0].key}:{label:string;tabs:EntityTab[];/** The section that opens when the address names none. */start?:string}){
+  const [params,setParams]=useSearchParams(),asked=params.get('tab'),active=tabs.find(tab=>tab.key===asked)||tabs.find(tab=>tab.key===start)||tabs[0],list=useRef<HTMLDivElement>(null);
+  const open=(key:string)=>setParams(old=>{const next=new URLSearchParams(old);if(key===start)next.delete('tab');else next.set('tab',key);return next;},{replace:true});
   // On a phone the open tab may stand outside the visible part of the strip.
   useEffect(()=>{const strip=list.current,button=strip?.querySelector<HTMLElement>('[aria-selected=true]');if(strip&&button&&(button.offsetLeft<strip.scrollLeft||button.offsetLeft+button.offsetWidth>strip.scrollLeft+strip.clientWidth))strip.scrollLeft=button.offsetLeft-16;},[active.key]);
   const move=(event:KeyboardEvent)=>{

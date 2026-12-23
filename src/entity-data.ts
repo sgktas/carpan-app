@@ -17,14 +17,21 @@ const places=(value:unknown):number|null=>{const number=whole(value);return numb
 /** Signs that draw nothing could hide a borrowed name. */
 export const plainText=(value:unknown,most=24):string=>typeof value==='string'?[...value.replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800\u3164\u115F\u1160\uFFA0]/gu,'').trim()].slice(0,most).join('').trim():'';
 
+/** A token as an answer names it. The name is the token's own claim, so `trusted` goes with it. */
+export function tokenOf(value:unknown):Pick<TxMovement,'token'|'symbol'|'decimals'|'trusted'>|null{
+  const given=record(value),token=addressIn(given)||addressIn(given.address),symbol=plainText(given.symbol);
+  return token?{token,symbol,decimals:places(given.decimals),trusted:trustedToken(token,symbol)}:null;
+}
 /** One row of a token transfer list; null when a part is missing, so the caller knows its list is not whole. */
 export function movementOf(value:unknown):TxMovement|null{
-  const row=record(value),token=record(row.token),total=record(row.total),from=addressIn(row.from),to=addressIn(row.to),contract=addressIn(token)||addressIn(token.address);
-  if(!from||!to||!contract)return null;
-  const id=total.token_id??row.token_id,nftId=id===null||id===undefined?null:digits(String(id)),amount=digits(total.value??row.value),symbol=plainText(token.symbol);
+  const row=record(value),token=tokenOf(row.token),total=record(row.total),from=addressIn(row.from),to=addressIn(row.to);
+  if(!from||!to||!token)return null;
+  const id=total.token_id??row.token_id,nftId=id===null||id===undefined?null:digits(String(id)),amount=digits(total.value??row.value);
   if(nftId===null&&(amount===null||(id!==null&&id!==undefined)))return null;
-  return {from,to,token:contract,symbol,decimals:nftId===null?places(total.decimals??token.decimals):null,raw:nftId===null?amount:null,nftId,...(nftId!==null&&amount!==null&&amount!=='1'?{quantity:amount}:{}),trusted:trustedToken(contract,symbol)};
+  return {...token,from,to,decimals:nftId!==null?null:total.decimals==null?token.decimals:places(total.decimals),raw:nftId===null?amount:null,nftId,...(nftId!==null&&amount!==null&&amount!=='1'?{quantity:amount}:{})};
 }
+/** A history row as a movement. */
+export function historyMovement(item:WalletTransfer):TxMovement{const symbol=plainText(item.symbol);return {from:item.from,to:item.to,token:item.token,symbol,decimals:item.decimals,raw:item.raw,nftId:null,trusted:trustedToken(item.token,symbol)};}
 
 const KNOWN_NAMES:Record<string,string>={[ARC_USDC.toLowerCase()]:'USDC',...Object.fromEntries(ARC_ASSETS.map(asset=>[asset.address,asset.symbol]))};
 /** Names for the addresses of an answer, under the same rule as the live screen: a doubtful name gives way to the address. */
@@ -54,6 +61,8 @@ export function addressOf(detail:Record<string,unknown>):ReadAddress{
     token:isToken?{type:text(token.type)||'',symbol:plainText(token.symbol),name:plainText(token.name,60),decimals:places(token.decimals)}:null};
 }
 
+/** Whether a proxy of this kind can be pointed at other code later; null = a kind we do not know. */
+export const canChange=(proxyType:string):boolean|null=>/^(eip1967|eip1822|eip2535|master_copy|comptroller|basic_implementation)/.test(proxyType)?true:/^(eip1167|clone_with_immutable_arguments)$/.test(proxyType)?false:null;
 /** What the loaded calls were for. `null` in place of a method = a plain transfer. */
 export function callSummary(txs:LiveTx[]):{methods:[string|null,number][];failed:number;callers:number;seconds:number|null}{
   const counts=new Map<string|null,number>(),times=txs.flatMap(tx=>{const at=Date.parse(tx.timestamp||'');return Number.isFinite(at)?[at]:[];});

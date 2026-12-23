@@ -52,6 +52,7 @@ test('label endpoints require a session and keep user labels private in profiles
   const a=await (await request('/arc/following',alice)).json();
   const b=await (await request('/arc/following',bob)).json();
   expect(a[0].privateLabel).toBe('Alice treasury');expect(b[0].privateLabel).toBe('');
+  expect(a[0].lastSeenBlock).toBe((db.query('SELECT last_seen_block AS block FROM arc_contract_watches WHERE user_id=? AND contract_address=?').get('user_demo',address) as {block:number}).block);
   expect((await request(path,bob,'PUT',{label:'Bob operations'})).status).toBe(200);
   const reopened=new Database(file,{readonly:true});
   expect(reopened.query('SELECT label FROM arc_wallet_labels WHERE user_id=? AND address=?').get('user_demo',address)).toEqual({label:'Alice treasury'});

@@ -1,7 +1,7 @@
 import {Clock3} from 'lucide-react';
 import {useSearchParams} from 'react-router-dom';
 import type {ExplorerRow,LiveTx,TxMovement} from '../../../chain-explorer';
-import {addressIn,movementOf,partyNames,transactionOf} from '../../../entity-data';
+import {addressIn,movementOf,partyNames,tokenOf,transactionOf} from '../../../entity-data';
 import {isAddress} from '../../../entity-routes';
 import {getLocale,t} from '../../../i18n/index';
 import {record,text,traceAmount} from '../../../explorer-presentation';
@@ -89,8 +89,8 @@ function StateChanges({hash}:{hash:string}){
   const side=(row:ExplorerRow,value:unknown)=>{
     const raw=text(value);if(!/^\d+$/.test(raw))return '—';
     if(row.data.type==='coin')return usdc(raw);
-    const token=record(row.data.token),decimals=Number(text(token.decimals));
-    return token.decimals!=null&&Number.isInteger(decimals)&&decimals>=0&&decimals<=36?`${amountText({raw,decimals,symbol:row.symbol},getLocale())} ${row.symbol}`:raw;
+    const token=tokenOf(row.data.token);
+    return token&&token.decimals!==null?<MoveAmount movement={{...token,from:'',to:'',raw,nftId:null}}/>:raw;
   };
   return <PagedList pages={pages} what={t('Durum değişiklikleri')} none={t('Kaynak bu işlem için bakiye değişikliği bildirmedi.')}>{data=><Rows cols="minmax(0,1fr) 180px 180px 110px" heads={[t('Adres'),`>${t('Önce')}`,`>${t('Sonra')}`,'']}>
     {data.items.map(row=>{const address=row.address||addressIn(row.data.address);return <li className="en-row" key={row.id}><span className="en-main">{address?<AddressLink address={address} names={names(data.items)}/>:'—'}</span><span className="en-second en-number">{side(row,row.data.balance_before)}</span><b className="en-value">{side(row,row.data.balance_after)}</b><RawRecord value={row.data}/></li>;})}

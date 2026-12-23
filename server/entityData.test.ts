@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import fixture from '../e2e/fixtures/entity.json';
 import type {ExplorerRow} from '../src/chain-explorer';
 import type {WalletTransfer} from '../src/arc-wallet';
-import {addressOf,balancePoints,callSummary,holderShares,movementOf,partyNames,transactionOf,usdcPeers} from '../src/entity-data';
+import {addressOf,balancePoints,callSummary,canChange,holderShares,movementOf,partyNames,transactionOf,usdcPeers} from '../src/entity-data';
 import {toLiveTx} from '../src/live-history';
 import {describeTransaction,movementText,netResult} from '../src/tx-sentence';
 
@@ -114,4 +114,9 @@ test('counterparties are ranked by USDC, not by the number of payments',()=>{
 test('balance points run from old to new and skip what is broken',()=>{
   const point=(block:number,timestamp:string|null,raw:string|null)=>({block,timestamp,raw}) as ExplorerRow;
   expect(balancePoints([point(3,'2026-12-03T00:00:00Z','30500000999999999999'),point(2,null,'20'),point(1,'2026-12-01T00:00:00Z','10'),point(4,'2026-12-04T00:00:00Z',null)])).toEqual([{at:Date.parse('2026-12-01T00:00:00Z'),raw:'0'},{at:Date.parse('2026-12-03T00:00:00Z'),raw:'30500000'}]);
+});
+test('a proxy that can be pointed at other code is told apart from a fixed copy',()=>{
+  expect(['eip1967','eip1967_oz','eip1967_beacon','eip1822','eip2535'].map(canChange)).toEqual([true,true,true,true,true]);expect(['eip1167','clone_with_immutable_arguments'].map(canChange)).toEqual([false,false]);
+  // A kind we do not know is not claimed either way.
+  expect(canChange('something_new')).toBeNull();
 });

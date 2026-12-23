@@ -10,11 +10,12 @@ import {readAmount} from '../../number-format';
 import {shortAddress,tokenLabel} from '../../tx-sentence';
 
 const USDC=ARC_USDC.toLowerCase();
-export type Watching={addresses:Set<string>;busy:boolean;toggle(address:string):void};
+export type Watching={addresses:Set<string>;busy:boolean;toggle(address:string):void;
+  /** What a watched address did since the reader last looked. */news(address:string):{unread:number;lastSeen:number|null}|null;markSeen(address:string):void};
 export type TokenChoice={token:string;label:string};
 /** USDC first, then the tokens that moved here. */
 export const tokenChoices=(movements:TxMovement[]):TokenChoice[]=>[...new Map([[USDC,'USDC'],...movements.filter(item=>item.nftId===null&&item.decimals!==null&&item.token!==USDC).map(item=>[item.token,tokenLabel(item)] as const)])].map(([token,label])=>({token,label}));
-export function useSignIn(){const navigate=useNavigate(),{pathname,search}=useLocation();return ()=>navigate(`/?login=1&next=${encodeURIComponent(pathname+search)}`);}
+export function useSignIn(){const navigate=useNavigate(),{pathname,search}=useLocation();return (next=pathname+search)=>navigate(`/?login=1&next=${encodeURIComponent(next)}`);}
 
 /** What the reader can do with one address: watch it, set an alert, see its flow. */
 export function AddressTools({address,tokens,flowToken=tokens[1]?.token||tokens[0].token,watching,children}:{address:string;tokens:TokenChoice[];flowToken?:string;watching:Watching;children?:ReactNode}){

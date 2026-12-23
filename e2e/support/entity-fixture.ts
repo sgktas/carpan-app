@@ -25,3 +25,19 @@ export const around={head:BLOCK+100,movements:{[TX]:movements()},blocks:Array.fr
 function movements(){return recorded.tx.detail.token_transfers.map((item:any)=>({from:item.from.hash.toLowerCase(),to:item.to.hash.toLowerCase(),token:String(item.token.address_hash||item.token.address).toLowerCase(),symbol:item.token.symbol,decimals:Number(item.total.decimals),raw:item.total.value,nftId:null,trusted:true}));}
 export const AROUND=`/onchain/networks/5042/blocks/${BLOCK}/around`;
 export const kindsAsked=(calls:Call[])=>calls.filter(call=>call.path.startsWith(DATA)).map(call=>new URLSearchParams(call.path.split('?')[1]).get('kind'));
+
+const own=(address:string,extra:Record<string,unknown>={})=>answerOf('address',{...recorded.delegated.address.detail,hash:address,...extra});
+/** The wallet's own answer was not recorded; it is the other wallet's, under this address. */
+export const walletKinds:Kinds={address:own(WALLET,{coin_balance:'5718330000000000000'}),counters:recorded.wallet.counters,transactions:recorded.wallet.transactions,balances:recorded.wallet.balances,
+  balanceHistory:listOf('balanceHistory',recorded.wallet.research.balanceHistory.map((item:any,index:number)=>row(`b${index}`,{raw:`${item.raw}000000000000`,block:item.block,timestamp:item.timestamp})).reverse())};
+/** Hand-made: no wallet that lent its address to a program was recorded. */
+export const lentKinds:Kinds={...walletKinds,address:own(DELEGATED,{proxy_type:'eip7702',is_contract:true,implementations:[{address_hash:CONTRACT,name:null}]})};
+export const contractKinds:Kinds={address:recorded.contract.address,counters:recorded.contract.counters,transactions:recorded.contract.transactions};
+export const tokenKinds:Kinds={address:own(TOKEN,{is_contract:true,is_verified:true,has_logs:true,name:'FiatTokenProxy',proxy_type:'eip1967_oz',implementations:[{address_hash:CONTRACT,name:null}],creator_address_hash:recorded.token.profile.deployerAddress,creation_transaction_hash:recorded.token.profile.deploymentTransactionHash,token:recorded.token.token.detail}),
+  token:recorded.token.token,tokenCounters:recorded.token.counters,holders:recorded.token.holders,transfers:recorded.token.transfers};
+/** Our own reads about an address: identity, transfers, follow list, name, projects. */
+export const addressRoutes=(address:string,extra:Record<string,Answer>={}):Record<string,Answer>=>({[`/arc/wallets/${address}`]:address===WALLET?recorded.wallet.overview:{...recorded.delegated.overview,address},[`/arc/wallets/${address}/transfers`]:recorded.wallet.history,[`/arc/wallets/${address}/label`]:{label:''},
+  [`/arc/addresses/${address}/projects`]:[],[`/arc/contracts/${address}`]:address===TOKEN?recorded.token.profile:{...recorded.contract.profile,contractAddress:address},'/arc/following':[],...extra});
+export const followed=(address:string,extra:Record<string,unknown>={})=>[{chainId:5042,contractAddress:address,followedAt:'2026-12-01T00:00:00.000Z',deployerAddress:null,deploymentTransactionHash:null,deploymentBlock:null,deployedAt:null,unreadEvents:0,lastSeenBlock:null,latestActivityBlock:null,latestActivityTransactionHash:null,...extra}];
+/** Every read of the page except the shared ones of the frame, without its query. */
+export const pathsAsked=(calls:Call[],address:string)=>calls.map(call=>call.path.split('?')[0]).filter(path=>path.includes(address));

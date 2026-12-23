@@ -169,6 +169,8 @@ export interface ArcFollowedContract {
   deploymentBlock: number | null;
   deployedAt: string | null;
   unreadEvents: number;
+  /** Events after this block are new to the reader. */
+  lastSeenBlock: number | null;
   latestActivityBlock: number | null;
   latestActivityTransactionHash: string | null;
 }

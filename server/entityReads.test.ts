@@ -17,3 +17,10 @@ test('a list is read to its end, or says that it was not',async()=>{
   asked.length=0;expect(await readAll({kind:'txTransfers'},2,load)).toMatchObject({whole:false,items:[{id:'r1'},{id:'r2'}]});
 });
 test('an answer from storage is recognised',()=>{expect(isStored('Blockscout PRO · Arc Mainnet · kayıtlı veri (kaynak hatası)')).toBe(true);expect(isStored('Blockscout PRO · Arc Mainnet')).toBe(false);expect(isStored(undefined)).toBe(false);});
+test('one stored part makes the whole list stored, and skipped rows add up',()=>{
+  const stored='Blockscout PRO · Arc Mainnet · kayıtlı veri (kaynak hatası)',fresh='Blockscout PRO · Arc Mainnet';
+  expect(joinPages(page(['a'],'x',{source:stored}),page(['b'],null,{source:fresh})).source).toBe(stored);
+  expect(joinPages(page(['a'],'x',{source:fresh}),page(['b'],null,{source:stored})).source).toBe(stored);
+  const list=(id:string,skipped:number)=>({items:[{id}],nextCursor:null,fetchedAt:'2026-12-23T10:00:00Z',skipped});
+  expect(joinPages(list('a',2),list('b',1)).skipped).toBe(3);
+});

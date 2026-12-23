@@ -37,11 +37,11 @@ function useKept<T>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):v
 export const useRead=<T,>(key:string|null,load:()=>Promise<T>):Read<T>=>useKept(key,load);
 export const useData=(query:ExplorerQuery|null):Read<ExplorerResult>=>useKept(query?JSON.stringify(query):null,()=>api.explorerData('5042',query!));
 
-type Page={items:{id:string}[];nextCursor:string|null;fetchedAt:string;methods?:Record<string,string>};
-/** The rows already on the screen stay, in their order; a row that comes twice is shown once. */
+type Page={items:{id:string}[];nextCursor:string|null;fetchedAt:string;methods?:Record<string,string>;source?:string;skipped?:number};
+/** The rows already on the screen stay, in their order; a row that comes twice is shown once. One stored part makes the whole list stored. */
 export function joinPages<P extends Page>(old:P,next:P):P{
   const seen=new Set(old.items.map(item=>item.id));
-  return {...next,items:[...old.items,...next.items.filter(item=>!seen.has(item.id))],methods:{...old.methods,...next.methods},fetchedAt:old.fetchedAt<next.fetchedAt?old.fetchedAt:next.fetchedAt};
+  return {...next,...(isStored(old.source)?{source:old.source}:{}),...(next.skipped===undefined?{}:{skipped:(old.skipped||0)+next.skipped}),items:[...old.items,...next.items.filter(item=>!seen.has(item.id))],methods:{...old.methods,...next.methods},fetchedAt:old.fetchedAt<next.fetchedAt?old.fetchedAt:next.fetchedAt};
 }
 export type Pages<P>=Read<P>&{busy:boolean;moreError:ApiError|null;/** The page mark is no longer valid (it lasts an hour, or until the server restarts): read again from the start. */expired:boolean;more():void;restart():void};
 export function usePages<P extends Page>(key:string|null,load:(cursor:string)=>Promise<P>):Pages<P>{

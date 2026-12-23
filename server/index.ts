@@ -869,6 +869,7 @@ app.get('/arc/following', requireAuth as any, (req: AuthRequest, res) => {
     privateLabel: walletLabel(db,req.userId!,String(row.contract_address)),
     followedAt: row.followed_at,
     deployerAddress: row.deployer_address ?? null,
+    lastSeenBlock: Number(row.last_seen_block),
     deploymentTransactionHash: row.deployment_tx_hash ?? null,
     deploymentBlock: row.deployment_block === null ? null : Number(row.deployment_block),
     deployedAt: row.deployed_at ?? null,
