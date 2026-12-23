@@ -76,6 +76,8 @@ const refused=(value:unknown)=>value instanceof Error?/revert|invalid opcode/i.t
 
 let store:Database|null=null;
 const flights=new Map<string,{until:number;value:Promise<Movements>}>();
+/** A node that says "too many requests" is left alone, whatever blocks are asked. */
+const REST_MS=30_000,BUSY=/\b429\b|rate.?limit|limit exceeded|too many/i,resting=new WeakMap<RpcCall,{until:number;error:Error}>();
 export function initArcMovements(db:Database):void{
   db.exec('CREATE TABLE IF NOT EXISTS arc_token_meta(address TEXT PRIMARY KEY,symbol TEXT NOT NULL,decimals INTEGER,checked_at INTEGER NOT NULL)');
   store=db;flights.clear();
@@ -117,7 +119,7 @@ async function readRange(from:number,to:number,rpc:RpcCall):Promise<Movements>{
   to=Math.min(to,Number(height));
   if(!Array.isArray(logs)){
     // Some nodes allow only ten blocks per call. A busy node must not get five more calls.
-    if(!(logs instanceof Error)||!/range|block/i.test(logs.message)||/rate|limit exceeded|too many/i.test(logs.message))throw logs instanceof Error?logs:new Error('Invalid log answer.');
+    if(!(logs instanceof Error)||!/range|block/i.test(logs.message)||BUSY.test(logs.message))throw logs instanceof Error?logs:new Error('Invalid log answer.');
     start=Math.max(from,to-SMALL_RANGE*SMALL_CALLS+1);const calls=[];
     for(let block=start;block<=to;block+=SMALL_RANGE)calls.push(call(block,Math.min(to,block+SMALL_RANGE-1)));
     const parts=await rpc(calls),bad=parts.find(part=>!Array.isArray(part));
@@ -132,9 +134,10 @@ async function readRange(from:number,to:number,rpc:RpcCall):Promise<Movements>{
 export function arcMovements(from:number,to:number,rpc:RpcCall=arcRpc):Promise<Movements>{
   const start=Math.max(0,from,to-MAX_BLOCKS+1),key=`${start}:${to}`,now=Date.now(),old=flights.get(key);
   if(old&&old.until>now)return old.value;
+  const rest=resting.get(rpc);if(rest&&rest.until>now)return Promise.reject(rest.error);
   for(const [name,flight] of flights)if(flight.until<=now)flights.delete(name);
   const flight={until:Infinity,value:readRange(start,to,rpc)};flights.set(key,flight);
-  flight.value.then(()=>{flight.until=Date.now()+liveIntervalMs();},()=>{if(flights.get(key)===flight)flights.delete(key);});
+  flight.value.then(()=>{flight.until=Date.now()+liveIntervalMs();},(error:unknown)=>{flight.until=Date.now()+liveIntervalMs();if(error instanceof Error&&BUSY.test(error.message))resting.set(rpc,{until:Date.now()+REST_MS,error});});
   return flight.value;
 }
 

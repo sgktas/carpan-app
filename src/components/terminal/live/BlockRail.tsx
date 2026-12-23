@@ -9,9 +9,10 @@ import {PHONE,useMedia} from './useMedia';
 const MOST=12;
 const clock=(timestamp:string|null)=>timestamp?new Date(timestamp).toLocaleTimeString('tr-TR',{hour12:false}):'—';
 /** The newest blocks, newest first: a box for each block, a square for each transaction, a fill for the gas it used. */
-export function BlockRail({blocks,txs,head,selected,onSelect}:{blocks:LiveBlock[];txs:LiveTx[];head:number;selected:number|null;onSelect(block:LiveBlock):void}){
+export function BlockRail({blocks:live,txs:known,head,selected,onSelect}:{blocks:LiveBlock[];txs:LiveTx[];head:number;selected:number|null;onSelect(block:LiveBlock):void}){
   const size=useMedia(PHONE)?16:18,chain=useRef<HTMLDivElement>(null),before=useRef<number|null>(null),[focused,setFocused]=useState<number|null>(null);
-  const {shown:top,held,area}=useHold(head);
+  // Everything drawn is held together; the history lets old blocks go while the reader looks at them.
+  const {shown:{blocks,txs,top},held,area}=useHold({blocks:live,txs:known,top:head});
   const shown=blocks.filter(block=>block.number<=top).slice(0,size),fullest=Math.max(.01,...shown.map(block=>block.gasPercent||0));
   const loaded=useMemo(()=>{const map=new Map<number,LiveTx[]>();for(const tx of txs){const row=map.get(tx.block);if(row)row.unshift(tx);else map.set(tx.block,[tx]);}return map;},[txs]);
   const entry=[focused,selected].find(number=>shown.some(block=>block.number===number))??shown[0]?.number;

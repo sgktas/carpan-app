@@ -1,4 +1,4 @@
-import {beforeEach,expect,test} from 'bun:test';
+import {afterEach,beforeEach,expect,setSystemTime,test} from 'bun:test';
 import {Database} from 'bun:sqlite';
 import {AnswerTooLarge,arcMovements,initArcMovements,readLimited,shapeMovements,type RpcCall} from './arcMovements';
 import sample from './fixtures/arc-live-20261222.json';
@@ -14,6 +14,7 @@ const abiText=(text:string)=>'0x'+(32).toString(16).padStart(64,'0')+text.length
 
 const HEAD='0xffffff';
 let db:Database;
+afterEach(()=>{setSystemTime();});
 beforeEach(()=>{db=new Database(':memory:');initArcMovements(db);});
 
 test('every recorded transaction has the same movements as the explorer',()=>{
@@ -100,11 +101,22 @@ test('when the range is refused the newest 50 blocks are asked ten at a time',as
   expect(ranges).toHaveLength(6);expect(ranges[1]).toEqual(['0x3b7','0x3c0']);expect(ranges[5]).toEqual(['0x3df','0x3e8']);
 });
 
-test('a failed request is reported and not remembered',async()=>{
+test('viewers share a failed request too; it is asked again with the next refresh',async()=>{
   let count=0;const rpc:RpcCall=async()=>{count++;throw Error('down');};
-  await expect(arcMovements(1,20,rpc)).rejects.toThrow('down');
-  await expect(arcMovements(1,20,rpc)).rejects.toThrow('down');
-  expect(count).toBe(2);
+  for(let viewer=0;viewer<20;viewer++)await expect(arcMovements(1,20,rpc)).rejects.toThrow('down');
+  expect(count).toBe(1);
+  await expect(arcMovements(1,21,rpc)).rejects.toThrow('down');expect(count).toBe(2);
+  setSystemTime(new Date(Date.now()+6_000));await expect(arcMovements(1,20,rpc)).rejects.toThrow('down');expect(count).toBe(3);
+});
+
+test('a node that says "too many requests" is left alone for half a minute',async()=>{
+  for(const answer of ['rate limit exceeded','Too Many Requests','Arc RPC answered 429.']){
+    let count=0,busy=true;const rpc:RpcCall=async calls=>{count++;if(busy)throw Error(answer);return calls.map(call=>call.method==='eth_blockNumber'?HEAD:[]);};
+    await expect(arcMovements(1,30,rpc)).rejects.toThrow(answer);busy=false;
+    for(const head of [40,50,60])await expect(arcMovements(1,head,rpc)).rejects.toThrow(answer);
+    expect(count).toBe(1);
+    setSystemTime(new Date(Date.now()+31_000));expect(await arcMovements(1,70,rpc)).toMatchObject({to:70});expect(count).toBe(2);
+  }
 });
 
 test('a rate limit is not answered with five more requests',async()=>{

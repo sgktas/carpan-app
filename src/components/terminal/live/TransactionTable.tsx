@@ -1,4 +1,4 @@
-import {Fragment,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {Fragment,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {CircleCheck,CircleHelp,CircleX,X} from 'lucide-react';
 import {t,getLocale} from '../../../i18n/index';
 import type {LiveTx} from '../../../chain-explorer';
@@ -17,17 +17,19 @@ const feeText=(fee:string|null)=>amountText({raw:fee,decimals:18,symbol:''},getL
 const clock=(timestamp:string|null)=>timestamp?new Date(timestamp).toLocaleTimeString('tr-TR',{hour12:false}):'—';
 const feeOf=(items:LiveTx[])=>items.some(tx=>tx.fee===null)?null:items.reduce((sum,tx)=>sum+BigInt(tx.fee!),0n).toString();
 
-type Props={txs:LiveTx[];names:Record<string,string>;query:string;grouped:boolean;watching:Watching;onEmpty:ReactNode};
+type Props={txs:LiveTx[];names:Record<string,string>;query:string;grouped:boolean;/** The rows of one block: finished, so nothing in it is new. */fixed:boolean;watching:Watching;onEmpty:ReactNode};
 /** The live list. While a row is open, or the reader is on the list, nothing moves; what arrives is counted on a button. */
-export function TransactionTable({txs,names,query,grouped,watching,onEmpty}:Props){
-  const phone=useMedia(PHONE),[open,setOpen]=useState<string|null>(null),[spread,setSpread]=useState<string|null>(null),top=useRef<HTMLDivElement>(null);
-  const {shown,release,area}=useHold(txs,open!==null||spread!==null);
+export function TransactionTable({txs,names:known,query,grouped,fixed,watching,onEmpty}:Props){
+  const phone=useMedia(PHONE),[open,setOpen]=useState<string|null>(null),[spread,setSpread]=useState<string|null>(null),top=useRef<HTMLDivElement>(null),toTop=useRef(false);
+  const {shown:{txs:shown,names},release,area}=useHold({txs,names:known},{also:open!==null||spread!==null,touch:true,off:fixed});
   useEffect(()=>{setOpen(null);setSpread(null);},[query,grouped]);
   const rows=useMemo(()=>shown.filter(tx=>matchesSearch(tx,names,query)).slice(0,MOST),[shown,names,query]);
   const groups=useMemo(()=>grouped?groupRepeats(rows):rows.map(tx=>({key:tx.hash,items:[tx]})),[rows,grouped]);
-  const waiting=useMemo(()=>{if(shown===txs)return 0;const old=new Set(shown.map(tx=>tx.hash));return txs.filter(tx=>!old.has(tx.hash)&&matchesSearch(tx,names,query)).length;},[shown,txs,names,query]);
+  const waiting=useMemo(()=>{if(shown===txs)return 0;const old=new Set(shown.map(tx=>tx.hash));return txs.filter(tx=>!old.has(tx.hash)&&matchesSearch(tx,known,query)).length;},[shown,txs,known,query]);
   const current=open?shown.find(tx=>tx.hash===open):undefined;
-  const showNew=()=>{setOpen(null);setSpread(null);release();const panel=top.current?.closest<HTMLElement>('[role=tabpanel]');panel?.focus({preventScroll:true});panel?.scrollTo({top:0});};
+  const showNew=()=>{setOpen(null);setSpread(null);release();const panel=top.current?.closest<HTMLElement>('[role=tabpanel]');panel?.focus({preventScroll:true});panel?.scrollTo({top:0});toTop.current=true;};
+  // On a phone the page scrolls, not the list. After the new rows are in place, because the browser moves the page by their height.
+  useLayoutEffect(()=>{if(!toTop.current)return;toTop.current=false;if(top.current&&top.current.getBoundingClientRect().top<0)top.current.scrollIntoView({block:'start'});});
   const cells=(tx:LiveTx,what:ReactNode,fee:string|null)=>{const [label,Icon]=RESULT[`${tx.ok}`];return <>
     <span className="tl-st"><Icon size={16} role="img" aria-label={t(label)}/></span><time className="tl-t">{clock(tx.timestamp)}</time><span className="tl-w">{what}</span>
     <span className="tl-a"><span className="tl-tag" title={(tx.method||tx.selector||'').startsWith('0x')?t('Bu yöntemin adı yayımlanmamış'):undefined}>{tx.method||tx.selector||t('Düz transfer')}</span></span>

@@ -295,3 +295,43 @@ test('on a phone the side sections become tabs',async({page})=>{
   await expect(page.getByRole('tab',{name:'İşlemler'})).toHaveAttribute('aria-selected','true');await expect(rows(page)).toHaveCount(15);await expect(search(page)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
 });
+
+test('the chain stays whole however long the pointer rests on it',async({page})=>{
+  const {state}=await openLive(page);await block(page,FIRST+28).hover();
+  for(const more of [20,40,60,80]){state.head=FIRST+30+more;await expect(page.getByText(`Şerit sabit, ${more} yeni blok var`)).toBeVisible();}
+  await expect(page.locator('.tl-block')).toHaveCount(18);await expect(block(page,FIRST+30).locator('.tl-sq')).toHaveCount(inBlock(FIRST+30).length);
+});
+
+test('an open row found by a name stays when the name has left the stream',async({page})=>{
+  const {state}=await openLive(page);await search(page).fill('RampV2');await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().click();await page.mouse.move(0,0);
+  for(const more of [50,70,90,110,119]){state.head=FIRST+more;await expect(block(page,FIRST+more)).toBeVisible();}
+  await expect(rows(page)).toHaveCount(1);await expect(rows(page).first()).toContainText('RampV2');await expect(page.getByRole('region',{name:'İşlem ayrıntısı'})).toBeVisible();
+});
+
+test('a chosen block keeps its names, and its late rows are not called new',async({page})=>{
+  const chosen=FIRST+13,count=inBlock(chosen).length;
+  const {state}=await openLive(page);
+  await expect(block(page,chosen)).toBeVisible();await block(page,chosen).click();await expect(page.locator('.tl-txs')).toContainText('RampV2');await expect(rows(page)).toHaveCount(count);
+  await page.mouse.move(0,0);for(const more of [50,70,90,110,119]){state.head=FIRST+more;await expect(block(page,FIRST+more)).toBeVisible();}
+  await expect(page.locator('.tl-txs')).toContainText('RampV2');
+});
+
+test('the rest of a chosen block appears although the pointer is on the list',async({page})=>{
+  const busy=FIRST+30;let answer=()=>{};const gate=new Promise<void>(resolve=>{answer=resolve;});
+  await openLive(page,{options:{drop:tx=>tx.block===busy&&(tx.position||0)>1},routes:{'/onchain/networks/5042/data':async()=>{await gate;return {network:{id:'5042'},kind:'blockTransactions',items:inBlock(busy).map(txRow),detail:null,nextCursor:null};}}});
+  await block(page,busy).click();await rows(page).first().hover();answer();
+  await expect(rows(page)).toHaveCount(inBlock(busy).length);await expect(page.getByRole('button',{name:/yeni işlem$/})).toHaveCount(0);
+});
+
+test('on a phone a touched list holds still until its button is pressed',async({page})=>{
+  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await toggle(page).click();
+  const first=await rows(page).first().getAttribute('data-hash');
+  await list(page).dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await list(page).dispatchEvent('pointercancel',{pointerType:'touch',bubbles:true});await page.evaluate(()=>scrollTo(0,900));
+  for(const more of [75,90]){state.head=FIRST+more;await expect(page.locator('.tl-block').first()).toHaveAttribute('data-block',String(FIRST+more));}
+  await expect(rows(page).first()).toHaveAttribute('data-hash',first!);
+  // As a finger does it: a touch, then a click, no mouse left behind.
+  const fresh=page.getByRole('button',{name:/yeni işlem$/});await expect(fresh).toBeInViewport();await fresh.dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await fresh.dispatchEvent('click');
+  await expect(rows(page).first()).not.toHaveAttribute('data-hash',first!);await expect(rows(page).first()).toBeInViewport();
+  const newest=await rows(page).first().getAttribute('data-hash');state.head=LAST;await expect(rows(page).first()).not.toHaveAttribute('data-hash',newest!);
+});

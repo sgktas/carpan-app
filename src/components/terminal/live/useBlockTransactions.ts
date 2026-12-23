@@ -8,8 +8,8 @@ const PAGES=4;
 export type PickedBlock={block:LiveBlock;txs:LiveTx[];loading:boolean;error:string;pick(block:LiveBlock|null):void;retry():void};
 /** The block the reader chose. It is kept here, so it stays on the screen after the live history has let it go.
  *  Transactions the live answers did not bring are asked for once. */
-export function useBlockTransactions(history:LiveHistory|null,snapshot:LiveSnapshot|null):Omit<PickedBlock,'block'>&{block:LiveBlock|null}{
-  const [block,setBlock]=useState<LiveBlock|null>(null),[kept,setKept]=useState<LiveTx[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
+export function useBlockTransactions(history:LiveHistory|null,snapshot:LiveSnapshot|null):Omit<PickedBlock,'block'>&{block:LiveBlock|null;names:Record<string,string>}{
+  const [block,setBlock]=useState<LiveBlock|null>(null),[kept,setKept]=useState<LiveTx[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[known,setKnown]=useState<Record<string,string>>({});
   const turn=useRef(0);
   const load=useCallback(async(target:LiveBlock)=>{
     const mine=++turn.current;setLoading(true);setError('');
@@ -25,7 +25,7 @@ export function useBlockTransactions(history:LiveHistory|null,snapshot:LiveSnaps
     finally{if(mine===turn.current)setLoading(false);}
   },[history,snapshot]);
   const pick=(next:LiveBlock|null)=>{
-    turn.current++;setBlock(next);setError('');setLoading(false);
+    turn.current++;setBlock(next);setKnown(history?.names||{});setError('');setLoading(false);
     const known=next?history?.txs.filter(tx=>tx.block===next.number)||[]:[];
     setKept(known);if(next&&known.length<next.count)void load(next);
   };
@@ -36,5 +36,6 @@ export function useBlockTransactions(history:LiveHistory|null,snapshot:LiveSnaps
     for(const tx of history?.txs||[])if(tx.block===block.number)all.set(tx.hash,tx);
     return [...all.values()].sort((a,b)=>(b.position??0)-(a.position??0));
   },[block,kept,history]);
-  return {block,txs,loading,error,pick,retry:()=>{if(block)void load(block);}};
+  const names=useMemo(()=>({...known,...history?.names}),[known,history]);
+  return {block,names,txs,loading,error,pick,retry:()=>{if(block)void load(block);}};
 }

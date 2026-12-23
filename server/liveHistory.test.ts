@@ -81,6 +81,13 @@ test('names prefer the program behind a proxy, wallets stay addresses',()=>{
   expect(mergeLive(null,snapshot([15],rows)).names).toEqual({[at(1)]:'FundsManagement',[at(3)]:'Router',[at(7)]:'SwapPool'});
 });
 
+test('a contract that calls itself USDC, an amount or an address is shown by its address',()=>{
+  const at=(n:number)=>'0x'+n.toString(16).padStart(40,'0'),usdc='0x3600000000000000000000000000000000000000';
+  const rows=['USDC','USD Coin','1.000.000 USDC','0x3600…0000','USDС','Uniswap V3 Router'].map((name,i)=>txRow(i+1,15,{to:{name}},{to:at(i+1)}));
+  rows.push(txRow(9,15,{to:{name:'USDC'}},{to:usdc}));
+  expect(mergeLive(null,snapshot([15],rows)).names).toEqual({[at(6)]:'Uniswap V3 Router',[usdc]:'USDC'});
+});
+
 test('the shown block walks to the newest one and jumps when far behind',()=>{
   expect(nextHead(100,110,500,500)).toBe(101);expect(nextHead(100,110,1600,500)).toBe(103);expect(nextHead(100,110,200,500)).toBe(100);
   expect(nextHead(109,110,5000,500)).toBe(110);expect(nextHead(110,110,5000,500)).toBe(110);

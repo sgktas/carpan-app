@@ -1,3 +1,4 @@
+import {trustedName} from './token-name';
 import type {ExplorerRow,LiveSnapshot,LiveTx,TxMovement} from './chain-explorer';
 
 /** The last minute or so of the chain, joined from the short snapshots the server gives. */
@@ -43,11 +44,12 @@ function joinRanges(ranges:LiveHistory['covered']):LiveHistory['covered']{
   return out;
 }
 
-function partyName(value:unknown):string|null{
+/** A contract picks its own name; one that borrows a known asset's name, or is not plainly written, is shown by its address. */
+function partyName(address:string,value:unknown):string|null{
   const party=record(value),program=record(Array.isArray(party.implementations)?party.implementations[0]:null);
   const clean=(name:unknown)=>typeof name==='string'?[...name.replace(/\p{C}/gu,'').trim()].slice(0,40).join(''):'';
   const own=clean(party.name),name=own&&!PROXY.test(own)?own:clean(program.name);
-  return name&&!PROXY.test(name)&&!WALLET.test(name)?name:null;
+  return name&&!PROXY.test(name)&&!WALLET.test(name)&&trustedName(address.toLowerCase(),name)?name:null;
 }
 
 export function mergeLive(previous:LiveHistory|null,given:LiveSnapshot):LiveHistory{
@@ -76,7 +78,7 @@ export function mergeLive(previous:LiveHistory|null,given:LiveSnapshot):LiveHist
     if(old?.method&&joined.method?.startsWith('0x'))joined.method=old.method;
     if(old?.movements?.length&&!joined.movements?.length)joined.movements=old.movements;
     txMap.set(tx.hash,joined);
-    for(const [who,party] of [[tx.from,row.data.from],[tx.to,row.data.to]] as const){const name=partyName(party);if(who&&name)names[who]=name;}
+    for(const [who,party] of [[tx.from,row.data.from],[tx.to,row.data.to]] as const){const name=who&&partyName(who,party);if(who&&name)names[who]=name;}
   }
   const txs=[...txMap.values()].sort((a,b)=>b.block-a.block||(b.position??0)-(a.position??0)).slice(0,MAX_TXS);
   const used=new Set(txs.flatMap(tx=>[tx.from,tx.to||'',...(tx.movements||[]).flatMap(item=>[item.from,item.to,item.token])]));

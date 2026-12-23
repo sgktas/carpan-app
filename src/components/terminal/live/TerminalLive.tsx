@@ -59,7 +59,7 @@ export function TerminalLive(lists:ContractLists){
             {block&&picked.loading&&<p className="tl-note" role="status">{t('Bloğun diğer işlemleri yükleniyor…')}</p>}
             {block&&picked.error&&<p className="tl-note is-bad" role="alert">{t('Bloğun bütün işlemleri alınamadı.')} {picked.error} <button type="button" onClick={picked.retry}>{t('Yeniden dene')}</button></p>}
             {block&&!picked.loading&&!picked.error&&rows.length>0&&rows.length<block.count&&<p className="tl-note">{t('{0} işlemden {1} tanesi yüklendi.',[block.count,rows.length])}</p>}
-            {block&&!block.count&&!rows.length?<p className="tl-none">{t('Bu blok boş, içinde işlem yok. Arc işlem gelmese de blok üretir.')}</p>:rows.length>0&&<TransactionTable key={block?.number??'live'} txs={rows} names={names} query={query} grouped={group&&together} watching={watching}
+            {block&&!block.count&&!rows.length?<p className="tl-none">{t('Bu blok boş, içinde işlem yok. Arc işlem gelmese de blok üretir.')}</p>:rows.length>0&&<TransactionTable key={block?.number??'live'} txs={rows} names={block?picked.names:names} query={query} grouped={group&&together} fixed={!!block} watching={watching}
               onEmpty={<div className="tl-none"><p>{t('Eşleşen işlem yok. Aramayı değiştir.')}</p><button type="submit" form="sh-find" className="tl-button">{t('Bütün zincirde ara')}</button></div>}/>}
           </>}
           {tab==='blocks'&&history&&head!==null&&<BlockTable blocks={history.blocks} head={head} onPick={pick}/>}

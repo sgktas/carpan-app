@@ -25,7 +25,7 @@ export async function mockApi(page:Page,routes:Record<string,Answer>={}):Promise
     const call:Call={method,path:full,body:request.postData()?JSON.parse(request.postData()!):null};calls.push(call);
     const key=[`${method} ${full}`,`${method} ${path}`,...(method==='GET'?[full,path]:[])].find(name=>name in known);
     if(!key){unexpected.push(`${method} ${full}`);await route.fulfill({status:404,json:{error:'Not recorded'}});return;}
-    const answer=known[key],value=typeof answer==='function'?(answer as (call:Call)=>unknown)(call):answer;
+    const answer=known[key],value=await (typeof answer==='function'?(answer as (call:Call)=>unknown)(call):answer);
     if(value instanceof Refusal)await route.fulfill({status:value.status,json:{error:value.error}});else await route.fulfill({json:value});
   });
   return {unexpected,calls};
