@@ -1,0 +1,17 @@
+import {ARC_ASSETS} from './arc-asset-transfers';
+
+const KNOWN=new Map<string,string>([['0x3600000000000000000000000000000000000000','usdc'],...ARC_ASSETS.map(asset=>[asset.address,asset.symbol.toLowerCase()] as [string,string])]);
+/** Letters and signs that pass for the ones used in the known names; i, l and 1 count as one letter. */
+const LOOKALIKE:Record<string,string>={'с':'c','ϲ':'c','¢':'c','₵':'c','ѕ':'s','$':'s','е':'e','ε':'e','€':'e','в':'b','β':'b','₿':'b','т':'t','τ':'t','₮':'t','і':'i','ι':'i','ı':'i','l':'i','1':'i','|':'i','ԁ':'d','г':'r','υ':'u','0':'o'};
+const skeleton=(symbol:string)=>[...symbol.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{C}\s._-]/gu,'')].map(letter=>LOOKALIKE[letter]||letter);
+const NAMES=[...KNOWN.values()].map(skeleton);
+/** A sign we cannot read may stand for any letter, as long as at least half of the name is spelled out. */
+const borrows=(symbol:string)=>{const letters=skeleton(symbol);return NAMES.some(name=>name.length===letters.length&&
+  letters.every((letter,i)=>letter===name[i]||!/[a-z0-9]/.test(letter))&&letters.filter((letter,i)=>letter===name[i]).length*2>=name.length);};
+/** Latin capitals and small letters, or East Asian writing, never mixed; then digits, currency signs and ordinary separators. */
+const LATIN='(?=[\\p{Lu}\\p{Ll}])\\p{Script=Latin}',ASIAN='(?=\\p{Lo})[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}]',REST='[0-9\\p{Sc}._+/-]';
+const PLAIN=[new RegExp(`^${LATIN}(?:${LATIN}|${REST})*$`,'u'),new RegExp(`^${ASIAN}(?:${ASIAN}|ー|${REST})*$`,'u')];
+/** "000 USDC" next to an amount would read as a larger amount, and "USDC official" as the real one. */
+const misleads=(symbol:string)=>!PLAIN.some(form=>form.test(symbol))||borrows(symbol)||[/[^\p{L}\p{N}\p{M}\p{S}]/u,/[^\p{L}\p{N}\p{M}]/u].some(end=>borrows(symbol.split(end)[0]));
+/** False when a token's name could mislead: it borrows a known asset's name, or reads like part of the amount beside it. */
+export const trustedToken=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);

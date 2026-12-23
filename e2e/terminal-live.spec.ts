@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
 import {MEMBER,mockApi,openAs,Refusal,type Answer} from './support/api';
 import {FIRST,LAST,inBlock,liveAnswer,sample,txRow,type LiveOptions} from './support/live-fixture';
@@ -128,7 +129,7 @@ test('transfers keep their filters and pages, bridge keeps its list',async({page
   await openLive(page);
   await page.getByRole('tab',{name:'Token transferleri'}).click();
   await expect(page.locator('.at-feed-table tbody tr').first()).toBeVisible();await expect(page.getByRole('button',{name:'Filtreler'})).toBeVisible();
-  await page.getByRole('tab',{name:'Köprü'}).click();await expect(page.getByRole('tabpanel')).toContainText('Arc');
+  await page.getByRole('tab',{name:'Köprü'}).click();await expect(page.getByRole('tabpanel',{name:'Köprü'})).toContainText('Arc');
 });
 
 test('the chain holds still under the pointer and says what is waiting',async({page})=>{
@@ -234,5 +235,63 @@ test('on a phone the detail is a window that closes three ways and gives the foc
   for(const close of [()=>page.keyboard.press('Escape'),()=>page.mouse.click(180,20),()=>sheet.getByRole('button',{name:'Kapat'}).click()]){
     await row.click();await expect(sheet).toBeVisible();await expect(sheet).toContainText(plain.hash);await close();await expect(sheet).toHaveCount(0);await expect(row).toBeFocused();
   }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+});
+
+test('the most called addresses come from the last hundred transactions and filter the list',async({page})=>{
+  await openLive(page,{head:LAST,options:{liveMs:60_000}});
+  const panel=page.getByRole('region',{name:'En çok çağrılan adresler'});await expect(panel).toContainText('son 50 işlem');
+  const first=panel.getByRole('listitem').first();await expect(first).toContainText('0xcea0…019c');await expect(first).toContainText('15 çağrı');await expect(first).toContainText('hepsi başarısız');
+  await first.getByRole('button').click();await expect(rows(page)).toHaveCount(15);await expect(search(page)).toHaveValue(/^0xcea0/);
+  await first.getByRole('button').click();await expect(search(page)).toHaveValue('');
+});
+
+test('new and verified contracts open their own pages and an index that is behind says so',async({page})=>{
+  await openLive(page,{routes:{'/arc/status':{chainId:5042,network:'Arc Mainnet',lastProcessedBlock:1,lastObservedHead:1501,lagBlocks:1500,deploymentCount:1,live:true}}});
+  const panel=page.getByRole('region',{name:'Kontratlar'});
+  await expect(panel.getByRole('listitem').first().getByRole('link')).toHaveAttribute('href',/^\/arc\/contracts\/0x[0-9a-f]{40}$/);
+  await expect(panel).toContainText('Kontrat indeksi 1.500 blok geride.');await expect(panel.getByRole('link',{name:'Tümü'})).toHaveAttribute('href','/arc?view=contracts');
+  await panel.getByRole('tab',{name:'Kodu doğrulananlar'}).click();await expect(panel).toContainText('Storage');await expect(panel.getByRole('link',{name:'Tümü'})).toHaveAttribute('href','/arc?view=verified');
+});
+
+const TOKENS='/onchain/networks/5042/data?kind=tokens';
+test('tokens are listed by holders with two-digit prices, and a refused list can be asked again',async({page})=>{
+  let refuse=true;const recorded=JSON.parse(readFileSync(new URL('./fixtures/public.json',import.meta.url),'utf8')).answers[TOKENS];
+  await openLive(page,{routes:{[TOKENS]:()=>refuse?new Refusal(503,'x'):recorded}});
+  const panel=page.getByRole('region',{name:'Tokenlar, sahip sayısına göre'});await expect(panel).toContainText('Token listesi alınamadı.');
+  refuse=false;await panel.getByRole('button',{name:'Yeniden dene'}).click();
+  await expect(panel.getByRole('listitem')).toHaveCount(7);await expect(panel.getByRole('listitem').nth(0)).toContainText('1.360.914 sahip');await expect(panel.getByRole('listitem').nth(1)).toContainText('$1,07');
+  await expect(panel).toContainText('Kaynağın ilk 12 tokenı içinden.');
+});
+
+test('the bridge panel states its hours and count, and says when the source networks are missing',async({page})=>{
+  const recorded=JSON.parse(readFileSync(new URL('./fixtures/public.json',import.meta.url),'utf8')).answers['/onchain/bridge/live'];
+  const {calls}=await openLive(page,{routes:{'/onchain/bridge/live':{...recorded,failed:[{section:'transmitter',error:'x'}]}}});
+  const panel=page.getByRole('region',{name:'Köprüden Arc’a giren ve çıkan USDC'});
+  await expect(panel.getByRole('listitem').first()).toContainText('Polygon');await expect(panel).toContainText('99.909');
+  await expect(panel).toContainText(/Son \d+ köprü hareketi, 23 Aralık 07:46 ile 23 Aralık 07:57 arası\./);await expect(panel).toContainText('Bazı transferlerin geldiği ağ okunamadı.');
+  expect(calls.filter(call=>call.path.startsWith('/onchain/bridge/live')).every(call=>call.path.endsWith('?pace=calm'))).toBe(true);
+});
+
+test('the daily chart can be read with the keyboard and as a table',async({page})=>{
+  await openLive(page);const panel=page.getByRole('region',{name:/^Günlük işlem/});
+  await expect(panel.locator('.tl-days i')).toHaveCount(31);
+  await panel.getByRole('slider').focus();await page.keyboard.press('End');await expect(panel.getByRole('slider')).toHaveAttribute('aria-valuetext','22 Aralık: 264.566 işlem');
+  await page.keyboard.press('ArrowLeft');await expect(panel.getByRole('slider')).toHaveAttribute('aria-valuetext',/^21 Aralık: /);
+  await panel.getByRole('button',{name:'Tablo'}).click();await expect(panel.getByRole('row')).toHaveCount(32);
+});
+
+test('the front page says in one line what Carpan is; /arc does not repeat it',async({page})=>{
+  await openLive(page);const line=page.locator('.tl-site');
+  await expect(line).toContainText('Arc zincir verisini araştırır');await expect(line.getByRole('link',{name:'Hakkında'})).toHaveAttribute('href','/about');await expect(line.getByRole('link',{name:'Gizlilik'})).toHaveAttribute('href','/privacy');
+  await page.getByRole('link',{name:'Canlı',exact:true}).click();await page.goto('/arc');await expect(page.locator('.tl-block').first()).toBeVisible();await expect(page.locator('.tl-site')).toHaveCount(0);
+});
+
+test('on a phone the side sections become tabs',async({page})=>{
+  await page.setViewportSize({width:375,height:812});await openLive(page,{head:LAST});
+  await expect(page.locator('.tl-bar [role=tab]')).toHaveText(['İşlemler','Bloklar','Kontratlar','Token transferleri','Tokenlar','Köprü']);
+  await page.getByRole('tab',{name:'Tokenlar'}).click();await expect(page.getByRole('region',{name:'Tokenlar, sahip sayısına göre'}).getByRole('listitem')).toHaveCount(12);
+  await page.getByRole('tab',{name:'Kontratlar'}).click();await page.getByRole('region',{name:'En çok çağrılan adresler'}).getByRole('listitem').first().getByRole('button').click();
+  await expect(page.getByRole('tab',{name:'İşlemler'})).toHaveAttribute('aria-selected','true');await expect(rows(page)).toHaveCount(15);await expect(search(page)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
 });

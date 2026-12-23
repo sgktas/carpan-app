@@ -61,3 +61,9 @@ test('stored explorer logs do not pre-empt the live Alchemy backup; they stay th
  const kept=await liveBridgeFlow(async()=>stored([burn(tx(1),10,1n,3)]),async()=>{throw new Error('alchemy off');});
  expect(kept.source).toContain('kayıtlı veri');expect(kept.rows[0].network).toBe('Arbitrum');
 });
+
+test('a calm reader accepts logs that are up to ten minutes old, so the home does not spend the live quota',async()=>{
+ const ttls:(number|undefined)[]=[];
+ const snapshot=await liveBridgeFlow(async(_c,_q,_b,ttl)=>{ttls.push(ttl);return result([]);},undefined,true);
+ expect(ttls).toEqual([600_000,600_000]);expect(snapshot.liveMs).toBe(600_000);
+});

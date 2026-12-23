@@ -656,8 +656,8 @@ app.get('/onchain/transfers',async(req,res)=>{
   try{res.json(await discoveryFeed(req.query.testnets==='1',typeof req.query.type==='string'?req.query.type:'',req.query.scope==='all'?'all':'priority'));}
   catch(e){res.status(e instanceof ExplorerError?e.status:503).json({error:e instanceof ExplorerError?e.message:'Çoklu ağ akışı alınamadı.'});}
 });
-app.get('/onchain/bridge/live',async(_req,res)=>{
-  try{const snapshot=await liveBridgeFlow();res.set('Cache-Control',`public, max-age=${Math.max(1,Math.floor(snapshot.liveMs/2000))}`);res.json(snapshot);}
+app.get('/onchain/bridge/live',async(req,res)=>{
+  try{const snapshot=await liveBridgeFlow(undefined,undefined,req.query.pace==='calm');res.set('Cache-Control',`public, max-age=${Math.max(1,Math.floor(snapshot.liveMs/2000))}`);res.json(snapshot);}
   catch(e){res.status(e instanceof ExplorerError?e.status:503).json({error:e instanceof ExplorerError?e.message:'Köprü akışı alınamadı.'});}
 });
 app.get('/onchain/networks/:chainId/live',async(req,res)=>{

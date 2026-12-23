@@ -1,6 +1,6 @@
 import type {Database} from 'bun:sqlite';
-import {ARC_ASSETS} from '../src/arc-asset-transfers';
 import type {TxMovement} from '../src/chain-explorer';
+import {trustedToken} from '../src/token-name';
 import {liveIntervalMs} from './explorerBudget';
 
 /** Token movements of the newest Arc blocks, read from the chain in one eth_getLogs call that every viewer shares.
@@ -12,7 +12,6 @@ type Movements={movements:Record<string,TxMovement[]>;from:number;to:number};
 const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 /** Arc writes a native USDC movement with 18 decimals under this address, and its 6-decimal ERC-20 twin under USDC. */
 const NATIVE='0xfffffffffffffffffffffffffffffffffffffffe',USDC='0x3600000000000000000000000000000000000000',TWIN=10n**12n;
-const KNOWN=new Map<string,string>([[USDC,'usdc'],...ARC_ASSETS.map(asset=>[asset.address,asset.symbol.toLowerCase()] as [string,string])]);
 const MAX_BLOCKS=120,SMALL_RANGE=10,SMALL_CALLS=5,MAX_NEW_TOKENS=10,RECHECK_MS=7*86400000,TIMEOUT_MS=8000,MAX_BODY=8_000_000;
 
 const hexBlock=(block:number)=>`0x${block.toString(16)}`;
@@ -21,21 +20,8 @@ const address=(value:unknown):string|null=>typeof value==='string'&&/^0x[0-9a-f]
 const topicAddress=(value:unknown):string|null=>typeof value==='string'&&/^0x0{24}[0-9a-f]{40}$/i.test(value)?`0x${value.slice(26).toLowerCase()}`:null;
 
 const cleanSymbol=(value:string)=>[...value.replace(/\p{C}/gu,'').trim()].slice(0,24).join('').trim();
-/** Letters and signs that pass for the ones used in the known names; i, l and 1 count as one letter. */
-const LOOKALIKE:Record<string,string>={'с':'c','ϲ':'c','¢':'c','₵':'c','ѕ':'s','$':'s','е':'e','ε':'e','€':'e','в':'b','β':'b','₿':'b','т':'t','τ':'t','₮':'t','і':'i','ι':'i','ı':'i','l':'i','1':'i','|':'i','ԁ':'d','г':'r','υ':'u','0':'o'};
-const skeleton=(symbol:string)=>[...symbol.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{C}\s._-]/gu,'')].map(letter=>LOOKALIKE[letter]||letter);
-const NAMES=[...KNOWN.values()].map(skeleton);
-/** A sign we cannot read may stand for any letter, as long as at least half of the name is spelled out. */
-const borrows=(symbol:string)=>{const letters=skeleton(symbol);return NAMES.some(name=>name.length===letters.length&&
-  letters.every((letter,i)=>letter===name[i]||!/[a-z0-9]/.test(letter))&&letters.filter((letter,i)=>letter===name[i]).length*2>=name.length);};
-/** "000 USDC" next to an amount would read as a larger amount, and "USDC official" as the real one. */
 /** Characters that draw nothing: controls, joiners and the blank Hangul and Braille signs. */
 const BLANK=/[\p{C}\p{Default_Ignorable_Code_Point}\u2800\u3164\u115F\u1160\uFFA0]/gu;
-/** Latin capitals and small letters, or East Asian writing, never mixed; then digits, currency signs and ordinary separators. */
-const LATIN='(?=[\\p{Lu}\\p{Ll}])\\p{Script=Latin}',ASIAN='(?=\\p{Lo})[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}]',REST='[0-9\\p{Sc}._+/-]';
-const PLAIN=[new RegExp(`^${LATIN}(?:${LATIN}|${REST})*$`,'u'),new RegExp(`^${ASIAN}(?:${ASIAN}|ー|${REST})*$`,'u')];
-const misleads=(symbol:string)=>!PLAIN.some(form=>form.test(symbol))||borrows(symbol)||[/[^\p{L}\p{N}\p{M}\p{S}]/u,/[^\p{L}\p{N}\p{M}]/u].some(end=>borrows(symbol.split(end)[0]));
-const trusted=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);
 
 type Transfer={hash:string;index:number;token:string;from:string;to:string;raw:bigint|null;nftId:string|null};
 function readTransfer(value:unknown):Transfer|null{
@@ -71,7 +57,7 @@ export function shapeMovements(logs:unknown[],meta:Map<string,TokenMeta>):Record
       if(left){twins.set(key(row,raw),left-1);continue;}
     }
     const known=meta.get(row.token),token=usdc?USDC:row.token,symbol=usdc?'USDC':(known?.symbol||'').replace(BLANK,'').trim();
-    (out[row.hash]||=[]).push({from:row.from,to:row.to,token,symbol,decimals:usdc?18:known?.decimals??null,raw:raw===null?null:raw.toString(),nftId:row.nftId,trusted:trusted(token,symbol)});
+    (out[row.hash]||=[]).push({from:row.from,to:row.to,token,symbol,decimals:usdc?18:known?.decimals??null,raw:raw===null?null:raw.toString(),nftId:row.nftId,trusted:trustedToken(token,symbol)});
   }
   return out;
 }

@@ -67,18 +67,19 @@ export function SiteHeader({active,filter,status}:{active:string;filter?:HeaderF
   useEffect(()=>{if(searching)field.current?.focus();},[searching]);
   const sections=SECTIONS.map(({key,label,to,Icon})=>({key,to,Icon,label:t(label),current:key===section?'page' as const:undefined}));
   const search=(event:FormEvent)=>{event.preventDefault();setPalette(filter?.value.trim()||'');};
+  const open=searching||!!filter?.value;// A list that is filtered always shows by what.
   const link=({to,label,current}:SubLink)=><Link key={to} to={to} aria-current={current}>{t(label)}</Link>;
   return <div className="sh">
     <header className="sh-top">
       <CarpanHomeLink className="sh-brand" aria-label={BRAND.name}><CarpanEmblem size={26}/><strong>{BRAND.wordmark}</strong></CarpanHomeLink>
       <nav className="sh-main" aria-label={t('Ana menü')}>{sections.map(item=><Link key={item.key} to={item.to} aria-current={item.current}>{item.label}</Link>)}</nav>
-      {filter?<form className={`sh-find${searching?' is-open':''}`} role="search" id="sh-find" onSubmit={search}>
+      {filter?<form className={`sh-find${open?' is-open':''}`} role="search" id="sh-find" onSubmit={search}>
         <Search size={16} aria-hidden="true"/>
         <input ref={field} type="search" aria-label={t('Yüklü işlemlerde ara')} placeholder={t('Adres, işlem, blok veya token ara')} value={filter.value} maxLength={200} autoComplete="off" spellCheck={false}
           onChange={event=>filter.onChange(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'&&filter.value){event.preventDefault();filter.onChange('');}}}/>
         <kbd aria-hidden="true">/</kbd>
       </form>:<button type="button" className="sh-find" aria-haspopup="dialog" aria-label={t('Komut paleti')} onClick={()=>setPalette('')}><Search size={16} aria-hidden="true"/><span>{t('Adres, işlem, blok veya token ara')}</span><kbd aria-hidden="true">/</kbd></button>}
-      {filter&&<button type="button" className="sh-icon sh-find-toggle" aria-label={t('Ara')} aria-expanded={searching} onClick={()=>{if(searching)filter.onChange('');setSearching(!searching);}}><Search size={20} aria-hidden="true"/></button>}
+      {filter&&<button type="button" className="sh-icon sh-find-toggle" aria-label={t('Ara')} aria-expanded={open} onClick={()=>{if(open)filter.onChange('');setSearching(!open);}}><Search size={20} aria-hidden="true"/></button>}
       <CarpanHeaderControls/>
     </header>
     {sub&&<nav className="sh-sub" aria-label={t(sub.name)}>{sub.links.map(link)}{sub.pages.length>0&&<span className="sh-split" aria-hidden="true"/>}{sub.pages.map(link)}{status&&<span className="sh-status">{status}</span>}</nav>}

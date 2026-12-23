@@ -155,11 +155,14 @@ export function arcResearchQuery(chain:string,q:ExplorerQuery):ExplorerQuery{
  if(!TREASURY_CHAINS.some(network=>network.id===chain))throw new ExplorerError('Unsupported research network. Choose Arc, Base, Arbitrum or Ethereum Mainnet.',400);
  return q;
 }
+/** Holder counts, prices and finished days move slowly; one stored answer serves every reader of the home. */
+export const REST_TTL=600_000;
+export const explorerRestTtl=(q:ExplorerQuery)=>['tokens','txChart'].includes(q.kind)&&Object.values(q).filter(Boolean).length===1?REST_TTL:null;
 export async function explorerData(chain:string,q:ExplorerQuery,background=false,liveTtl?:number,transferBackup:typeof alchemyArcTransferItems=alchemyArcTransferItems):Promise<ExplorerResult>{
  q=arcResearchQuery(chain,q);
  const network=(await networkDirectory()).networks.find(n=>n.id===chain);if(!network)throw new ExplorerError('Bu ağ güncel PRO destek listesinde yok.',400);
  const next=q.cursor?decodeExplorerCursor(chain,q):{};const id=JSON.stringify([chain,q,liveTtl?'live':'']);const old=cache.get(id);if(old&&old.until>Date.now()){cacheHit();return old.value;}
- const policy=discoveryPolicy(),ttl=liveTtl??(background?(chain==='5042'?policy.arcMs:policy.otherMs):60000);
+ const policy=discoveryPolicy(),ttl=liveTtl??(chain==='5042'?explorerRestTtl(q):null)??(background?(chain==='5042'?policy.arcMs:policy.otherMs):60000);
  const value=(async()=>{const block=chain==='5042'&&['block','blockTransactions','blockInternals'].includes(q.kind)&&q.block?await resolveBlockReference(q.block):null,path=explorerPath(block?{...q,block}:q,next);
   let up:Awaited<ReturnType<typeof upstream>>|null=null,failure:unknown=null;
   try{up=await upstream(network,path,ttl,background);}catch(error){failure=error;}

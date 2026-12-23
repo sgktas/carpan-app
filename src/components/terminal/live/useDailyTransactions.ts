@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useState} from 'react';
 import {api} from '../../../api';
+import type {Day} from '../../../live-panels';
 import {useVisiblePolling} from '../../../hooks/useVisiblePolling';
 
-export type Day={date:string;value:number};
+export type {Day};
 /** Transactions of each day, oldest first. Null until the first answer; the last good answer stays when a refresh fails. */
 export function useDailyTransactions():{days:Day[]|null;failed:boolean}{
   const [days,setDays]=useState<Day[]|null>(null),[failed,setFailed]=useState(false);

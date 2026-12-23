@@ -4,7 +4,7 @@ import type {TxMovement} from '../../../chain-explorer';
 import {movementText,nameWarning,shortAddress,type SentencePart,type TxSentence} from '../../../tx-sentence';
 
 export const Who=({address,names}:{address:string;names:Record<string,string>})=><b className="tl-who" title={address}>{names[address]||shortAddress(address)}</b>;
-export function NameWarning({movement}:{movement:TxMovement}){const warning=nameWarning(movement);return warning&&<span className="tl-warn">{t(warning.text,warning.values)}</span>;}
+export function NameWarning({movement}:{movement:Pick<TxMovement,'symbol'|'trusted'>}){const warning=nameWarning(movement);return warning&&<span className="tl-warn">{t(warning.text,warning.values)}</span>;}
 
 function part(item:SentencePart,names:Record<string,string>):ReactNode{
   if(item.type==='address')return <Who address={item.address} names={names}/>;

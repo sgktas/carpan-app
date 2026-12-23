@@ -8,13 +8,6 @@
 .at-live-state.is-paused i{background:var(--at-secondary);box-shadow:none}
 
 /* Stats + chart */
-.at-live-chart{display:flex;flex-direction:column;min-width:0;padding:12px 14px 10px;border:1px solid var(--at-border);border-radius:12px;background:var(--at-surface);color:var(--at-accent)}
-.at-live-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.at-live-chart-head span,.at-live-chart.is-empty span{color:var(--at-secondary);font:500 9px 'JetBrains Mono',monospace;letter-spacing:.3px}
-.at-live-chart-head b{display:inline-flex;align-items:center;gap:3px;font:600 10px 'JetBrains Mono',monospace}
-.at-live-chart-head b.is-up{color:#48c9a0}.at-live-chart-head b.is-down{color:#ef7d7d}
-.at-live-chart strong{margin-top:4px;color:var(--at-ink);font:700 22px 'JetBrains Mono',monospace;letter-spacing:-.5px}
-.at-live-chart-range{display:flex;justify-content:space-between;color:var(--at-secondary);font:10px 'JetBrains Mono',monospace}
 
 /* Lists */
 .at-live-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px}
