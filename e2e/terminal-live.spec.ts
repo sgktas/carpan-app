@@ -325,7 +325,7 @@ test('the rest of a chosen block appears although the pointer is on the list',as
 });
 
 test('on a phone a touched list holds still until its button is pressed',async({page})=>{
-  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await toggle(page).click();
+  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await toggle(page).dispatchEvent('click');await expect(page.locator('.tl-tx.is-group')).toHaveCount(0);
   const first=await rows(page).first().getAttribute('data-hash');
   await list(page).dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await list(page).dispatchEvent('pointercancel',{pointerType:'touch',bubbles:true});await page.evaluate(()=>scrollTo(0,900));
   for(const more of [75,90]){state.head=FIRST+more;await expect(page.locator('.tl-block').first()).toHaveAttribute('data-block',String(FIRST+more));}
