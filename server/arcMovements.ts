@@ -29,7 +29,9 @@ const NAMES=[...KNOWN.values()].map(skeleton);
 const borrows=(symbol:string)=>{const letters=skeleton(symbol);return NAMES.some(name=>name.length===letters.length&&
   letters.every((letter,i)=>letter===name[i]||!/[a-z0-9]/.test(letter))&&letters.filter((letter,i)=>letter===name[i]).length*2>=name.length);};
 /** "000 USDC" next to an amount would read as a larger amount, and "USDC official" as the real one. */
-const misleads=(symbol:string)=>/\s/u.test(symbol)||/^[^\p{L}]/u.test(symbol)||borrows(symbol)||borrows(symbol.split(/[^\p{L}\p{N}\p{M}\p{S}]/u)[0]);
+/** Characters that draw nothing: controls, joiners and the blank Hangul and Braille signs. */
+const BLANK=/[\p{C}\p{Default_Ignorable_Code_Point}\u2800\u3164\u115F\u1160\uFFA0]/gu;
+const misleads=(symbol:string)=>/\s/u.test(symbol)||/^[^\p{L}]/u.test(symbol)||borrows(symbol)||[/[^\p{L}\p{N}\p{M}\p{S}]/u,/[^\p{L}\p{N}\p{M}]/u].some(end=>borrows(symbol.split(end)[0]));
 const trusted=(token:string,symbol:string)=>KNOWN.has(token)||!symbol||!misleads(symbol);
 
 type Transfer={hash:string;index:number;token:string;from:string;to:string;raw:bigint|null;nftId:string|null};
@@ -65,7 +67,7 @@ export function shapeMovements(logs:unknown[],meta:Map<string,TokenMeta>):Record
       raw=row.raw!*TWIN;const left=twins.get(key(row,raw))||0;
       if(left){twins.set(key(row,raw),left-1);continue;}
     }
-    const known=meta.get(row.token),token=usdc?USDC:row.token,symbol=usdc?'USDC':known?.symbol||'';
+    const known=meta.get(row.token),token=usdc?USDC:row.token,symbol=usdc?'USDC':(known?.symbol||'').replace(BLANK,'').trim();
     (out[row.hash]||=[]).push({from:row.from,to:row.to,token,symbol,decimals:usdc?18:known?.decimals??null,raw:raw===null?null:raw.toString(),nftId:row.nftId,trusted:trusted(token,symbol)});
   }
   return out;

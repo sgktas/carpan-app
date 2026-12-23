@@ -20,7 +20,7 @@ export function toLiveTx(row:ExplorerRow,known:Pick<LiveHistory,'movements'|'cov
   const given=typeof data.method==='string'&&data.method?data.method:null,code=given&&/^0x[0-9a-f]{8}$/i.test(given)?given.toLowerCase():null;
   const input=typeof data.raw_input==='string'&&/^0x[0-9a-f]{8}/i.test(data.raw_input)?data.raw_input.slice(0,10).toLowerCase():null;
   return {hash,from,to:row.to,created:address(record(data.created_contract).hash),block,position:whole(data.position),timestamp:row.timestamp,
-    ok:data.status==='ok'?true:data.status==='error'?false:null,selector:input||code,method:code?methods[code]||code:given,value:digits(data.value)||'0',
+    ok:data.status==='ok'?true:data.status==='error'?false:null,selector:input||code,method:code||given?methodName(code||given!,methods):null,value:digits(data.value)||'0',
     fee:digits(record(data.fee).value),gasUsed:digits(data.gas_used),gasLimit:digits(data.gas_limit),gasPrice:digits(data.gas_price),nonce:whole(data.nonce),
     movements:known.movements[hash]||(known.covered.some(range=>block>=range.from&&block<=range.to)?[]:null)};
 }
@@ -30,6 +30,9 @@ function toLiveBlock(row:ExplorerRow):LiveBlock|null{
   const percent=data.gas_used_percentage;
   return {number:row.block,timestamp:row.timestamp,count:whole(data.transactions_count??data.transaction_count)||0,gasUsed:digits(data.gas_used),gasPercent:typeof percent==='number'&&Number.isFinite(percent)?percent:null,size:whole(data.size)};
 }
+
+/** Method names come from contracts, so one may be called "constructor"; only a real code is looked up. */
+const methodName=(method:string,methods:Record<string,string>):string=>/^0x[0-9a-f]{8}$/.test(method)?methods[method]||method:method;
 
 /** The later value wins unless it says less. */
 const fuller=<T extends object>(old:T|undefined,next:T):T=>old?{...next,...Object.fromEntries(Object.entries(next).flatMap(([key,value])=>value===null?[[key,old[key as keyof T]]]:[]))}:next;
@@ -62,7 +65,7 @@ export function mergeLive(previous:LiveHistory|null,next:LiveSnapshot):LiveHisto
   const known={movements:{...previous?.movements,...next.movements},covered},txMap=new Map<string,LiveTx>();
   for(const tx of previous?.txs||[])txMap.set(tx.hash,{...tx,
     movements:tx.movements?.length?tx.movements:known.movements[tx.hash]||tx.movements||(covered.some(range=>tx.block>=range.from&&tx.block<=range.to)?[]:null),
-    method:tx.method&&next.methods[tx.method]||tx.method});
+    method:tx.method&&methodName(tx.method,next.methods)});
   const names={...previous?.names};
   for(const row of next.transactions){
     const tx=toLiveTx(row,known,next.methods);if(!tx)continue;

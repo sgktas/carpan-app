@@ -87,3 +87,10 @@ test('the shown block walks to the newest one and jumps when far behind',()=>{
   expect(nextHead(100,121,500,500)).toBe(121);expect(nextHead(100,120,500,500)).toBe(101);
   expect(nextHead(100,110,500,0)).toBe(110);
 });
+
+test('a method called like a built-in of the language stays plain text',()=>{
+  for(const name of ['constructor','__proto__','toString']){
+    const first=mergeLive(null,snapshot([15],[txRow(1,15,{method:name})])),second=mergeLive(first,snapshot([16],[]));
+    expect(second.txs[0].method).toBe(name);
+  }
+});

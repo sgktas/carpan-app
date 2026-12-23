@@ -156,3 +156,10 @@ test('a name that could be read as part of the amount, or that starts with a kno
   for(const symbol of ['000 USDC','000USDC','.5M','-USD','free USDC','USDC official','USDC.e','USDC-x','ЕURС_1',',000'])expect([symbol,flag(symbol)]).toEqual([symbol,false]);
   for(const symbol of ['AERO-CL','bbqUSDC','cbBTC','LINK','代币'])expect([symbol,flag(symbol)]).toEqual([symbol,true]);
 });
+
+test('blank characters and decorated names cannot pass for a known asset',()=>{
+  const shown=(symbol:string)=>one([log(TOKEN,1n)],new Map([[TOKEN,{symbol,decimals:6}]]))[0];
+  for(const symbol of ['USDC\u2800','\u3164USDC','\u3164000','USDC\u2705','USDC\u2122','\u115FUSDC','\uFFA0EURC','USDC\u200B'])expect([symbol,shown(symbol).trusted]).toEqual([symbol,false]);
+  expect(shown('\u3164\u2800').symbol).toBe('');
+  expect(shown('LINK\u2800').symbol).toBe('LINK');
+});
