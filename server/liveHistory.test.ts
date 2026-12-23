@@ -71,7 +71,16 @@ test('missed blocks are left out, not invented, and movements follow the kept bl
   expect(second.covered).toEqual([{from:1,to:2},{from:62,to:63}]);expect(Object.keys(second.movements)).toHaveLength(2);
   const later=mergeLive(second,{...snapshot([],[],{movementBlocks:{from:64,to:130}}),blocks:Array.from({length:60},(_,i)=>blockRow(i+71))});
   expect(later.blocks).toHaveLength(60);
-  expect(later.movements).toEqual({});expect(later.covered).toEqual([{from:62,to:130}]);
+  expect(later.movements).toEqual({});expect(later.covered).toEqual([{from:71,to:130}]);
+});
+
+test('a block that left the history is unread again, not without movements',()=>{
+  const range=(from:number,to:number)=>Array.from({length:to-from+1},(_,i)=>from+i);
+  let history=mergeLive(null,snapshot(range(1,20),[txRow(1,15)],{movements:{[hash(1)]:moved},movementBlocks:{from:1,to:20}}));
+  for(let step=1;step<5;step++)history=mergeLive(history,snapshot(range(step*20+1,step*20+20),[],{movementBlocks:{from:step*20+1,to:step*20+20}}));
+  expect(toLiveTx(txRow(1,15),history,{})!.movements).toBeNull();expect(toLiveTx(txRow(2,95),history,{})!.movements).toEqual([]);
+  // On a quiet chain the newest transactions are older than the listed blocks; they were read all the same.
+  expect(mergeLive(null,snapshot(range(100,110),[txRow(3,60)],{movementBlocks:{from:50,to:110}})).txs[0].movements).toEqual([]);
 });
 
 test('names prefer the program behind a proxy, wallets stay addresses',()=>{

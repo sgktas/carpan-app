@@ -335,3 +335,13 @@ test('on a phone a touched list holds still until its button is pressed',async({
   await expect(rows(page).first()).not.toHaveAttribute('data-hash',first!);await expect(rows(page).first()).toBeInViewport();
   const newest=await rows(page).first().getAttribute('data-hash');state.head=LAST;await expect(rows(page).first()).not.toHaveAttribute('data-hash',newest!);
 });
+
+test('on a phone the list flows again after a detail was closed and the button pressed',async({page})=>{
+  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await toggle(page).dispatchEvent('click');await expect(page.locator('.tl-tx.is-group')).toHaveCount(0);
+  // The row is opened without taking the focus, as some phones do; the window closes with the system's back gesture.
+  await rows(page).first().dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await rows(page).first().dispatchEvent('click');
+  await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
+  state.head=FIRST+75;const fresh=page.getByRole('button',{name:/yeni işlem$/});await expect(fresh).toBeVisible();
+  await fresh.dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await fresh.dispatchEvent('click');await expect(fresh).toHaveCount(0);
+  const newest=await rows(page).first().getAttribute('data-hash');state.head=FIRST+90;await expect(rows(page).first()).not.toHaveAttribute('data-hash',newest!);
+});

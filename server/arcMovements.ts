@@ -77,7 +77,7 @@ const refused=(value:unknown)=>value instanceof Error?/revert|invalid opcode/i.t
 let store:Database|null=null;
 const flights=new Map<string,{until:number;value:Promise<Movements>}>();
 /** A node that says "too many requests" is left alone, whatever blocks are asked. */
-const REST_MS=30_000,BUSY=/\b429\b|rate.?limit|limit exceeded|too many/i,resting=new WeakMap<RpcCall,{until:number;error:Error}>();
+const REST_MS=30_000,BUSY=/\b429\b|rate.?limit|limit exceeded|too many|per second capacity/i,resting=new WeakMap<RpcCall,{until:number;error:Error}>();
 export function initArcMovements(db:Database):void{
   db.exec('CREATE TABLE IF NOT EXISTS arc_token_meta(address TEXT PRIMARY KEY,symbol TEXT NOT NULL,decimals INTEGER,checked_at INTEGER NOT NULL)');
   store=db;flights.clear();
@@ -146,6 +146,7 @@ export const arcRpc:RpcCall=async calls=>{
     body:JSON.stringify(calls.map((call,id)=>({jsonrpc:'2.0',id,...call})))});
   const body=await readLimited(response,MAX_BODY);
   let parsed:unknown;try{parsed=JSON.parse(body);}catch{throw new Error(`Arc RPC answered ${response.status}.`);}
+  if(response.status===429)throw new Error('Arc RPC answered 429.');
   // A node may answer a refused batch with a single error object.
   const rows=(Array.isArray(parsed)?parsed:[parsed]) as {id?:unknown;result?:unknown;error?:{message?:unknown}}[];
   if(!Array.isArray(parsed)&&calls.length>1)throw new Error('Arc RPC refused the request.');

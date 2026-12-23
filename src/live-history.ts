@@ -82,7 +82,9 @@ export function mergeLive(previous:LiveHistory|null,given:LiveSnapshot):LiveHist
   }
   const txs=[...txMap.values()].sort((a,b)=>b.block-a.block||(b.position??0)-(a.position??0)).slice(0,MAX_TXS);
   const used=new Set(txs.flatMap(tx=>[tx.from,tx.to||'',...(tx.movements||[]).flatMap(item=>[item.from,item.to,item.token])]));
-  return {blocks,txs,names:Object.fromEntries(Object.entries(names).filter(([who])=>used.has(who))),movements,covered,seen};
+  // The records of older blocks are dropped above, so those blocks are unread again; "read, nothing moved" would be a false claim.
+  const still=covered.map(range=>({from:Math.max(range.from,oldest),to:range.to}));
+  return {blocks,txs,names:Object.fromEntries(Object.entries(names).filter(([who])=>used.has(who))),movements,covered:still,seen};
 }
 
 /** Blocks arrive in handfuls; the screen passes them one by one at the chain's own pace, and jumps when it falls far behind. */

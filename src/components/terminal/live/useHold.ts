@@ -6,7 +6,7 @@ export function useHold<T>(value:T,{also=false,touch=false,off=false}:Options={}
   const [pointer,setPointer]=useState(false),[keyboard,setKeyboard]=useState(false),[touched,setTouched]=useState(false),[,refresh]=useState(0);
   const kept=useRef(value),held=!off&&(pointer||keyboard||touched||also);
   if(!held)kept.current=value;
-  return {shown:kept.current,held,release:()=>{kept.current=value;setTouched(false);refresh(n=>n+1);},area:{
+  return {shown:kept.current,held,release:()=>{kept.current=value;setTouched(false);/* A window that closes takes the focus along without a word. */setKeyboard(false);refresh(n=>n+1);},area:{
     onPointerEnter:(event:PointerEvent)=>{if(event.pointerType==='mouse')setPointer(true);},
     onPointerDown:(event:PointerEvent)=>{if(touch&&event.pointerType!=='mouse')setTouched(true);},
     onPointerLeave:()=>setPointer(false),

@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,expect,setSystemTime,test} from 'bun:test';
 import {Database} from 'bun:sqlite';
-import {AnswerTooLarge,arcMovements,initArcMovements,readLimited,shapeMovements,type RpcCall} from './arcMovements';
+import {AnswerTooLarge,arcMovements,arcRpc,initArcMovements,readLimited,shapeMovements,type RpcCall} from './arcMovements';
 import sample from './fixtures/arc-live-20261222.json';
 
 const NATIVE='0xfffffffffffffffffffffffffffffffffffffffe',USDC='0x3600000000000000000000000000000000000000',TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
@@ -123,6 +123,19 @@ test('a rate limit is not answered with five more requests',async()=>{
   let count=0;const rpc:RpcCall=async calls=>{count+=calls.length;return calls.map(()=>new Error('rate limit exceeded'));};
   await expect(arcMovements(1,1000,rpc)).rejects.toThrow('rate limit');
   expect(count).toBe(2);
+});
+
+test('every way a node says "too many" gives it the same rest',async()=>{
+  const before=process.env.ARC_MAINNET_RPC_URL,error={code:429,message:'Slow down'};let asked=0,answer=():Response=>new Response();
+  const node=Bun.serve({port:0,hostname:'127.0.0.1',fetch:()=>{asked++;return answer();}});process.env.ARC_MAINNET_RPC_URL=node.url.href;
+  try{
+    const start=Date.now();let round=0;
+    for(const next of [()=>Response.json({jsonrpc:'2.0',id:null,error},{status:429}),()=>Response.json([0,1].map(id=>({id,error})),{status:429}),()=>Response.json([0,1].map(id=>({id,error:{message:'Your app has exceeded its compute units per second capacity.'}})))]){
+      answer=next;asked=0;setSystemTime(start+(++round)*60_000);
+      for(const at of [100,110,120])await expect(arcMovements(at,at+5,arcRpc)).rejects.toThrow();
+      expect([round,asked]).toEqual([round,1]);
+    }
+  }finally{node.stop(true);if(before===undefined)delete process.env.ARC_MAINNET_RPC_URL;else process.env.ARC_MAINNET_RPC_URL=before;}
 });
 
 test('names of new tokens are asked a few at a time',async()=>{
