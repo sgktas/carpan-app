@@ -100,5 +100,6 @@
   "{0} için {1} basıldı": "{1} minted for {0}",
   "{0} adresindeki {1} yakıldı": "{1} burned from {0}",
   "{0}, {1} kontratını çağırdı, bir token hareketi oldu": "{0} called {1}, with one token transfer",
-  "{0}, {1} kontratını çağırdı, {2} token hareketi oldu": "{0} called {1}, with {2} token transfers"
+  "{0}, {1} kontratını çağırdı, {2} token hareketi oldu": "{0} called {1}, with {2} token transfers",
+  "Yüklü işlemlerde ara": "Search the loaded transactions"
 }

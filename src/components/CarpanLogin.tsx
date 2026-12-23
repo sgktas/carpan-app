@@ -25,7 +25,7 @@ const errors:Record<string,string>={
 };
 export function CarpanLoginProvider({children}:{children:ReactNode}){
   const {user,demoMode,googleLoginAvailable,emailLoginAvailable,xLoginAvailable,authError,refresh}=useAuth();
-  const {t,language}=useI18n(),{theme}=useTheme(),location=useLocation(),navigate=useNavigate();
+  const {t,language}=useI18n(),{resolved:theme}=useTheme(),location=useLocation(),navigate=useNavigate();
   const [setupWallet,setSetupWallet]=useState(false);
   const {address}=useAccount(),{signMessageAsync}=useSignMessage(),walletModal=useModal();
   const dialog=useRef<HTMLDialogElement>(null),currentAddress=useRef(address),returnTo=useRef<string|null>(null);

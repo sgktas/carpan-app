@@ -37,7 +37,7 @@ function icon(item:PaletteItem){
 }
 
 /** Search + actions. Addresses, hashes and blocks always open directly; only free text asks the provider. */
-export function CommandPalette({open,onClose}:{open:boolean;onClose:()=>void}){
+export function CommandPalette({open,initial='',onClose}:{open:boolean;initial?:string;onClose:()=>void}){
  const {t}=useI18n(),{user}=useAuth(),navigate=useNavigate(),location=useLocation(),base=useId();
  const [input,setInput]=useState(''),[chain,setChain]=useState<PaletteChainId>(()=>loadChain(store()??noStorage));
  const [rows,setRows]=useState<ExplorerRow[]>([]),[loading,setLoading]=useState(false),[searchError,setSearchError]=useState('');
@@ -50,7 +50,7 @@ export function CommandPalette({open,onClose}:{open:boolean;onClose:()=>void}){
  useEffect(()=>{
   if(!open)return;
   returnFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  setRecents(loadRecents(store()??noStorage));setInput('');setIndex(0);
+  setRecents(loadRecents(store()??noStorage));setInput(initial);setIndex(0);
   const timer=window.setTimeout(()=>inputRef.current?.focus(),0);
   return()=>{window.clearTimeout(timer);returnFocus.current?.focus?.();};
  },[open]);

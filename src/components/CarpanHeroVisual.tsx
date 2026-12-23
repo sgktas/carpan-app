@@ -13,7 +13,7 @@ const particles = Array.from({ length: 16 }, (_, index) => ({
 
 /** Decorative original artwork. It does not represent live onchain activity. */
 export function CarpanHeroVisual({ variant }: { variant: number }) {
-  const {theme}=useTheme();
+  const {resolved:theme}=useTheme();
   const selectedArtwork=theme==='light'?lightArtwork:artwork;
   return <div className="carpan-cinema" aria-hidden="true">
     {scenes.map((scene, index) => <div key={scene} className={`carpan-cinema-scene cinema-${scene}${index === variant ? ' is-active' : ''}`}>

@@ -27,10 +27,6 @@ html .carpan-data-workspace :is(input,select,textarea) { accent-color:var(--ws-a
 html .carpan-data-workspace :is(input,textarea)::placeholder { color:var(--ws-faint); opacity:1; }
 html .carpan-data-workspace .em-asset-card:disabled { opacity:1; }
 /* The same navigation state in each workspace; no module-colored glow. */
-html .carpan-data-workspace .at-header { --cp-module-rgb:140,187,255; background:#0d0e11; box-shadow:none; border-color:var(--ws-line); }
-html .carpan-data-workspace .at-header .at-navigation>a[aria-current=page]:after { background:var(--ws-accent); box-shadow:none; }
-html .carpan-data-workspace .at-header .at-header-search { background:var(--ws-input); border-color:var(--ws-border); box-shadow:none; }
-html .carpan-data-workspace .at-header .at-header-search input { color:var(--ws-text)!important; }
 html .carpan-data-workspace .carpan-header-controls .carpan-register-button { background:var(--ws-action); color:#101c30; border-color:var(--ws-action); box-shadow:none; }
 html .carpan-data-workspace .carpan-header-controls .carpan-register-button:hover { background:#c2dcff; }
 html .carpan-data-workspace :is(.carpan-signin-button,.carpan-account-button) { background:var(--ws-card); border-color:var(--ws-border); box-shadow:none; }

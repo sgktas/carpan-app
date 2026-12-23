@@ -192,4 +192,4 @@
 @media(pointer:coarse){.cf-main button,.cf-top-actions>a,.cf-main input,.cf-main select{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.cf-main :is(button,a,input,select),.cf-bars>div>div i,.cf-range summary>svg:last-child{transition:none}.cf-spin{animation:none}}
 
-.cfo-mode{display:flex;gap:6px;max-width:1480px;margin:24px auto 0;padding:0 24px}.cfo-mode button{padding:10px 15px;border:1px solid #30343c;border-radius:8px;color:#b5beca;background:#101215;font-size:13px}.cfo-mode button[aria-pressed=true]{background:#252c36;border-color:#718eb4;color:#fff}.cfo-mode button:focus-visible{outline:2px solid #9dc5ff;outline-offset:3px}
+.cfo-mode{display:flex;gap:6px;max-width:1480px;margin:20px auto 0;padding:4px 24px;overflow-x:auto;scrollbar-width:none}.cfo-mode button{flex:none;padding:10px 15px;border:1px solid #30343c;border-radius:8px;color:#b5beca;background:#101215;font-size:13px}.cfo-mode button[aria-pressed=true]{background:#252c36;border-color:#718eb4;color:#fff}.cfo-mode button:focus-visible{outline:2px solid #9dc5ff;outline-offset:3px}

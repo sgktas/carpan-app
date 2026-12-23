@@ -40,16 +40,6 @@
 .cp-inline-error { line-height: 1.7; }
 body :is(a,button,input,select,textarea,summary):focus-visible { outline: 2px solid #c7adff; outline-offset: 3px; }
 /* Navigation shares the homepage's typography and precise light edges. */
-html .at-header { --cp-module-rgb: var(--cp-terminal-rgb); border-bottom: 1px solid var(--cp-line-strong); background: linear-gradient(180deg,#13131b,#09090cf5); box-shadow: 0 8px 30px #0002; }
-html .at-header[data-module=finance],html .at-header[data-module=account] { --cp-module-rgb: var(--cp-finance-rgb); }
-html .at-header[data-module=social] { --cp-module-rgb: var(--cp-social-rgb); }
-html .at-header .at-brand { gap: 9px; }
-html .at-header .at-navigation>a { font-weight: 500; color: #c9c8d5; transition: color .18s; }
-html .at-header .at-navigation>a:hover,html .at-header .at-navigation>a[aria-current=page] { color: #fff; }
-html .at-header .at-navigation>a[aria-current=page]:after { width: 100%; height: 2px; background: linear-gradient(90deg,rgba(var(--cp-module-rgb),.2),rgb(var(--cp-module-rgb)),rgba(var(--cp-module-rgb),.2)); box-shadow: 0 0 13px rgba(var(--cp-module-rgb),.3); }
-html .at-header .at-header-search { background: #0d0d14; border-color: #ffffff28; box-shadow: inset 0 1px #ffffff04; transition: border-color .2s,box-shadow .2s; }
-html .at-header .at-header-search:focus-within { border-color: rgba(var(--cp-module-rgb),.6); box-shadow: 0 0 0 3px rgba(var(--cp-module-rgb),.08); }
-html .at-header .at-header-search input::placeholder { color: #a2a0b4; }
 html .carpan-header-controls .carpan-register-button { border-color: #d4bdff; background: linear-gradient(115deg,#dfceff,#b99af5); box-shadow: inset 0 1px #ffffff70,0 5px 18px #b597ff16; color: #211333; }
 html .carpan-header-controls .carpan-register-button:hover { background: linear-gradient(115deg,#eadcff,#c7a9ff); box-shadow: 0 5px 22px #b597ff30; }
 html .carpan-header-controls .carpan-signin-button,html .carpan-account-button { border-color: #ffffff35; background: #10101670; box-shadow: inset 0 1px #ffffff06; }
@@ -117,7 +107,7 @@ html .rvx-home-content .rvx-join .rvx-button.primary { background: linear-gradie
 @media(prefers-reduced-motion:reduce) {
   html .carpan-footer-connections .carpan-footer-icon { transition:none; }
   html .carpan-footer-connections .carpan-footer-icon:hover { transform:none; }
-  .cp-card,.cp-button,html .at-header .at-navigation>a,html .at-header .at-header-search,html .carpan-control-panel a,html .carpan-footer-grid nav a { transition: none; }
+  .cp-card,.cp-button,html .carpan-control-panel a,html .carpan-footer-grid nav a { transition: none; }
   .cp-button:active:not(:disabled) { transform: none; }
   .cp-skeleton { animation: none; }
 }

@@ -12,7 +12,7 @@ import {ThemeChoice} from './ThemeChoice';
 export function CarpanHeaderControls() {
   const {user,session,logout,authError,refresh}=useAuth();
   const {language,setLanguage,t}=useI18n();
-  const {openLogin,openRegister}=useCarpanLogin();
+  const {openLogin}=useCarpanLogin();
   const location=useLocation(),navigate=useNavigate();
   const [open,setOpen]=useState(false);
   const [section,setSection]=useState<'language'|null>(null);
@@ -34,7 +34,7 @@ export function CarpanHeaderControls() {
   const name=user?.publicName||t('Carpan hesabı');
   async function signOut(){setBusy(true);setError('');try{await logout();close();navigate('/');}catch{setError(t('Çıkış yapılamadı. Yeniden dene.'));}finally{setBusy(false);}}
   return <div className="carpan-header-controls" ref={root}>
-    {!user&&<><button className="carpan-signin-button" type="button" onClick={()=>openLogin()}>{t('Giriş yap')}</button><button className="carpan-register-button" type="button" onClick={()=>openRegister()}>{t('Ücretsiz kaydol')}</button></>}
+    {!user&&<button className="sh-signin" type="button" onClick={()=>openLogin()}>{t('Giriş yap')}</button>}
     <CarpanNotifications open={notificationsOpen} onToggle={()=>{setOpen(false);setSection(null);setNotificationsOpen(v=>!v);}} onClose={()=>setNotificationsOpen(false)}/>
     <button ref={settingsButton} type="button" className="carpan-settings-button carpan-preferences-trigger" aria-label={t('Ayarlar menüsü')} title={t('Ayarlar')} aria-expanded={open} aria-controls="carpan-preferences-panel" onClick={()=>{setNotificationsOpen(false);setOpen(!open);setSection(null);}}><Settings size={20}/></button>
     {open&&<div id="carpan-preferences-panel" className="carpan-control-panel carpan-preferences-panel">
@@ -47,6 +47,7 @@ export function CarpanHeaderControls() {
           <button type="button" aria-expanded={section==='language'} aria-controls="carpan-preferences-language" onClick={e=>{sectionButton.current=e.currentTarget;setSection('language');}}>{t('Dil')}<ChevronRight size={16}/></button>
           <Link to="/settings" onClick={close}>{t('Ayarlar')}</Link>
           {user?.role==='admin'&&<Link to="/admin" onClick={close}>{t('Yönetim')}</Link>}
+          <Link to="/developers" onClick={close}>API</Link>
           <Link to="/about" onClick={close}>{t('Carpan hakkında')}</Link>
           <a href="mailto:info@carpan.app" onClick={close}>{t('Destekle iletişime geç')}</a>
           {user&&<button type="button" className="carpan-menu-signout" disabled={busy} onClick={()=>void signOut()}><span>{t(busy?'Çıkış yapılıyor…':'Çıkış yap')}</span><LogOut size={17} aria-hidden="true"/></button>}

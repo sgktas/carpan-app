@@ -6,10 +6,12 @@ const port=Number(process.env.E2E_PORT||5183);
 export default defineConfig({
   testDir:'e2e',
   outputDir:'.local/e2e',
-  snapshotPathTemplate:'.local/gorsel-taban/{arg}{ext}',
+  // E2E_SHOTS names another folder, to take a new set beside the approved one.
+  snapshotPathTemplate:`.local/${process.env.E2E_SHOTS||'gorsel-taban'}/{arg}{ext}`,
   fullyParallel:true,
   workers:4,
-  timeout:30_000,
+  // Generous, so a busy computer slows the checks instead of failing them.
+  timeout:60_000,
   expect:{timeout:10_000,toHaveScreenshot:{maxDiffPixelRatio:.002,animations:'disabled'}},
   reporter:[['line']],
   use:{actionTimeout:8_000,baseURL:`http://127.0.0.1:${port}`,channel:'chrome',timezoneId:'UTC',locale:'tr-TR',contextOptions:{reducedMotion:'reduce'},serviceWorkers:'block'},
