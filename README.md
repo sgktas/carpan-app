@@ -4,6 +4,14 @@
 
 [Live product](https://carpan.app) · [Product walkthrough](https://carpan.app/about?lang=en) · [Reviewer guide](docs/reviewer-guide.md) · [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md)
 
+## Review a payment without sending funds
+
+1. Open the [documented invoice pilot](docs/carpan-arc-invoices.md) and find the transaction reference for the 0.10 USDC settlement.
+2. Compare the network, recipient and amount with the linked transaction evidence. No new signature or payment is needed.
+3. Read the [architecture notes](docs/architecture.md) to see where the public evidence ends and private business review begins. A confirmed payment alone does not establish an accounting entry.
+
+**Project scope.** This repository covers [Carpan on Arc](https://carpan.app/). [Çarpan Finance](https://carpan.finance/) is a separate accounting application. The code here is public for inspection and has no open-source license. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+
 ## Start with one business payment
 
 Carpan helps a business operator turn USDC payment evidence into reviewed records. Start in **Finance → Multichain review**, enter a wallet and select a network, then inspect a payment and its counterparty. Continue to the private **Business movements** workspace to review an Arc receipt, associate a reference and export an immutable JSON record. Export is not an accounting-system posting.
