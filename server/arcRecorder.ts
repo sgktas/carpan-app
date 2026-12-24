@@ -3,7 +3,7 @@ import {statfsSync} from 'node:fs';
 import path from 'node:path';
 import type {TxMovement} from '../src/chain-explorer';
 import {initMethodNames} from './arcMethodNames';
-import {shapeMovements,type RpcCall} from './arcMovements';
+import {AnswerTooLarge,shapeMovements,type RpcCall} from './arcMovements';
 import {openRecord,recordPath,type RecordBlock,type RecordStore,type RecordTx} from './arcRecord';
 import {safeError} from './safeLog';
 
@@ -60,17 +60,24 @@ export function createRecorder({store,rpc,readBlock,methods,free,clock=Date.now,
   const run=async()=>{
     cursor??=store.newest()?.number??null;
     for(let number=next();number!==null;number=next()){
-      const started=clock();let wait=FIRST_WAIT,done=false;
+      const started=clock(),read:unknown[]=[];let wait=FIRST_WAIT,done=false,large=false;
+      const ask=async(method:string,param:string)=>(await inTime(rpc([{method,params:[param]}])))[0];
+      /** Anyone can pay for a block whose receipts do not fit in one answer. Those are read one by one, going on where a refusal stopped. */
+      const receiptsOf=async(block:Waiting):Promise<unknown>=>{
+        if(!block.txs.length)return [];
+        if(!large)try{return await ask('eth_getBlockReceipts',`0x${block.number.toString(16)}`);}catch(error){if(!(error instanceof AnswerTooLarge))throw error;large=true;}
+        while(read.length<block.txs.length){const one=await ask('eth_getTransactionReceipt',block.txs[read.length].hash);if(one instanceof Error)throw one;if(!one)throw new Unusable('receipt');read.push(one);}
+        return read;
+      };
       while(!done){
         try{
           upkeep();if(full){queue.clear();cursor=null;return;}
           const block=queue.get(number)||trimmed(await inTime(readBlock(number)));
-          const answer=block.txs.length?(await inTime(rpc([{method:'eth_getBlockReceipts',params:[`0x${number.toString(16)}`]}])))[0]:[];
-          store.add(joined(block,answer),methods());store.prune();done=true;
+          store.add(joined(block,await receiptsOf(block)),methods());store.prune();done=true;
         }catch(error){
-          say(`Block ${number} is tried again`,error);
-          // A node that is down is waited for; an answer that stays wrong is not. The missing block ends the run.
-          if(error instanceof Unusable&&clock()-started>GIVE_UP_MS){said=-Infinity;say(`Block ${number} could not be read and is left out.`);done=true;}
+          // A node that is down is waited for; an answer that stays wrong is not, and one that can never fit even less. The missing block ends the run.
+          const never=error instanceof AnswerTooLarge;if(!never)say(`Block ${number} is tried again`,error);if(error instanceof Unusable)read.length=0;
+          if(never||error instanceof Unusable&&clock()-started>GIVE_UP_MS){said=-Infinity;say(`Block ${number} could not be read and is left out.`);done=true;}
           else{await sleep(wait);wait=Math.min(LONGEST_WAIT,wait*2);const newest=[...queue.keys()].at(-1);if(newest!==undefined&&newest-number>MOST_BEHIND){cursor=number-1;break;}}
         }
       }

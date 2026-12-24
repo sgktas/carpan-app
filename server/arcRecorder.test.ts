@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {padHex} from 'viem';
-import type {RpcCall} from './arcMovements';
+import {AnswerTooLarge,type RpcCall} from './arcMovements';
 import {openRecord,openRecordReader,type RecordStore} from './arcRecord';
 import {createRecorder,startRecorder,type OfferedBlock} from './arcRecorder';
 import {EMPTY_FILTER} from '../src/tx-filter';
@@ -18,18 +18,19 @@ const receipt=(tx:OfferedBlock['transactions'][number],i:number,own:OfferedBlock
   logs:[{address:NATIVE,logIndex:`0x${i.toString(16)}`,transactionHash:tx.hash,data:padHex('0xde0b6b3a7640000',{size:32}),topics:['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',padHex(A as `0x${string}`,{size:32}),padHex(B as `0x${string}`,{size:32})]}]});
 const receiptsOf=(own:OfferedBlock)=>own.transactions.map((tx,i)=>receipt(tx,i,own));
 
-type Setup={answer?:(number:number,attempt:number)=>unknown;store?:RecordStore;free?:()=>number;readBlock?:(number:number)=>Promise<OfferedBlock>};
-function setup({answer,store,free,readBlock}:Setup={}){
+type Setup={/** One receipt, asked by its own hash. */single?:(hash:string,attempt:number)=>unknown;answer?:(number:number,attempt:number)=>unknown;store?:RecordStore;free?:()=>number;readBlock?:(number:number)=>Promise<OfferedBlock>};
+function setup({single,answer,store,free,readBlock}:Setup={}){
   const path=join(folder,`r${files++}.sqlite`),own=store||openRecord(path),reader=openRecordReader(path),chain=new Map<number,OfferedBlock>(),asked:number[]=[],errors:string[]=[],slept:number[]=[];let now=NOW;
   if(!store)closing.push(own);if(reader)closing.push(reader);
-  const rpc:RpcCall=async calls=>{
+  const singles:string[]=[],rpc:RpcCall=async calls=>{
+    if(single&&calls[0].method==='eth_getTransactionReceipt'){expect(calls).toHaveLength(1);const own=String(calls[0].params[0]);singles.push(own);return [await single(own,singles.filter(item=>item===own).length)];}
     expect(calls.map(call=>call.method)).toEqual(['eth_getBlockReceipts']);const number=Number(calls[0].params[0]);asked.push(number);
     const given=answer?.(number,asked.filter(n=>n===number).length);if(given!==undefined)return [await given];return [receiptsOf(chain.get(number)!)];
   };
   const recorder=createRecorder({store:own,rpc,readBlock:readBlock||(async number=>{const found=chain.get(number);if(!found)throw Error('unknown block');return found;}),methods:()=>({}),clock:()=>now,free:free||(()=>0.7),sleep:async ms=>{slept.push(ms);now+=ms;},timeoutMs:30,log:text=>{errors.push(text);}});
   const make=(number:number,count=1,at?:number)=>{const made=block(number,count,at);chain.set(number,made);return made;};
   const page=()=>reader!.page({filter:EMPTY_FILTER,who:null,before:null,methods:()=>({})});
-  return {recorder,make,asked,errors,slept,page,store:own,advance:(ms:number)=>{now+=ms;}};
+  return {recorder,make,asked,singles,errors,slept,page,store:own,advance:(ms:number)=>{now+=ms;}};
 }
 
 test('each block is read once with one call, in order, and an empty block costs none',async()=>{
@@ -58,6 +59,20 @@ test('a block that stays unreadable for ten minutes is left out and the coverage
   const {recorder,make,page,errors}=setup({answer:number=>number===11?null:undefined});
   recorder.offer(make(10));recorder.offer(make(11));recorder.offer(make(12));await recorder.idle();
   expect(await page()).toMatchObject({total:1,coverage:{from:12,to:12}});expect(errors.some(text=>text.includes('11'))).toBe(true);
+});
+
+test('a block too large for one answer is read receipt by receipt, and what was read is not asked again',async()=>{
+  let own!:OfferedBlock;const {recorder,make,asked,singles,page}=setup({answer:number=>{if(number===11)throw new AnswerTooLarge();return undefined;},
+    single:(wanted,attempt)=>wanted===own.transactions[1].hash&&attempt===1?Error('429'):receiptsOf(own).find(row=>row.transactionHash===wanted)});
+  recorder.offer(make(10));own=make(11,3);recorder.offer(own);recorder.offer(make(12));await recorder.idle();
+  const [a,b,c]=own.transactions.map(tx=>tx.hash);expect(asked).toEqual([10,11,12]);expect(singles).toEqual([a,b,b,c]);
+  expect(await page()).toMatchObject({total:5,coverage:{from:10,to:12}});
+});
+
+test('a single receipt that is too large costs its block at once, not half an hour',async()=>{
+  const {recorder,make,asked,slept,errors,page}=setup({answer:number=>{if(number===11)throw new AnswerTooLarge();return undefined;},single:()=>{throw new AnswerTooLarge();}});
+  recorder.offer(make(10));recorder.offer(make(11));recorder.offer(make(12));await recorder.idle();
+  expect(asked).toEqual([10,11,12]);expect(slept.filter(ms=>ms>=500)).toEqual([]);expect(errors.join()).toContain('Block 11 could not be read');expect(await page()).toMatchObject({total:1,coverage:{from:12,to:12}});
 });
 
 test('a node that never answers does not hold the recorder for good',async()=>{
