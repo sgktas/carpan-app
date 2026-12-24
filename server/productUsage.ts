@@ -49,7 +49,7 @@ function routeModule(path: string): ProductUsageModule | null {
 function productEvent(path: string, method: string, module: ProductUsageModule): ProductUsageEvent | null {
   if (['auth', 'integration'].includes(module) || !['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return null;
   // Polling and automatic account initialization cannot establish active use.
-  if (/^\/arc\/alerts\/read$|\/following\/[^/]+\/seen$|\/organizations\/personal$/.test(path)) return null;
+  if (/^\/arc\/alerts\/read$|^\/arc\/wallets\/[^/]+\/visit$|\/following\/[^/]+\/seen$|\/organizations\/personal$/.test(path)) return null;
   if (/\/(?:notifications)(?:\/|$)/.test(path) && !/^\/ecosystem\/notifications\/subscriptions\/[^/]+$/.test(path)) return null;
   if (module === 'account' && method === 'GET') return null;
   if (module === 'bridge' && method === 'GET') return null;

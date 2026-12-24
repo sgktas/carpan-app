@@ -72,6 +72,7 @@ test('explicit alarm changes count as Terminal requests and legacy Finance belon
     observe('/arc/alerts', { userId: 'alice', method: 'POST' });
     observe('/arc/alerts/rule', { userId: 'alice', method: 'PATCH' });
     observe('/arc/alerts/read', { userId: 'alice', method: 'POST' });
+    observe('/arc/wallets/0xabc/visit', { userId: 'alice', method: 'POST' });
     observe('/arc/finance', { userId: 'alice', method: 'PUT' });
     observe('/ecosystem/notifications/subscriptions/project', { userId: 'alice', method: 'PUT' });
     expect(usage.summary(7).events).toEqual([

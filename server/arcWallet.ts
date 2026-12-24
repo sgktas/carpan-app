@@ -28,8 +28,8 @@ export function saveWalletLabel(db: Database, userId: string, address: string, v
   }
   return label;
 }
-const client = createPublicClient({transport:http(process.env.ARC_MAINNET_RPC_URL || 'https://rpc.mainnet.arc.io',{timeout:10000,retryCount:1})});
-const balanceAbi = [{type:'function',name:'balanceOf',stateMutability:'view',inputs:[{name:'account',type:'address'}],outputs:[{type:'uint256'}]}] as const;
+export const arcNode = createPublicClient({transport:http(process.env.ARC_MAINNET_RPC_URL || 'https://rpc.mainnet.arc.io',{timeout:10000,retryCount:1})});
+export const balanceAbi = [{type:'function',name:'balanceOf',stateMutability:'view',inputs:[{name:'account',type:'address'}],outputs:[{type:'uint256'}]}] as const;
 const overviewCache = new Map<string,{until:number,promise:Promise<WalletOverview>}>();
 export function classifyWalletCode(code: unknown): Pick<WalletOverview, 'accountType' | 'delegationAddress'> {
   if (code === '0x') return { accountType: 'wallet', delegationAddress: null };
@@ -44,13 +44,13 @@ export function getWalletOverview(db: Database, address: string): Promise<Wallet
   address=address.toLowerCase();
   const cache = overviewCache.get(address); if(cache && cache.until>Date.now()) return cache.promise;
   const promise = (async()=>{
-    const arcNetwork = client.getChainId().then(id => { if (id !== 5042) throw new Error('Wrong network'); });
+    const arcNetwork = arcNode.getChainId().then(id => { if (id !== 5042) throw new Error('Wrong network'); });
     const [identity,balance,code] = await Promise.allSettled([
       getArcExplorerAddress(address),
       (async()=>{
         await arcNetwork;
-        const block = await client.getBlock();
-        const raw = await client.readContract({address:ARC_USDC,abi:balanceAbi,functionName:'balanceOf',args:[address as Address],blockNumber:block.number});
+        const block = await arcNode.getBlock();
+        const raw = await arcNode.readContract({address:ARC_USDC,abi:balanceAbi,functionName:'balanceOf',args:[address as Address],blockNumber:block.number});
         const timestamp = new Date(Number(block.timestamp)*1000).toISOString();
         db.run(`INSERT INTO arc_wallet_snapshots(chain_id,address,bucket,block,timestamp,raw) VALUES(5042,?,?,?,?,?)
           ON CONFLICT(chain_id,address,bucket) DO UPDATE SET block=excluded.block,timestamp=excluded.timestamp,raw=excluded.raw
@@ -58,7 +58,7 @@ export function getWalletOverview(db: Database, address: string): Promise<Wallet
         db.run('DELETE FROM arc_wallet_snapshots WHERE chain_id=5042 AND address=? AND bucket<?',[address,Math.floor(Date.now()/3600000)-24*90]);
         return {raw:raw.toString(),formatted:formatUnits(raw,6),block:Number(block.number),timestamp};
       })(),
-      arcNetwork.then(() => client.getCode({address: address as Address})),
+      arcNetwork.then(() => arcNode.getCode({address: address as Address})),
     ]);
     const classification = code.status === 'fulfilled' ? classifyWalletCode(code.value ?? '0x') : { accountType: null, delegationAddress: null };
     const isContract = classification.accountType ? classification.accountType === 'contract' : identity.status === 'fulfilled' ? identity.value.is_contract : null;

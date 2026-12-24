@@ -1,9 +1,9 @@
 import type {NextFunction,Request,Response} from 'express';
 import {AuthRequestLimiter,clientKey} from './authRequestGuard';
 
-const paidResearchRoute=/^\/(?:arc\/(?:wallets\/0x[0-9a-f]{40}(?:\/(?:research|transfers))?|addresses\/0x[0-9a-f]{40}|contracts\/0x[0-9a-f]{40}|verified|transfers)|onchain\/(?:transfers|networks\/\d+\/(?:data|blocks\/[^/]+\/around)))$/i;
-// The neighbours of a block come from the node and cost no credit, so stepping through blocks does not use up the paid reads.
-const nodeRoute=/\/around$/i;
+const paidResearchRoute=/^\/(?:arc\/(?:wallets\/0x[0-9a-f]{40}(?:\/(?:research|transfers|balances))?|addresses\/0x[0-9a-f]{40}|contracts\/0x[0-9a-f]{40}|verified|transfers)|onchain\/(?:transfers|networks\/\d+\/(?:data|blocks\/[^/]+\/around)))$/i;
+// The neighbours of a block and the balances of the wallet page come from the node and cost no credit, so they do not use up the paid reads.
+const nodeRoute=/\/(?:around|balances)$/i;
 // Keyless reads behind the live screens. [\s\S] also covers an escaped slash inside the network ID.
 const publicLiveRoute=/^\/(?:onchain\/(?:networks\/[\s\S]+\/live|bridge\/live)|arc\/deployments|ecosystem)$/i;
 const crawler=/\b(?:ahrefsbot|gptbot|googlebot|bingbot|petalbot|bytespider|semrushbot|claudebot|claude-web|ccbot|anthropic-ai|facebookexternalhit|meta-externalagent|amazonbot|applebot|yandexbot|duckduckbot|dotbot|mj12bot|sogou|baiduspider)\b|(?:bot\b|crawler|spider)/i;

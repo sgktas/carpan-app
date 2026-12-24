@@ -144,3 +144,10 @@ test('the neighbours of a block are read from the node: closed to crawlers, with
  expect((await request(path)).status).toBe(200);expect((await request(`${path}/`)).status).toBe(429);
  expect((await request(`/arc/wallets/${address}`)).status).toBe(200);expect((await request(`/arc/wallets/${address}`)).status).toBe(429);
 });
+
+test('the balances of the wallet page are read from the node: closed to crawlers and taking nothing from the paid reads',async()=>{
+ const {request,reads}=fixture(1),path=`/arc/wallets/${address}/balances`;
+ expect((await request(path,'GPTBot/1.0')).status).toBe(403);expect(reads()).toBe(0);
+ expect((await request(path)).status).toBe(200);expect((await request(`${path}/`)).status).toBe(429);
+ expect((await request(`/arc/wallets/${address}/transfers`)).status).toBe(200);expect((await request(`/arc/wallets/${address}/transfers`)).status).toBe(429);
+});

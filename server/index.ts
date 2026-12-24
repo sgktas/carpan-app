@@ -56,6 +56,7 @@ import { formatUnits, getAddress, isAddress, keccak256, stringToHex, verifyMessa
 import { arcRpc, assertArcTestnet, escrowOracle, bytes32Id, verifyReleaseReceipt, verifyRefundReceipt, type ChainReceipt } from './chain.js';
 import { getArcAddressIntelligence, getArcExplorerAddress, getArcRecentlyVerified,ExplorerHistoryError } from './arcExplorer.js';
 import { initWalletTables, getWalletOverview, getWalletResearch, getWalletHistory, getArcTransferFeed, parseWalletFilters, decodeWalletCursor, walletLabel, saveWalletLabel } from './arcWallet.js';
+import { getWalletBalances, initWalletVisits, recordWalletVisit } from './arcWalletPage.js';
 import {initAlertTables,createAlertRule,resolveAlertAsset,alertDashboard,setAlertEnabled,deleteAlertRule,markAlertsRead,startAlertWorker} from './arcAlerts.js';
 import {
   db, seedDemo, newId, grantInitialFreeSlots, getPlatformConfig, setConfig, logAdmin,
@@ -88,6 +89,7 @@ initMethodNames(db);
 initGoogleWalletLink(db);
 if (DEMO_MODE) seedDemo();
 initWalletTables(db);
+initWalletVisits(db);
 initFinanceWorkspace(db);
 initFinanceOrganizations(db);
 initFinanceOperationsStore(db);
@@ -708,6 +710,11 @@ app.get('/arc/wallets/:address/research',async(req,res)=>{
   try{res.json(await getWalletResearch(req.params.address.toLowerCase()));}
   catch{res.status(503).json({error:'Cüzdan araştırma verisi alınamadı.'});}
 });
+app.get('/arc/wallets/:address/balances',async(req,res)=>{
+  if(!isAddress(req.params.address))return res.status(400).json({error:'Geçerli bir Arc adresi gerekli.'});
+  try{res.json(await getWalletBalances(req.params.address));}
+  catch{res.status(503).json({error:'Bakiyeler şu anda okunamıyor. Yeniden dene.'});}
+});
 app.use('/arc/finance',createFinanceWorkspaceRoutes(db,requireAuth as express.RequestHandler));
 app.use('/finance/operations',authRequestGuard,createFinanceOperationsRoutes(db,requireAuth as express.RequestHandler));
 app.use('/finance/integrations',authRequestGuard,createFinanceIntegrationsRoutes(db,requireAuth as express.RequestHandler));
@@ -733,6 +740,12 @@ app.delete('/arc/alerts/:id',requireAuth as any,(req:AuthRequest,res)=>{
 });
 app.post('/arc/alerts/read',requireAuth as any,(req:AuthRequest,res)=>{
   res.set('Cache-Control','private, no-store');markAlertsRead(db,req.userId!);res.json({ok:true});
+});
+app.post('/arc/wallets/:address/visit',requireAuth as any,(req:AuthRequest,res)=>{
+  res.set('Cache-Control','private, no-store');
+  const block=req.body?.block;
+  if(!isAddress(req.params.address)||block!==null&&(!Number.isSafeInteger(block)||block<0))return res.status(400).json({error:'Geçerli bir adres ve blok gerekli.'});
+  res.json(recordWalletVisit(db,req.userId!,req.params.address,block));
 });
 app.get('/arc/wallets/:address/label', requireAuth as any, (req:AuthRequest,res)=>{
   res.set('Cache-Control','private, no-store');

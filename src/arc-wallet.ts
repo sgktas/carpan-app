@@ -52,3 +52,7 @@ export function summarizeTransfers(items: WalletTransfer[]) {
   }
   return { incoming, outgoing, peers: [...peers.values()].sort((a,b) => b.count-a.count || a.address.localeCompare(b.address)) };
 }
+/** The assets of the wallet page as the Arc node gives them at one block; raw is null when that one could not be read. */
+export type WalletBalances={address:string;block:number;timestamp:string;balances:{token:string;symbol:string;decimals:number;raw:string|null}[]};
+/** What the account's previous visit to this address had seen; null on the first one. */
+export type WalletVisit={previous:{at:string;block:number}|null};
