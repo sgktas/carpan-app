@@ -1,6 +1,7 @@
 import {Database} from 'bun:sqlite';
 import {test,expect,beforeEach,afterAll} from 'bun:test';
 import {privateKeyToAccount} from 'viem/accounts';
+import {initWalletVisits,recordWalletVisit} from './arcWalletPage';
 import {prepareGoogleWalletLink,completeGoogleWalletLink,initGoogleWalletLink} from './googleWalletLink';
 const owner=privateKeyToAccount(`0x${'11'.repeat(32)}`),other=privateKeyToAccount(`0x${'22'.repeat(32)}`);
 const session='a'.repeat(64),origin='https://carpan.app';
@@ -59,6 +60,12 @@ test('permissions come from the allowlist: a listed Google profile is refused an
   process.env.ADMIN_USER_IDS='wallet';await expect(completeGoogleWalletLink(db,'google',session,input,newSession(db))).rejects.toThrow('changed');
   const listed=await signed(db);process.env.ADMIN_USER_IDS='wallet,google';await expect(completeGoogleWalletLink(db,'google',session,listed.input,newSession(db))).rejects.toThrow('support');
   expect(db.query('SELECT count(*) AS n FROM account_identity_link_audit').get()).toEqual({n:0});
+ }finally{db.close();}
+});
+test('having looked at a wallet does not keep a Google profile from linking',async()=>{
+ const db=setup();try{
+  initWalletVisits(db);recordWalletVisit(db,'google',owner.address,1);
+  const {input}=await signed(db);expect((await completeGoogleWalletLink(db,'google',session,input,newSession(db))).userId).toBe('wallet');
  }finally{db.close();}
 });
 test('existing source activity or consumed/assigned credits prevent automatic linking',()=>{

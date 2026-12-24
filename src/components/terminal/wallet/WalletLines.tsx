@@ -23,6 +23,7 @@ function Amounts({items}:{items:TxMovement[]}){
 function warningText({warning,gave}:WalletLine,mine:boolean):string{
   if(warning?.type==='zero')return t('Para hareket etmedi. Böyle bir kaydı başkası da yazdırabilir. Bu adresi kopyalama.');
   if(warning?.type==='name')return t('Bu tokenın adı yanıltıcı olabilir. Bu adresi kopyalama.');
+  if(warning?.type==='token')return mine?t('Gönderimi yalnız bu tokenın kendi kaydı söylüyor, sen göndermemiş olabilirsin. Bu adresi kopyalama.'):t('Gönderimi yalnız bu tokenın kendi kaydı söylüyor, gerçek olmayabilir. Bu adresi kopyalama.');
   return gave.length&&mine?t('Sahte bir token, sen göndermişsin gibi kayıt yazabilir. Bu adresi kopyalama.'):t('Sahte bir token, değeri yok. Bu adresi kopyalama.');
 }
 function Sentence({line,names,mine}:{line:WalletLine;names:Names;mine:boolean}){
@@ -31,7 +32,7 @@ function Sentence({line,names,mine}:{line:WalletLine;names:Names;mine:boolean}){
     // The address of a forged record leads nowhere: opening it is the first step to copying it.
     :line.warning?<b>{names[party]||shortAddress(party)}</b>:<AddressLink address={party} names={names}/>;
   const token=(line.gave[0]||line.got[0]);
-  return <>{line.warning&&(line.warning.type==='zero'?<span className="tl-warn">{t('Sıfır tutarlı kayıt')}</span>:<NameWarning movement={token}/>)}{line.warning&&' '}
+  return <>{line.warning&&(line.warning.type==='zero'?<span className="tl-warn">{t('Sıfır tutarlı kayıt')}</span>:line.warning.type==='token'?<span className="tl-warn">{t('Bilinmeyen token')}</span>:<NameWarning movement={token}/>)}{line.warning&&' '}
     {t(template).split(/\{(\d)\}/).map((piece,index)=><Fragment key={index}>{index%2?draw(parts[Number(piece)]):piece}</Fragment>)}
     {line.warning&&<small>{warningText(line,mine)}</small>}{line.cut&&<small>{t('Yüklenen liste bu işlemin ortasında bitiyor. Kalanı daha eskilerde olabilir.')}</small>}</>;
 }

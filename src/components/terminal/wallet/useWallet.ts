@@ -10,7 +10,7 @@ import type {Read} from '../entity/reads';
 const PATIENCE_MS=3000;
 /** Which wallet the page is about. Nothing is chosen, and so nothing is paid for, until the account is known and the browser's wallet had its moment to come back. */
 export function useWallet(){
-  const {user,loading}=useAuth(),{address,status}=useAccount(),[settled,setSettled]=useState(false),[remembered,setRemembered]=useState(readLook),[browser,setBrowser]=useState(false);
+  const {user,loading,authError,refresh}=useAuth(),{address,status}=useAccount(),[settled,setSettled]=useState(false),[remembered,setRemembered]=useState(readLook),[browser,setBrowser]=useState(false);
   useEffect(()=>{
     if(settled)return;
     if(status==='connected'||status==='disconnected'){setSettled(true);return;}
@@ -18,7 +18,8 @@ export function useWallet(){
   },[settled,status]);
   const linked=user?.walletVerifiedAt?user.walletAddress:null,connected=address??null;
   const look=(next:string|null)=>{saveLook(next);setRemembered(next);};
-  return {waiting:loading||!linked&&!settled,wallet:chooseWallet({linked,connected,remembered,browser}),user,look,setBrowser};
+  // An account that could not be read may well have a wallet: nothing else is shown, or paid for, in its place.
+  return {waiting:loading||!linked&&!settled,unread:!!authError&&!user,retry:refresh,wallet:chooseWallet({linked,connected,remembered,browser}),user,look,setBrowser};
 }
 
 export type Visit={state:'none'|'waiting'|'failed'|'done';previous:WalletVisit['previous']};

@@ -186,6 +186,30 @@ test.describe('which wallet is shown',()=>{
   });
 });
 
+test.describe('what a review found',()=>{
+  test('a plain-named token the wallet never sent is not told as sent, and its address leads nowhere',async({page})=>{
+    await show(page,{routes:{'/auth/status':LINKED,...account,...wallet(HOME,{'/transfers':history([move(HOME,1,41_000_100,HOME,TWIN,'1000000000',FAKE,'ABC')])})}});
+    const row=rows(page).first();await expect(row).toContainText('Bilinmeyen token');await expect(row).toContainText('sen göndermemiş olabilirsin');await expect(row).not.toContainText('gönderdin');
+    await expect(row.locator('.wa-what a')).toHaveCount(0);await expect(cell(page,'Son bakışından beri')).toContainText('0 yeni');
+  });
+  test('an account that could not be read is not a signed-out reader, and pays for no remembered address',async({page})=>{
+    const {calls}=await show(page,{remembered:ANN,routes:{'/auth/status':new Refusal(500,'x'),...wallet(ANN)}});
+    await expect(main(page).getByRole('alert')).toContainText('Hesabın şu anda okunamadı.');await expect(main(page).getByRole('button',{name:'Yeniden dene'})).toBeVisible();
+    await page.waitForTimeout(3500);expect(asked(calls,'/arc/wallets/')).toEqual([]);
+  });
+  test('a half-read list of tokens does not say there are no others; the focus stays in the box',async({page})=>{
+    const some={kind:'balances',items:[],nextCursor:'next',fetchedAt:READ_AT,source:'Blockscout PRO',methods:{}};
+    await show(page,{routes:{'/auth/status':LINKED,...account,...wallet(HOME),'/onchain/networks/5042/data':some}});
+    await page.getByRole('button',{name:'Diğer tokenları oku'}).focus();await page.keyboard.press('Enter');
+    const box=page.locator('.en-box').filter({hasText:'Diğer tokenlar'});await expect(box).toContainText('Okunan ilk kayıtlarda başka token yok.');await expect(box).not.toContainText('Bu cüzdanda başka token yok.');
+    expect(await box.evaluate(element=>element.contains(document.activeElement))).toBe(true);
+  });
+  test('while older records come, the list cannot be refreshed over them',async({page})=>{
+    const gate=until();await show(page,{routes:{'/auth/status':LINKED,...account,...wallet(HOME,{'/transfers':async(call:Call)=>{if(!call.path.includes('cursor=next'))return history(movements(HOME),{nextCursor:'next'});await gate.wait;return history([]);}})}});
+    await page.getByRole('button',{name:'Daha eskiler'}).click();await expect(page.locator('.en-refresh')).toBeDisabled();gate.open();await expect(page.locator('.en-refresh')).toBeEnabled();
+  });
+});
+
 test('the menu leads here from the watch group, which still opens the watchlist',async({page})=>{
   await mockApi(page);await openAs(page,'/arc?view=alerts');
   const menu=page.getByRole('navigation',{name:'Terminal modülleri'});

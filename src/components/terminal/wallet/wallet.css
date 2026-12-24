@@ -1,6 +1,7 @@
 /* "My wallet". Shared parts come from the live screen (tl-) and the detail pages (en-); what is new here starts with wa-. */
 .tm .wa-top{outline-offset:-2px}
-.tm .wa-top:focus:not(:focus-visible){outline:none}
+.tm :is(.wa-top,.wa-place):focus:not(:focus-visible){outline:none}
+.tm .wa-place .en-source{padding:10px 0 0}
 .tm .en .wa-start{max-width:760px;padding:40px 20px 48px}
 .tm .en .wa-start>p{max-width:64ch;margin-top:8px;color:var(--tm-mu)}
 .tm .en .wa-start ul{margin-top:24px;border:1px solid var(--tm-ln);border-radius:8px}

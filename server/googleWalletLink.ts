@@ -28,8 +28,9 @@ function unusedSource(db:Database,source:Owner){
   throw new AccountLinkError('This account cannot be linked automatically. Contact Carpan support.');
  const tables=db.query("SELECT name FROM sqlite_master WHERE type='table'").all() as {name:string}[];
  // Usage observations never own business records and must not prevent a fresh
- // Google account from linking to its verified wallet account.
- const ignored=new Set(['users','sessions','auth_nonces','google_wallet_link_challenges','account_identity_link_audit','product_usage_accounts']);
+ // Google account from linking to its verified wallet account. The same goes
+ // for the last look at a wallet.
+ const ignored=new Set(['users','sessions','auth_nonces','google_wallet_link_challenges','account_identity_link_audit','product_usage_accounts','arc_wallet_visits']);
  const ownership=new Set(['user_id','owner_id','participant_id','referrer_id','buyer_id','creator_id','founder_id','submitted_by','approved_by','admin_id']);
  for(const {name} of tables){
   if(ignored.has(name)||!/^\w+$/.test(name))continue;

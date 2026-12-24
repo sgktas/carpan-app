@@ -86,5 +86,11 @@
   "{0} adrese {1} gitmiş görünüyor": "Looks like {1} went to {0} addresses",
   "{0} adresine {1} gitmiş görünüyor": "Looks like {1} went to {0}",
   "{0} adresten {1} gelmiş görünüyor": "Looks like {1} came from {0} addresses",
-  "{0} adresinden {1} gelmiş görünüyor": "Looks like {1} came from {0}"
+  "{0} adresinden {1} gelmiş görünüyor": "Looks like {1} came from {0}",
+  "Cüzdandan {0} çıktı, {1} girdi": "{0} left the wallet and {1} came in",
+  "Bilinmeyen token": "Unknown token",
+  "Gönderimi yalnız bu tokenın kendi kaydı söylüyor, sen göndermemiş olabilirsin. Bu adresi kopyalama.": "Only this token’s own record says it was sent, so it may not have been you. Do not copy this address.",
+  "Gönderimi yalnız bu tokenın kendi kaydı söylüyor, gerçek olmayabilir. Bu adresi kopyalama.": "Only this token’s own record says it was sent, so it may not be real. Do not copy this address.",
+  "Hesabın şu anda okunamadı. Bağlantın kopmuş ya da hesap servisi yanıt vermiyor olabilir.": "Your account could not be read right now. You may be offline, or the account service may not be answering.",
+  "Okunan ilk kayıtlarda başka token yok.": "No other token in the first records that were read."
 }

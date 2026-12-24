@@ -8,10 +8,10 @@ import {useAuth} from './useAuth';
 export function useWalletLink(){
   const {refresh}=useAuth(),{address,chainId}=useAccount(),{signMessageAsync}=useSignMessage();
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[linked,setLinked]=useState(false);
-  async function link(){
-    if(!address||busy)return;setBusy(true);setError('');setLinked(false);
-    try{const {nonce,message}=await api.walletNonce();const signature=await signMessageAsync({message});await api.verifyWallet(address,signature,message,nonce,chainId);await refresh();setLinked(true);}
-    catch(caught){setError(caught instanceof Error?caught.message:t('Cüzdan bu hesaba bağlanamadı.'));}finally{setBusy(false);}
+  async function link():Promise<boolean>{
+    if(!address||busy)return false;setBusy(true);setError('');setLinked(false);
+    try{const {nonce,message}=await api.walletNonce();const signature=await signMessageAsync({message});await api.verifyWallet(address,signature,message,nonce,chainId);await refresh();setLinked(true);return true;}
+    catch(caught){setError(caught instanceof Error?caught.message:t('Cüzdan bu hesaba bağlanamadı.'));return false;}finally{setBusy(false);}
   }
   return {address,busy,error,setError,linked,link};
 }

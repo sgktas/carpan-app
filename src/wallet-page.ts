@@ -1,5 +1,6 @@
 import {isAddress} from 'viem';
 import {ARC_USDC,type WalletTransfer,type WalletVisit} from './arc-wallet';
+import {ARC_ASSETS} from './arc-asset-transfers';
 import type {TxMovement} from './chain-explorer';
 import {historyMovement,usdcPeers} from './entity-data';
 import {amountText,nameWarning,netResult,shortAddress} from './tx-sentence';
@@ -18,26 +19,31 @@ export function chooseWallet({linked,connected,remembered,browser=false}:{linked
 export function typedAddress(input:string):string|null{const value=input.trim();return isAddress(value)?value.toLowerCase():null;}
 
 const ZERO=`0x${'0'.repeat(40)}`;
-export type LineWarning={type:'copy';/** The known name it borrows. */name:string}|{type:'name'|'zero';name:null};
+export type LineWarning={type:'copy';/** The known name it borrows. */name:string}|{type:'name'|'zero'|'token';name:null};
 export type WalletLine={key:string;hash:string;block:number;timestamp:string|null;kind:'in'|'out'|'swap'|'mint'|'burn'|'self'|'through'|'warn';
-  gave:TxMovement[];got:TxMovement[];/** Who is on the other side; empty for a swap. */parties:string[];warning:LineWarning|null;/** The loaded list ends inside this transaction, so its sentence may lack a part. */cut:boolean};
+  gave:TxMovement[];got:TxMovement[];/** Who is on the other side; empty for a swap. */parties:string[];warning:LineWarning|null;/** A swap whose given side only an unknown token's own record tells. */unsure:boolean;/** The loaded list ends inside this transaction, so its sentence may lack a part. */cut:boolean};
 
+const KNOWN=new Set<string>([ARC_USDC,...ARC_ASSETS.map(asset=>asset.address)]);
 const others=(items:WalletTransfer[],side:'in'|'out')=>[...new Set(items.filter(item=>item.direction===side).map(item=>side==='in'?item.from:item.to))];
 function groups<T>(items:T[],key:(item:T)=>string):T[][]{const found=new Map<string,T[]>();for(const item of items){const name=key(item),group=found.get(name);if(group)group.push(item);else found.set(name,[item]);}return [...found.values()];}
 const added=(items:WalletTransfer[]):TxMovement[]=>groups(items,item=>item.token).map(group=>({...historyMovement(group[0]),raw:group.reduce((sum,item)=>sum+BigInt(item.raw),0n).toString()}));
 
-/** Movements told by transaction, newest first. A token whose name cannot be trusted, and a record of zero, never mix with real amounts: each stands on a line of its own. */
+/** Movements told by transaction, newest first. A token whose name cannot be trusted, and a record of zero, never mix with real amounts: each stands on a line of its own.
+ * Any contract can write that its token left any wallet. Only a known token that left shows that the wallet acted; without one, an unknown token that left is a doubtful record too. */
 export function walletLines(items:WalletTransfer[],self:string,/** The list goes on after these. */more:boolean):WalletLine[]{
   const txs=groups(items,item=>item.hash).sort((a,b)=>b[0].block-a[0].block),last=more?txs[txs.length-1]?.[0].hash:null;
   return txs.flatMap(tx=>{
-    const {hash,block,timestamp}=tx[0],base={hash,block,timestamp,cut:hash===last},lines:WalletLine[]=[];
-    const doubt=(item:WalletTransfer):LineWarning|null=>{const warning=nameWarning(historyMovement(item));return warning?warning.values[0]?{type:'copy',name:warning.values[0]}:{type:'name',name:null}:BigInt(item.raw)===0n?{type:'zero',name:null}:null;};
+    const {hash,block,timestamp}=tx[0],base={hash,block,timestamp,unsure:false,cut:hash===last},lines:WalletLine[]=[];
+    const forged=(item:WalletTransfer):LineWarning|null=>{const warning=nameWarning(historyMovement(item));return warning?warning.values[0]?{type:'copy',name:warning.values[0]}:{type:'name',name:null}:BigInt(item.raw)===0n?{type:'zero',name:null}:null;};
+    const known=tx.filter(item=>KNOWN.has(item.token)&&!forged(item)),acted=known.some(item=>item.direction==='out'),paid=known.some(item=>item.direction==='in');
+    const unproven=(item:WalletTransfer)=>!acted&&item.direction!=='in'&&!KNOWN.has(item.token);
+    const doubt=(item:WalletTransfer):LineWarning|null=>forged(item)||(unproven(item)&&!paid?{type:'token',name:null}:null);
     const real=tx.filter(item=>!doubt(item));
     if(real.length){
       const {gave,got}=netResult(real.map(historyMovement),self).lines[0],came=others(real.filter(item=>got.some(one=>one.token===item.token)),'in'),went=others(real.filter(item=>gave.some(one=>one.token===item.token)),'out');
       const only=(parties:string[])=>parties.length===1&&parties[0]===ZERO;
       const own=real.every(item=>item.direction==='self');
-      lines.push({...base,key:hash,warning:null,...gave.length&&got.length?{kind:'swap',gave,got,parties:[]}
+      lines.push({...base,key:hash,warning:null,...gave.length&&got.length?{kind:'swap',gave,got,parties:[],unsure:real.some(unproven)}
         :got.length?{kind:only(came)?'mint':'in',gave,got,parties:came}:gave.length?{kind:only(went)?'burn':'out',gave,got,parties:went}
         :{kind:own?'self':'through',gave:[],got:added(own?real:real.filter(item=>item.direction==='in')),parties:[]}});
     }
@@ -81,10 +87,10 @@ export function balanceText({raw,decimals,symbol}:{raw:string;decimals:number;sy
 
 /** Turkish source texts; the English ones live in i18n/wallet-en.json. `you` only for the reader's own wallet, and never for a record that may be forged. */
 export type LinePart='who'|'count'|'gave'|'got';
-export function lineSentence({kind,gave,parties}:WalletLine,mine:boolean):{template:string;parts:LinePart[]}{
+export function lineSentence({kind,gave,parties,unsure}:WalletLine,mine:boolean):{template:string;parts:LinePart[]}{
   const many=parties.length>1,other:LinePart=many?'count':'who';
   switch(kind){
-    case 'swap':return {template:mine?'{0} verip {1} aldın':'{0} verip {1} aldı',parts:['gave','got']};
+    case 'swap':return {template:unsure?'Cüzdandan {0} çıktı, {1} girdi':mine?'{0} verip {1} aldın':'{0} verip {1} aldı',parts:['gave','got']};
     case 'in':return {template:many?'{0} adresten {1} geldi':'{0} adresinden {1} geldi',parts:[other,'got']};
     case 'out':return {template:many?mine?'{0} adrese {1} gönderdin':'{0} adrese {1} gönderdi':mine?'{0} adresine {1} gönderdin':'{0} adresine {1} gönderdi',parts:[other,'gave']};
     case 'mint':return {template:'{0} basıldı',parts:['got']};

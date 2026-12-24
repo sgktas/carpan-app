@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {api} from '../../../api';
 import type {ArcAlertRule} from '../../../arc-alerts';
@@ -11,7 +11,7 @@ import {getLocale,t} from '../../../i18n/index';
 import {amountText,shortAddress} from '../../../tx-sentence';
 import {usdcPartners} from '../../../wallet-page';
 import {useSignIn} from '../AddressTools';
-import {AddressLink,Box,Failed,Waiting,type Names} from '../entity/frame';
+import {AddressLink,Box,Failed,SourceLine,Waiting,type Names} from '../entity/frame';
 import {price,shortTime,usdc,whole} from '../entity/format';
 import {useRead,useRows} from '../entity/reads';
 import {assetsQuery} from '../entity/transfers';
@@ -42,10 +42,13 @@ export function WalletPartners({items,names}:{items:WalletTransfer[];names:Names
 
 /** Tokens other than the three above cost another read, so they wait for the reader to ask. */
 export function OtherTokens({address}:{address:string}){
-  const [asked,setAsked]=useState(false),read=useRows(asked?assetsQuery(address):null),{data,error}=read;
+  const [asked,setAsked]=useState(false),read=useRows(asked?assetsQuery(address):null),{data,error}=read,place=useRef<HTMLDivElement>(null);
+  // The pressed button is gone; the focus waits where its answer comes.
+  useEffect(()=>{if(asked)place.current?.focus();},[asked]);
   const tokens=data?.items.flatMap(row=>{const token=tokenOf(row.data.token);return token&&!KNOWN.has(token.token)?[{...token,raw:row.raw,rate:token.trusted?price(record(row.data.token).exchange_rate):null}]:[];})||[];
-  return <Box title={t('Diğer tokenlar')}>{!asked?<><p className="en-note">{t('Bu üçü dışındaki tokenlar istersen okunur.')}</p><p className="wa-do"><button type="button" className="tl-button" onClick={()=>setAsked(true)}>{t('Diğer tokenları oku')}</button></p></>
+  return <Box title={t('Diğer tokenlar')}><div className="wa-place" ref={place} tabIndex={-1}>{!asked?<><p className="en-note">{t('Bu üçü dışındaki tokenlar istersen okunur.')}</p><p className="wa-do"><button type="button" className="tl-button" onClick={()=>setAsked(true)}>{t('Diğer tokenları oku')}</button></p></>
     :!data?error?<Failed what={t('Tokenlar')} error={error} onRetry={read.retry}/>:<Waiting lines={3}/>
-    :<>{tokens.length?<ul className="wa-rules">{tokens.map(token=><li key={token.token}><span><b>{token.raw===null||token.decimals===null?'—':amountText({raw:token.raw,decimals:token.decimals,symbol:''},getLocale())} {token.symbol}</b><small>{shortAddress(token.token)}, {token.rate?t('birim fiyatı {0}',[token.rate]):t('fiyatı yok')}</small><NameWarning movement={token}/></span></li>)}</ul>:<p className="en-note">{t('Bu cüzdanda başka token yok.')}</p>}
-      {data.nextCursor&&<p className="en-note">{t('İlk {0} kayıt gösteriliyor.',[whole(data.items.length)])} <Link className="en-link" to={`${addressUrl(address)}?tab=assets`}>{t('Hepsini gör')}</Link></p>}</>}</Box>;
+    :<>{tokens.length?<ul className="wa-rules">{tokens.map(token=><li key={token.token}><span><b>{token.raw===null||token.decimals===null?'—':amountText({raw:token.raw,decimals:token.decimals,symbol:''},getLocale())} {token.symbol}</b><small>{shortAddress(token.token)}, {token.rate?t('birim fiyatı {0}',[token.rate]):t('fiyatı yok')}</small><NameWarning movement={token}/></span></li>)}</ul>:<p className="en-note">{data.nextCursor?t('Okunan ilk kayıtlarda başka token yok.'):t('Bu cüzdanda başka token yok.')}</p>}
+      {data.nextCursor&&<p className="en-note">{t('İlk {0} kayıt gösteriliyor.',[whole(data.items.length)])} <Link className="en-link" to={`${addressUrl(address)}?tab=assets`}>{t('Hepsini gör')}</Link></p>}
+      <SourceLine source={data.source} fetchedAt={data.fetchedAt} failed={!!error}/></>}</div></Box>;
 }

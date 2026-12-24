@@ -114,3 +114,23 @@ test('a balance is never written larger than it is',()=>{
   expect([usdc('0'),usdc('8000'),usdc('1999999'),usdc('1254300000')]).toEqual(['0','<0,01','1,99','1.254,30']);
   expect([btc('99'),btc('12345678')]).toEqual(['<0.000001','0.123456']);
 });
+
+// Any contract can write "Transfer(you, anyone, 1000 ABC)": a plain name proves nothing.
+test('only a known token that left shows that the wallet acted; another token alone is told with a warning',()=>{
+  const abc=(tx:number,from:string,to:string,raw=1_000)=>fake(tx,from,to,raw,'ABC');
+  const sent=walletLines([abc(1,ME,BEN)],ME,false);
+  expect(sent).toHaveLength(1);expect(sent[0]).toMatchObject({kind:'warn',warning:{type:'token',name:null},parties:[BEN]});
+  expect(lineSentence(sent[0],true).template).toBe('{0} adresine {1} gitmiş görünüyor');
+  expect(newSince(sent,{at:'2026-12-24T08:00:00.000Z',block:0},false)).toEqual({count:0,fake:1,atLeast:false});
+  expect(walletLines([abc(1,ME,ZERO)],ME,false)[0].kind).toBe('warn');expect(walletLines([abc(1,ME,ME)],ME,false)[0].kind).toBe('warn');
+  // Two unknown tokens can come from one hand: the one that left stays doubtful.
+  expect(walletLines([abc(1,ME,BEN),move(1,BEN,ME,5,POOL,'XYZ')],ME,false).map(line=>line.kind)).toEqual(['in','warn']);
+  // It came: nothing is said about what the reader did.
+  expect(walletLines([abc(1,BEN,ME)],ME,false)[0]).toMatchObject({kind:'in',warning:null});
+});
+test('an unknown token against a known one: the known side is real, the other is told as a record',()=>{
+  const abc=(tx:number,from:string,to:string)=>fake(tx,from,to,1_000,'ABC');
+  const [bought,sold]=walletLines([move(1,ME,POOL,2_000_000),abc(1,POOL,ME),abc(2,ME,POOL),move(2,POOL,ME,1)],ME,false);
+  expect(bought).toMatchObject({kind:'swap',unsure:false,warning:null});expect(lineSentence(bought,true).template).toBe('{0} verip {1} aldın');
+  expect(sold).toMatchObject({kind:'swap',unsure:true,warning:null,parties:[]});expect(lineSentence(sold,true).template).toBe('Cüzdandan {0} çıktı, {1} girdi');
+});
