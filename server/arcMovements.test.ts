@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,expect,setSystemTime,test} from 'bun:test';
 import {Database} from 'bun:sqlite';
-import {AnswerTooLarge,arcMovements,arcRpc,initArcMovements,readLimited,shapeMovements,type RpcCall} from './arcMovements';
+import {AnswerTooLarge,arcMovements,arcRpc,freeArcRpc,initArcMovements,readLimited,shapeMovements,type RpcCall} from './arcMovements';
 import sample from './fixtures/arc-live-20261222.json';
 
 const NATIVE='0xfffffffffffffffffffffffffffffffffffffffe',USDC='0x3600000000000000000000000000000000000000',TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
@@ -136,6 +136,15 @@ test('every way a node says "too many" gives it the same rest',async()=>{
       expect([round,asked]).toEqual([round,1]);
     }
   }finally{node.stop(true);if(before===undefined)delete process.env.ARC_MAINNET_RPC_URL;else process.env.ARC_MAINNET_RPC_URL=before;}
+});
+
+test('steady reading stays on the free node when the server uses another one',async()=>{
+  const before=process.env.ARC_MAINNET_RPC_URL,real=globalThis.fetch,asked:string[]=[];process.env.ARC_MAINNET_RPC_URL='https://paid.example/key';
+  globalThis.fetch=(async(url:string)=>{asked.push(url);return Response.json([{id:0,result:'0x1'}]);}) as unknown as typeof fetch;
+  try{
+    expect(await freeArcRpc([{method:'eth_blockNumber',params:[]}])).toEqual(['0x1']);await arcRpc([{method:'eth_blockNumber',params:[]}]);
+    expect(asked).toEqual(['https://rpc.mainnet.arc.io','https://paid.example/key']);
+  }finally{globalThis.fetch=real;if(before===undefined)delete process.env.ARC_MAINNET_RPC_URL;else process.env.ARC_MAINNET_RPC_URL=before;}
 });
 
 test('names of new tokens are asked a few at a time',async()=>{

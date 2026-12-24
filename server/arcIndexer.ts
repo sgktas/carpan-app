@@ -10,6 +10,8 @@ import { db } from './sqliteDb.js';
 import {streamBlockNumber} from './arcHead.js';
 import {watchedTransferLogs} from './arcWatchedLogs';
 import {safeError} from './safeLog';
+import {FREE_ARC_RPC,freeArcRpc} from './arcMovements';
+import {startRecorder,type OfferedBlock} from './arcRecorder';
 
 const ARC_MAINNET_ID = 5042;
 const ERC20_TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as Hex;
@@ -44,9 +46,15 @@ function toSafeNumber(value: bigint) {
   return number;
 }
 
+/** Whoever also wants the blocks read here. It gets them as they come; what it does with them never touches the index. */
+let onBlock:((block:OfferedBlock)=>void)|null=null;
+export function shareBlocks(listener:typeof onBlock){onBlock=listener;}
+function share(block:unknown){try{onBlock?.(block as OfferedBlock);}catch(error){console.error('[Arc Radar] A block could not be shared:',safeError(error));}}
+
 type WatchScan={addresses:Address[];transfers:Awaited<ReturnType<typeof watchedTransferLogs>>;events:Awaited<ReturnType<typeof httpClient.getLogs>>};
 export async function indexBlock(blockNumber: bigint, client = httpClient, scan?:WatchScan) {
   const block = await client.getBlock({ blockNumber, includeTransactions: true });
+  share(block);
   const blockNumberValue = toSafeNumber(blockNumber);
   const blockTimestamp = new Date(Number(block.timestamp) * 1000).toISOString();
   const transactions = block.transactions as readonly CreationTransaction[];
@@ -276,6 +284,9 @@ export async function startArcIndexer() {
 }
 
 if (import.meta.main) {
+  // Two reads a second all day long: the record stays on the free node, whatever ARC_MAINNET_RPC_URL names.
+  const free = createPublicClient({ chain: ARC_MAINNET, transport: http(FREE_ARC_RPC, { retryCount: 1 }) });
+  shareBlocks(startRecorder(db, freeArcRpc, async number => await free.getBlock({ blockNumber: BigInt(number), includeTransactions: true }) as unknown as OfferedBlock));
   void startArcIndexer().catch(error => {
     console.error('[Arc Radar] Indexer could not start:', safeError(error));
     process.exitCode = 1;

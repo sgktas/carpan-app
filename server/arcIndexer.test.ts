@@ -7,7 +7,7 @@ import { padHex } from 'viem';
 const folder = mkdtempSync(join(tmpdir(), 'carpan-indexer-audit-'));
 process.env.REFBRIDGE_DB_PATH = join(folder, 'indexer.sqlite');
 const { db } = await import('./sqliteDb');
-const { indexBlock,indexBlockRange } = await import('./arcIndexer');
+const { indexBlock,indexBlockRange,shareBlocks } = await import('./arcIndexer');
 const watched = '0x1111111111111111111111111111111111111111';
 const recipient = '0x2222222222222222222222222222222222222222';
 const token = '0x3600000000000000000000000000000000000000';
@@ -72,4 +72,11 @@ test('failed or unverifiable window logs never advance a checkpoint; a later blo
  await expect(indexBlockRange(101n,132n,partial)).rejects.toThrow('block failed');expect(db.query('SELECT last_processed_block FROM arc_indexer_state WHERE chain_id=5042').get()).toEqual({last_processed_block:104});
  await indexBlockRange(105n,132n,base);expect(db.query('SELECT last_processed_block FROM arc_indexer_state WHERE chain_id=5042').get()).toEqual({last_processed_block:132});
  await expect(indexBlockRange(133n,261n,base)).rejects.toThrow('bounded');
+});
+
+test('a listener that throws does not stop the block it was given',async()=>{
+ const got:unknown[]=[];shareBlocks(block=>{got.push(block);throw Error('record is broken');});
+ try{await indexBlock(101n,client());}finally{shareBlocks(null);}
+ expect(got).toHaveLength(1);expect(db.query('SELECT last_processed_block FROM arc_indexer_state WHERE chain_id=5042').get()).toEqual({last_processed_block:101});
+ expect(db.query('SELECT COUNT(*) AS n FROM arc_contract_deployments').get()).toEqual({n:1});
 });

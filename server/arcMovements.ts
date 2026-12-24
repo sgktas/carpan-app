@@ -6,7 +6,7 @@ import {liveIntervalMs} from './explorerBudget';
 /** Token movements of the newest Arc blocks, read from the chain in one eth_getLogs call that every viewer shares.
  * A call that the node refused comes back as an Error in its own place; a request that failed as a whole rejects. */
 export type RpcCall=(calls:{method:string;params:unknown[]}[])=>Promise<unknown[]>;
-type TokenMeta={symbol:string;decimals:number|null};
+export type TokenMeta={symbol:string;decimals:number|null};
 type Movements={movements:Record<string,TxMovement[]>;from:number;to:number};
 
 const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
@@ -44,6 +44,13 @@ export async function readLimited(response:Response,limit:number):Promise<string
   return Buffer.concat(parts).toString('utf8');
 }
 
+/** How a token stands beside an amount. A contract that gave no answer leaves it without a name or decimals. */
+export function tokenFace(token:string,known:TokenMeta|undefined):Pick<TxMovement,'symbol'|'decimals'|'trusted'>{
+  if(token===USDC)return {symbol:'USDC',decimals:18,trusted:true};
+  const symbol=(known?.symbol||'').replace(BLANK,'').trim();
+  return {symbol,decimals:known?.decimals??null,trusted:trustedToken(token,symbol)};
+}
+
 /** Groups Transfer logs by transaction, in chain order. USDC always comes out in its 18-decimal form and only once. */
 export function shapeMovements(logs:unknown[],meta:Map<string,TokenMeta>):Record<string,TxMovement[]>{
   const rows=logs.flatMap(log=>readTransfer(log)||[]).sort((a,b)=>a.index-b.index),twins=new Map<string,number>(),out:Record<string,TxMovement[]>={};
@@ -56,8 +63,8 @@ export function shapeMovements(logs:unknown[],meta:Map<string,TokenMeta>):Record
       raw=row.raw!*TWIN;const left=twins.get(key(row,raw))||0;
       if(left){twins.set(key(row,raw),left-1);continue;}
     }
-    const known=meta.get(row.token),token=usdc?USDC:row.token,symbol=usdc?'USDC':(known?.symbol||'').replace(BLANK,'').trim();
-    (out[row.hash]||=[]).push({from:row.from,to:row.to,token,symbol,decimals:usdc?18:known?.decimals??null,raw:raw===null?null:raw.toString(),nftId:row.nftId,trusted:trustedToken(token,symbol)});
+    const token=usdc?USDC:row.token;
+    (out[row.hash]||=[]).push({from:row.from,to:row.to,token,...tokenFace(token,meta.get(row.token)),raw:raw===null?null:raw.toString(),nftId:row.nftId});
   }
   return out;
 }
@@ -83,7 +90,8 @@ export function initArcMovements(db:Database):void{
   store=db;flights.clear();
 }
 
-async function tokenMeta(tokens:string[],rpc:RpcCall):Promise<Map<string,TokenMeta>>{
+/** Names already asked for; the missing ones, at most ten a call, are read from the node. */
+export async function tokenMeta(tokens:string[],rpc:RpcCall):Promise<Map<string,TokenMeta>>{
   const known=new Map<string,TokenMeta>(),missing:string[]=[];
   for(const token of tokens){
     const row=store?.query('SELECT symbol,decimals,checked_at AS checkedAt FROM arc_token_meta WHERE address=?').get(token) as (TokenMeta&{checkedAt:number})|null|undefined;
@@ -141,8 +149,9 @@ export function arcMovements(from:number,to:number,rpc:RpcCall=arcRpc):Promise<M
   return flight.value;
 }
 
-export const arcRpc:RpcCall=async calls=>{
-  const response=await fetch(process.env.ARC_MAINNET_RPC_URL||'https://rpc.mainnet.arc.io',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(TIMEOUT_MS),
+export const FREE_ARC_RPC='https://rpc.mainnet.arc.io';
+const nodeAt=(url:()=>string):RpcCall=>async calls=>{
+  const response=await fetch(url(),{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(TIMEOUT_MS),
     body:JSON.stringify(calls.map((call,id)=>({jsonrpc:'2.0',id,...call})))});
   const body=await readLimited(response,MAX_BODY);
   let parsed:unknown;try{parsed=JSON.parse(body);}catch{throw new Error(`Arc RPC answered ${response.status}.`);}
@@ -152,3 +161,6 @@ export const arcRpc:RpcCall=async calls=>{
   if(!Array.isArray(parsed)&&calls.length>1)throw new Error('Arc RPC refused the request.');
   return calls.map((_,id)=>{const row=rows.length===1&&calls.length===1?rows[0]:rows.find(item=>item?.id===id);return row&&'result' in row?row.result:new Error(String(row?.error?.message||'No answer.').slice(0,200));});
 };
+export const arcRpc=nodeAt(()=>process.env.ARC_MAINNET_RPC_URL||FREE_ARC_RPC);
+/** Always the free public node, for steady reading that must never use up a paid plan. */
+export const freeArcRpc=nodeAt(()=>FREE_ARC_RPC);
