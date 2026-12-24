@@ -13,7 +13,7 @@ export const countText=(value:number)=>value.toLocaleString(getLocale());
 export function writtenAmount(value:string):string{const [whole,part]=value.split('.');return BigInt(whole||0).toLocaleString(getLocale())+(part?(getLocale().startsWith('tr')?',':'.')+part:'');}
 
 const Line=({label,children}:{label:string;children:ReactNode})=><div role="group" aria-label={label||undefined}><span className="tf-label">{label}</span><div>{children}</div></div>;
-const Chip=({on,onPress,children}:{on:boolean;onPress():void;children:ReactNode})=><button type="button" className="tf-chip" aria-pressed={on} onClick={onPress}>{children}</button>;
+export const Chip=({on,onPress,children}:{on:boolean;onPress():void;children:ReactNode})=><button type="button" className="tf-chip" aria-pressed={on} onClick={onPress}>{children}</button>;
 
 /** An address is taken as soon as it is whole; until then the list stays as it is. */
 function AddressField({label,value,onValue}:{label:string;value:string;onValue(address:string):void}){

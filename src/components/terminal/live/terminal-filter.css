@@ -1,4 +1,3 @@
-.tm .tf-bar{display:flex;align-items:center;gap:16px;margin-left:auto}
 .tm .tl .tf-open{min-height:32px;gap:7px}
 .tm .tl .tf-open[aria-expanded=true]{border-color:var(--tm-ac);color:var(--tm-ac)}
 .tm .tl-main.has-filter{height:auto}
@@ -28,8 +27,6 @@
 .tm .tf-more{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 20px;color:var(--tm-mu);font-size:13px;font-variant-numeric:tabular-nums}
 .tm .tf-why{color:var(--tm-mu)}
 @media(max-width:760px){
-  .tm .tf-bar{flex:1 0 100%;margin:0 -6px;padding:6px 16px;border-top:1px solid var(--tm-ln)}
-  .tm .tl .tf-open{flex:1;min-height:44px}
   .tm .tf-panel{padding:0 16px 20px;border:0}
   .tm .tf-panel>[role=group]{grid-template-columns:minmax(0,1fr);padding:9px 0}
   .tm .tf-panel>[role=group]>div{gap:8px}

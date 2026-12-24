@@ -1,11 +1,11 @@
-import {useCallback,useMemo,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ListFilter,Pause,Play} from 'lucide-react';
 import {Link,useLocation} from 'react-router-dom';
 import {t,getLocale} from '../../../i18n/index';
 import {useLiveHistory} from '../../../hooks/useLiveHistory';
 import type {LiveBlock} from '../../../live-history';
 import {formatPercent} from '../../../number-format';
-import {EMPTY_FILTER,activeCount,coinOf,filterQuery} from '../../../tx-filter';
+import {EMPTY_FILTER,activeCount,coinOf,filterQuery,type Filter} from '../../../tx-filter';
 import {useSignIn} from '../AddressTools';
 import {ArcBridgeActivity} from '../../ArcBridgeActivity';
 import {DiscoveryTransfers} from '../../DiscoveryTransfers';
@@ -24,13 +24,16 @@ import {Sheet} from './Sheet';
 import {SiteLine} from './SiteLine';
 import {TokensPanel} from './TokensPanel';
 import {TransactionTable} from './TransactionTable';
+import {ViewBar} from './ViewBar';
 import {useBlockTransactions} from './useBlockTransactions';
 import {useDailyTransactions} from './useDailyTransactions';
 import {useFilter} from './useFilter';
 import {PHONE,useMedia} from './useMedia';
+import {useViews} from './useViews';
 import {useWatching} from './useWatching';
 import './terminal-live.css';
 import './terminal-filter.css';
+import './terminal-views.css';
 
 const TABS:LiveTab[]=['tx','blocks','transfers','bridge'],PHONE_TABS:LiveTab[]=['tx','blocks','contracts','transfers','tokens','bridge'];
 const ignore=()=>{};
@@ -51,7 +54,16 @@ export function TerminalLive(lists:ContractLists){
   const names=history?.names||{},hot=<MostCalled txs={live} names={names} query={query} onPick={search}/>;
   const searching=!!query.trim(),group=!block&&!searching,[panel,setPanel]=useState(false),signIn=useSignIn(),filterable=tab==='tx'&&!block;
   const filtering=useFilter({live,names,query,watched:watching.addresses,paused,shown:filterable,open:panel}),{filter,active,need,source,coverage}=filtering,filtered=filterable&&active,chosen=activeCount(filter);
+  const asked=filterQuery(filter),views=useViews(asked),current=useRef(asked),due=useRef<{query:string;focus:boolean}|null>(null),[start,setStart]=useState(0),[land,setLand]=useState(0);current.current=asked;
+  // The address changes a moment after the press. Then an open panel starts again from the filter of the view.
+  useEffect(()=>{const next=due.current;if(next?.query!==asked)return;due.current=null;setStart(count=>count+1);if(next.focus)setLand(count=>count+1);},[asked]);
   // A choice is about the whole stream, so it leaves the block that was picked.
+  const choose=(next:Filter,focus=false)=>{
+    const query=filterQuery(next);if(block)picked.pick(null);
+    if(query!==asked){due.current={query,focus};filtering.set(next);}else if(focus)setLand(count=>count+1);
+  };
+  // An answer about a view that the reader has left behind changes nothing on screen.
+  const landOn=(next:Filter,from:string)=>{if(current.current===from)choose(next,true);};
   const openPanel=()=>{if(block)picked.pick(null);setPanel(!panel||!!block);};
   const toggle=<button type="button" className="tl-toggle" aria-pressed={together} onClick={()=>setTogether(!together)}><i/>{t('Tekrarları topla')}</button>;
   const nothing=need?<div className="tl-none" role="status"><p><NeedNote need={need} onSignIn={()=>signIn(filtering.pathOf(filter))}/></p></div>
@@ -67,10 +79,12 @@ export function TerminalLive(lists:ContractLists){
       <NetworkStrip snapshot={snapshot} head={head} days={days}/>
       {history&&head!==null?<BlockRail blocks={history.blocks} txs={history.txs} head={head} selected={block?.number??null} onSelect={pick}/>:loading&&<p className="tl-none" role="status">{t('Bloklar yükleniyor…')}</p>}
       <div className="tl-core"><section className={`tl-main${panel&&filterable?' has-filter':''}`} aria-label={t('Canlı Arc ağı')}>
-        <div className="tl-bar"><LiveTabs tabs={tabs} active={tab} onChange={change}/>{tab==='tx'&&<div className="tf-bar">{!phone&&group&&toggle}
-          <button type="button" className="tl-button tf-open" aria-expanded={panel&&filterable} onClick={openPanel}><ListFilter size={15} aria-hidden="true"/>{t('Filtre')}{chosen>0&&` (${chosen})`}</button></div>}</div>
-        {panel&&filterable&&!phone&&<FilterPanel filtering={filtering}/>}
-        {filtered&&<FilterSummary filtering={filtering}/>}
+        <div className="tl-bar"><LiveTabs tabs={tabs} active={tab} onChange={change}/>{tab==='tx'&&!phone&&group&&toggle}</div>
+        {tab==='tx'&&<ViewBar views={views} everything={!active} shown={!block} land={land} onChoose={choose}>
+          <button type="button" className="tl-button tf-open" aria-expanded={panel&&filterable} onClick={openPanel}><ListFilter size={15} aria-hidden="true"/>{t('Filtre')}{chosen>0&&` (${chosen})`}</button></ViewBar>}
+        {tab==='tx'&&views.state==='failed'&&<p className="tl-note is-bad" role="alert">{t('Kendi görünümlerin şu anda alınamadı.')} <button type="button" onClick={views.retry}>{t('Yeniden dene')}</button></p>}
+        {panel&&filterable&&!phone&&<FilterPanel key={start} filtering={filtering}/>}
+        {filtered&&<FilterSummary filtering={filtering} views={views} onLand={landOn}/>}
         {filtered&&source==='screen'&&!need&&<p className="tl-note is-bad" role="alert">{t('Geçmiş kaydı şu anda okunamadı. Filtre yalnız ekrandaki {0} işleme bakıyor.',[live.length])} <button type="button" onClick={filtering.retry}>{t('Yeniden dene')}</button></p>}
         <div className="tl-scroll" role="tabpanel" id="tl-panel" tabIndex={-1} aria-labelledby={`tl-tab-${tab}`}>
           {tab==='tx'&&<>
@@ -79,7 +93,7 @@ export function TerminalLive(lists:ContractLists){
             {block&&picked.error&&<p className="tl-note is-bad" role="alert">{t('Bloğun bütün işlemleri alınamadı.')} {picked.error} <button type="button" onClick={picked.retry}>{t('Yeniden dene')}</button></p>}
             {block&&!picked.loading&&!picked.error&&rows.length>0&&rows.length<block.count&&<p className="tl-note">{t('{0} işlemden {1} tanesi yüklendi.',[block.count,rows.length])}</p>}
             {block&&!block.count&&!rows.length?<p className="tl-none">{t('Bu blok boş, içinde işlem yok. Arc işlem gelmese de blok üretir.')}</p>:filtered?<>
-              {need||!filtering.rows.length?nothing:<TransactionTable key={`f:${filterQuery(filter)}:${query.trim()}`} txs={filtering.rows} names={filtering.names} query="" grouped={group&&together} fixed={false} watching={watching} onEmpty={nothing} whole least={filter.min?coinOf(filter.token):null}/>}
+              {need||!filtering.rows.length?nothing:<TransactionTable key={`f:${asked}:${query.trim()}`} txs={filtering.rows} names={filtering.names} query="" grouped={group&&together} fixed={false} watching={watching} onEmpty={nothing} whole least={filter.min?coinOf(filter.token):null}/>}
               {filtering.more&&!need&&<div className="tf-more"><button type="button" className="tl-button" disabled={filtering.older==='loading'} onClick={filtering.readOlder}>{t('Daha eskiler')}</button><span role="status">{filtering.older==='loading'?t('Yükleniyor…'):filtering.older==='failed'?t('Daha eski işlemler alınamadı. Yeniden dene.'):t('{0} işlemden ilk {1}',[countText(filtering.matched),countText(filtering.rows.length)])}</span></div>}
             </>:rows.length>0&&<TransactionTable key={block?.number??'live'} txs={rows} names={block?picked.names:names} query={query} grouped={group&&together} fixed={!!block} watching={watching}
               onEmpty={<div className="tl-none"><p>{t('Eşleşen işlem yok. Aramayı değiştir.')}</p><button type="submit" form="sh-find" className="tl-button">{t('Bütün zincirde ara')}</button></div>}/>}
