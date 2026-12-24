@@ -88,6 +88,7 @@ export const api = {
   explorerData:(chain:string,query:import('./chain-explorer').ExplorerQuery)=>req<import('./chain-explorer').ExplorerResult>('GET',`/onchain/networks/${encodeURIComponent(chain)}/data?${new URLSearchParams(Object.entries(query).filter(([,v])=>v!==undefined) as [string,string][])}`),
   bridgeFlow:(calm=false)=>req<import('./bridge-flow').BridgeFlowSnapshot>('GET',`/onchain/bridge/live${calm?'?pace=calm':''}`),
   liveSnapshot:(chain:string)=>req<import('./chain-explorer').LiveSnapshot>('GET',`/onchain/networks/${encodeURIComponent(chain)}/live`),
+  arcTransactions:(query:string)=>req<import('./tx-filter').RecordPage>('GET',`/arc/transactions${query&&`?${query}`}`),
   blockAround:(number:number)=>req<import('./chain-explorer').BlockAround>('GET',`/onchain/networks/5042/blocks/${number}/around`),
   networkWatchlist:()=>req<import('./chain-explorer').NetworkWatch[]>('GET','/onchain/watchlist'),
   saveNetworkWatch:(chain:string,address:string,label='')=>req<import('./chain-explorer').NetworkWatch[]>('PUT',`/onchain/networks/${encodeURIComponent(chain)}/watchlist`,{address,label}),

@@ -146,6 +146,8 @@ test('blocks are walked with the arrow keys',async({page})=>{
 });
 
 const list=(page:Page)=>page.locator('.tl-txs'),toggle=(page:Page)=>page.getByRole('button',{name:'Tekrarları topla'});
+/** On a phone the switch is inside the filter. */
+const ungroupOnPhone=async(page:Page)=>{await page.getByRole('button',{name:'Filtre',exact:true}).click();await toggle(page).click();await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);};
 const search=(page:Page)=>page.getByRole('searchbox',{name:'Yüklü işlemlerde ara'});
 const at=(hash:string)=>`.tl-tx[data-hash="${hash}"]`;
 
@@ -325,7 +327,7 @@ test('the rest of a chosen block appears although the pointer is on the list',as
 });
 
 test('on a phone a touched list holds still until its button is pressed',async({page})=>{
-  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await toggle(page).dispatchEvent('click');await expect(page.locator('.tl-tx.is-group')).toHaveCount(0);
+  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await ungroupOnPhone(page);await expect(page.locator('.tl-tx.is-group')).toHaveCount(0);
   const first=await rows(page).first().getAttribute('data-hash');
   await list(page).dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await list(page).dispatchEvent('pointercancel',{pointerType:'touch',bubbles:true});await page.evaluate(()=>scrollTo(0,900));
   for(const more of [75,90]){state.head=FIRST+more;await expect(page.locator('.tl-block').first()).toHaveAttribute('data-block',String(FIRST+more));}
@@ -337,7 +339,7 @@ test('on a phone a touched list holds still until its button is pressed',async({
 });
 
 test('on a phone the list flows again after a detail was closed and the button pressed',async({page})=>{
-  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await toggle(page).dispatchEvent('click');await expect(page.locator('.tl-tx.is-group')).toHaveCount(0);
+  await page.setViewportSize({width:375,height:812});const {state}=await openLive(page,{head:FIRST+60});await ungroupOnPhone(page);await expect(page.locator('.tl-tx.is-group')).toHaveCount(0);
   // The row is opened without taking the focus, as some phones do; the window closes with the system's back gesture.
   await rows(page).first().dispatchEvent('pointerdown',{pointerType:'touch',bubbles:true});await rows(page).first().dispatchEvent('click');
   await expect(page.getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
