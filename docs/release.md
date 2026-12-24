@@ -51,6 +51,17 @@ curl -s http://127.0.0.1:4301/health
 
 Ortak ayar dosyasına `ADMIN_USER_IDS` ekle: yönetici hesapların kimlikleri (`user_<sayı>_<8 karakter>`), virgülle ayrılmış. X kimliği ya da e-posta yazılmaz. Liste boşsa, bir parça başka biçimdeyse ya da hiçbiri etkin bir hesap değilse yayın durur.
 
+### 24 saatlik işlem kaydı
+
+Terminal'deki filtre, indeksleyicinin yazdığı ayrı bir dosyadan okur: ana veritabanının yanındaki `arc-transactions.sqlite`.
+
+- **Ayar gerekmez.** Dosya ilk açılışta kendiliğinden oluşur. Başka yere koymak için `ARC_RECORD_PATH` yazılır; API ve indeksleyici aynı değeri görmelidir.
+- **Kaynak hep ücretsiz Arc düğümüdür.** `ARC_MAINNET_RPC_URL` ücretli bir adresi gösterse de kayıt onu kullanmaz.
+- **İlk gün kapsam büyür.** Kayıt geçmişi geriye doğru doldurmaz; ekranda her zaman gerçekten tutulan süre yazar.
+- **Yer:** Denemede yaklaşık 325 bin işlemlik bir gün 95 MB dolayında tuttu, geçici `-wal` dosyası buna eklenir. İlk 24 saatten sonra sunucuda ölç: `ls -lh /opt/carpan/shared/arc-transactions.sqlite*`. Diskte %15'ten az yer kalırsa kayıt durur, yer açılınca baştan başlar.
+- **Yedeğe girmez.** Silinirse yalnız filtrenin geçmişi sıfırlanır: iki servisi durdur, `arc-transactions.sqlite*` dosyalarını sil, servisleri başlat.
+- **Arıza ana indeksleyiciyi durdurmaz.** Günlükte `[Arc record]` ile başlayan satırlar kayda aittir. Son yazılan blok on dakikadan eskiyse filtre ekrandaki işlemlere bakar ve bunu söyler.
+
 ## 2. Nginx (ayrı ve elle)
 
 Yayın aracı nginx'e dokunmaz. `deploy/` altındaki nginx dosyaları değiştiğinde, yayından sonra sunucuda:

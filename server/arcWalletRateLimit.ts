@@ -31,6 +31,21 @@ export function createArcWalletReadGuard(options:Options={}){
     next();
   };
 }
+/** The reads of our own 24-hour record. They cost no credit, so they are counted apart from the paid ones. */
+export function createRecordGuard(options:Options={}){
+  const limiter=options.limiter||new AuthRequestLimiter(),clock=options.clock||Date.now;
+  const limit=options.limit||120,windowMs=options.windowMs||60000;
+  return (req:Request,res:Response,next:NextFunction)=>{
+    const path=guardedPath(req);
+    if(path===null||!['GET','HEAD'].includes(req.method)||!/^\/arc\/transactions$/i.test(path))return next();
+    res.set('X-Robots-Tag','noindex, nofollow');
+    const result=limiter.consume(`arc-record:${clientKey(req.ip||req.socket.remoteAddress)}`,limit,windowMs,clock());
+    if(result.allowed)return next();
+    res.set('Retry-After',String(result.retryAfter));
+    res.set('Cache-Control','private, no-store');
+    return res.status(429).json({error:'Çok fazla filtre isteği. Biraz bekleyip yeniden dene.',code:'record_rate_limited'});
+  };
+}
 /** Shared by the four public live reads. It has its own counter and a limit high enough for
  * several open tabs, and never refuses search engines: these pages are meant to be indexed. */
 export function createPublicLiveGuard(options:Options={}){

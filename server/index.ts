@@ -13,7 +13,8 @@ import {collectionRoutes} from './collectionRoutes';
 import {bridgeHistoryRoutes} from './bridgeHistoryRoutes';
 import {createAuthMaintenance} from './authMaintenance';
 import {createAuthRequestGuard} from './authRequestGuard';
-import {createArcWalletReadGuard,createPublicLiveGuard} from './arcWalletRateLimit';
+import {createArcWalletReadGuard,createPublicLiveGuard,createRecordGuard} from './arcWalletRateLimit';
+import {createArcRecordRoutes} from './arcRecordRoutes';
 import {safeError,apiErrorHandler,exitOnUnhandledErrors} from './safeLog';
 import {readReleaseInfo} from './releaseInfo';
 import {createProductUsage} from './productUsage';
@@ -119,6 +120,7 @@ const productUsage=createProductUsage(db,{resolveAccount:req=>{
 app.use(productUsage.middleware);
 app.use(createArcWalletReadGuard());
 app.use(createPublicLiveGuard());
+app.use(createRecordGuard());
 app.use('/admin',productUsage.router(requireAdmin as express.RequestHandler));
 const maintainAuth = createAuthMaintenance(db);
 const authRequestGuard = createAuthRequestGuard(configuredAppOrigin, maintainAuth);
@@ -716,6 +718,7 @@ app.get('/arc/wallets/:address/balances',async(req,res)=>{
   catch{res.status(503).json({error:'Bakiyeler şu anda okunamıyor. Yeniden dene.'});}
 });
 app.use('/arc/finance',createFinanceWorkspaceRoutes(db,requireAuth as express.RequestHandler));
+app.use('/arc/transactions',createArcRecordRoutes(db,{userOf:req=>{const token=readSessionCookie(req);return token?getSessionUserId(token):null;}}));
 app.use('/finance/operations',authRequestGuard,createFinanceOperationsRoutes(db,requireAuth as express.RequestHandler));
 app.use('/finance/integrations',authRequestGuard,createFinanceIntegrationsRoutes(db,requireAuth as express.RequestHandler));
 app.use('/v1/finance',createFinanceExternalApiRoutes(db));
