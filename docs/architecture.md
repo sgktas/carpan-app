@@ -17,6 +17,8 @@ flowchart LR
 
 Browser wallets retain keys. API sessions, records and proposal review are account-scoped. Finance business data are additionally company-workspace scoped. The chain proves asset movement, not invoice purpose or institutional ownership. Explorer availability, cached evidence and bounded coverage remain visible. The Turkish desktop accounting product Çarpan Muhasebe Asistanı is separate from this web platform.
 
+The Terminal's saved views are named filters. `arc_saved_views` holds at most 20 per account as a name and the filter in the spelling of its link; `/arc/views` reads, adds and deletes only the signed-in account's own rows. The four ready views are constants in `src/saved-views.ts`. Views send no notifications and spend no explorer credit. A Google profile that has saved views counts as used, so it is not linked to a wallet account automatically until they are deleted.
+
 `arc_collection_requests` stores private details/share capabilities. `/pay/:token` exposes only reference, recipient, amount, asset and network. Checkout checks current request/wallet/funds/gas, signs one ERC-20 transfer and preserves pending/unknown outcomes. It does not automatically mark a private invoice paid. The owner refreshes an inbox or enters the hash, reviews matching and exports CSV/audit.
 
 Native/system and ERC-20 USDC events can mirror one transfer. Finance keeps exact 18-decimal canonical system quantities and preserves 6-decimal ERC-20 aliases without counting a payment twice; checkout verifies its ERC-20 receipt. Gas is separate and counted once per transaction.

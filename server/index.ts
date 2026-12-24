@@ -15,6 +15,7 @@ import {createAuthMaintenance} from './authMaintenance';
 import {createAuthRequestGuard} from './authRequestGuard';
 import {createArcWalletReadGuard,createPublicLiveGuard,createRecordGuard} from './arcWalletRateLimit';
 import {createArcRecordRoutes} from './arcRecordRoutes';
+import {createSavedViewRoutes,initSavedViews} from './arcViews';
 import {safeError,apiErrorHandler,exitOnUnhandledErrors} from './safeLog';
 import {readReleaseInfo} from './releaseInfo';
 import {createProductUsage} from './productUsage';
@@ -91,6 +92,7 @@ initGoogleWalletLink(db);
 if (DEMO_MODE) seedDemo();
 initWalletTables(db);
 initWalletVisits(db);
+initSavedViews(db);
 initFinanceWorkspace(db);
 initFinanceOrganizations(db);
 initFinanceOperationsStore(db);
@@ -718,6 +720,7 @@ app.get('/arc/wallets/:address/balances',async(req,res)=>{
   catch{res.status(503).json({error:'Bakiyeler şu anda okunamıyor. Yeniden dene.'});}
 });
 app.use('/arc/finance',createFinanceWorkspaceRoutes(db,requireAuth as express.RequestHandler));
+app.use('/arc/views',requireAuth as any,createSavedViewRoutes(db));
 app.use('/arc/transactions',createArcRecordRoutes(db,{userOf:req=>{const token=readSessionCookie(req);return token?getSessionUserId(token):null;}}));
 app.use('/finance/operations',authRequestGuard,createFinanceOperationsRoutes(db,requireAuth as express.RequestHandler));
 app.use('/finance/integrations',authRequestGuard,createFinanceIntegrationsRoutes(db,requireAuth as express.RequestHandler));

@@ -2,6 +2,7 @@ import {Database} from 'bun:sqlite';
 import {test,expect,beforeEach,afterAll} from 'bun:test';
 import {privateKeyToAccount} from 'viem/accounts';
 import {initWalletVisits,recordWalletVisit} from './arcWalletPage';
+import {initSavedViews,saveView} from './arcViews';
 import {prepareGoogleWalletLink,completeGoogleWalletLink,initGoogleWalletLink} from './googleWalletLink';
 const owner=privateKeyToAccount(`0x${'11'.repeat(32)}`),other=privateKeyToAccount(`0x${'22'.repeat(32)}`);
 const session='a'.repeat(64),origin='https://carpan.app';
@@ -66,6 +67,14 @@ test('having looked at a wallet does not keep a Google profile from linking',asy
  const db=setup();try{
   initWalletVisits(db);recordWalletVisit(db,'google',owner.address,1);
   const {input}=await signed(db);expect((await completeGoogleWalletLink(db,'google',session,input,newSession(db))).userId).toBe('wallet');
+ }finally{db.close();}
+});
+test('saved views are the reader’s own work, so they are not left behind by linking',async()=>{
+ const db=setup();try{
+  initSavedViews(db);const {input}=await signed(db);saveView(db,'google','Takaslar','type=swap');
+  await expect(completeGoogleWalletLink(db,'google',session,input,newSession(db))).rejects.toThrow('has activity');
+  // The reader can clear the way: without views the profile is unused again.
+  db.run('DELETE FROM arc_saved_views');expect((await completeGoogleWalletLink(db,'google',session,(await signed(db)).input,newSession(db))).userId).toBe('wallet');
  }finally{db.close();}
 });
 test('existing source activity or consumed/assigned credits prevent automatic linking',()=>{
