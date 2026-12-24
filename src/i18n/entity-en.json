@@ -169,7 +169,6 @@
   "Bu cüzdan, işlemlerini yürütmesi için bir programa yetki vermiş (EIP-7702). Program:": "This wallet has authorised a program to run its transactions (EIP-7702). Program:",
   "Bu adreste henüz işlem yok. Kaynakta kaydı bulunmuyor.": "This address has no transactions yet. The source has no record of it.",
   "blok {0}": "block {0}",
-  "Gönderdiği işlem": "Transactions sent",
   "Token hareketi": "Token movements",
   "Son hareket": "Last movement",
   "Adresin bölümleri": "Sections of the address",

@@ -204,7 +204,9 @@ test.describe('wallet page',()=>{
   test('answers what it holds and whom it deals with, and reads nothing it does not show',async({page})=>{
     const {calls,unexpected}=await show(page,`/arc/addresses/${WALLET.toUpperCase().replace('0X','0x')}`);
     await expect(heading(page)).toHaveText('0x9159…32a1');await expect(page.locator('.en-kind')).toHaveText('Cüzdan');
-    await expect(strip(page)).toContainText('5,71833 USDC');await expect(strip(page)).toContainText('blok 37.904.935');await expect(strip(page)).toContainText('54');await expect(strip(page)).toContainText('87');
+    await expect(strip(page)).toContainText('5,71833 USDC');await expect(strip(page)).toContainText('blok 37.904.935');await expect(strip(page)).toContainText('87');
+    // The source counts what the wallet received as well, so the figure must not be called "sent".
+    await expect(strip(page)).toContainText(/İşlemler\s*54/);
     await expect(rows(page)).toHaveCount(items.length);await expect(box(page,'En çok kiminle').getByRole('link').first()).toBeVisible();await expect(page.getByRole('slider')).toBeVisible();
     expect([...new Set(kindsAsked(calls))].sort()).toEqual(['address','balanceHistory','counters']);
     expect([...new Set(pathsAsked(calls,WALLET))].sort()).toEqual([`/arc/addresses/${WALLET}/projects`,`/arc/wallets/${WALLET}`,HISTORY]);expect(unexpected).toEqual([]);
