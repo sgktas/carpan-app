@@ -1,0 +1,53 @@
+/* "My wallet". Shared parts come from the live screen (tl-) and the detail pages (en-); what is new here starts with wa-. */
+.tm .wa-top{outline-offset:-2px}
+.tm .wa-top:focus:not(:focus-visible){outline:none}
+.tm .en .wa-start{max-width:760px;padding:40px 20px 48px}
+.tm .en .wa-start>p{max-width:64ch;margin-top:8px;color:var(--tm-mu)}
+.tm .en .wa-start ul{margin-top:24px;border:1px solid var(--tm-ln);border-radius:8px}
+.tm .en .wa-start li{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px 18px;border-bottom:1px solid var(--tm-ln)}
+.tm .en .wa-start li:last-child{border-bottom:0}
+.tm .en .wa-start li>div{flex:1 1 300px;min-width:0}
+.tm .en .wa-start b{display:block;font-weight:600}
+.tm .en .wa-start li>div>span{font-size:13px;color:var(--tm-mu)}
+.tm .en .wa-form{display:flex;flex:1 1 300px;gap:8px;min-width:0}
+.tm .en .wa-form input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid var(--tm-ln);border-radius:7px;background:var(--tm-bg);color:var(--tm-ink);font:14px var(--tm-font)}
+.tm .en .wa-form input::placeholder{color:var(--tm-mu)}
+.tm .en .wa-form+.tl-bad{flex-basis:100%;font-size:13px}
+
+.tm .wa-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;min-height:52px;padding:8px 20px;border-bottom:1px solid var(--tm-ln)}
+.tm .wa-row{display:grid;grid-template-columns:18px 104px minmax(0,1fr) auto 32px;align-items:center;gap:12px;min-height:44px;padding:7px 20px;border-bottom:1px solid var(--tm-ln);font-size:13px}
+.tm .wa-row:hover{background:var(--tm-s1)}
+.tm .wa-row.is-new{box-shadow:inset 3px 0 0 var(--tm-ac)}
+.tm .wa-icon{display:grid;color:var(--tm-mu)}
+.tm .wa-row.is-warn .wa-icon{color:var(--tm-bad)}
+.tm :is(.wa-time,.wa-block){color:var(--tm-mu);white-space:nowrap}
+.tm .wa-what{min-width:0;overflow-wrap:anywhere}
+.tm .wa-what b{font-weight:600}
+.tm .wa-what small{display:block;margin-top:2px;font-size:12px;color:var(--tm-mu)}
+.tm .en .wa-what .tl-warn{margin-left:0}
+.tm .wa-cut{padding:6px 20px;border-bottom:1px solid var(--tm-ln);background:var(--tm-acbg);color:var(--tm-ac);font-size:12px;font-weight:600}
+
+.tm .wa-rules li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--tm-ln);font-size:13px}
+.tm .wa-rules li>span{min-width:0;overflow-wrap:anywhere}
+.tm .wa-rules b{font-weight:600}
+.tm .wa-rules small{display:block;font-size:12px;color:var(--tm-mu)}
+.tm .en .wa-rules .tl-warn{margin-left:0}
+.tm .en .wa-rules+.en-note{margin-top:10px}
+.tm .en .wa-do{margin-top:10px}
+
+@media(max-width:760px){
+  .tm .en .wa-start{padding:24px 16px 32px}
+  .tm .en .wa-start li{padding:14px}
+  .tm .en .wa-start li>.tl-button{width:100%}
+  .tm .en .wa-form input{height:44px;font-size:16px}
+  .tm .wa-bar{padding-inline:16px}
+  .tm .wa-row{grid-template-columns:18px auto minmax(0,1fr) 44px;gap:3px 9px;padding:9px 4px 9px 16px;align-items:start;font-size:14px}
+  .tm .wa-row .wa-icon{grid-area:1/1;margin-top:3px}
+  .tm .wa-row .wa-what{grid-area:1/2/2/4}
+  .tm .wa-row .wa-time{grid-area:2/2;font-size:12px}
+  .tm .wa-row .wa-block{grid-area:2/3;font-size:12px}
+  .tm .wa-row .en-open{grid-area:1/4/3/5;align-self:center;width:44px;height:44px}
+  .tm .wa-what .en-link{padding-block:4px}
+  .tm .wa-cut{padding-inline:16px}
+  .tm .wa-rules .en-link{padding-block:12px}
+}

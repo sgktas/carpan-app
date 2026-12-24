@@ -58,7 +58,8 @@ test('page commands match Turkish and English words; empty input lists them all'
  expect(text('watchlist')).toContain('/arc?view=following');
  expect(text('canlı')).toContain('/arc');
  expect(text('xyzxyz')).toEqual([]);
- expect(text('').length).toBe(9);
+ expect(text('').length).toBe(10);
+ expect(text('cüzdan')).toContain('/arc?view=wallet');expect(text('wallet')).toContain('/arc?view=wallet');
 });
 
 test('a verified asset ranks first and a same-symbol lookalike is flagged and pushed last on Arc',()=>{
@@ -109,12 +110,14 @@ test('empty input shows recents and every page; recents are not repeated as resu
 });
 
 test('every Terminal view maps to exactly one navigation group',()=>{
- for(const [view,group] of Object.entries({overview:'live',explorer:'explore',token:'explore',contracts:'explore',verified:'explore',flow:'explore',following:'watch',alerts:'watch',labels:'watch'}))expect(activeGroup(view)).toBe(group);
+ for(const [view,group] of Object.entries({overview:'live',explorer:'explore',token:'explore',contracts:'explore',verified:'explore',flow:'explore',wallet:'watch',following:'watch',alerts:'watch',labels:'watch'}))expect(activeGroup(view)).toBe(group);
  expect(activeGroup('finance')).toBeNull();
  expect(activeGroup(undefined)).toBe('live');
  const targets=NAV_GROUPS.flatMap(g=>g.items.map(i=>i.to));
  expect(new Set(targets).size).toBe(targets.length);
  expect(targets).toContain('/arc?view=labels');
+ // My wallet stands first in its group, but the group still opens the watchlist as before.
+ const watch=NAV_GROUPS.find(group=>group.key==='watch')!;expect(watch.items.map(item=>item.key)).toEqual(['wallet','following','alerts','labels']);expect(watch.to).toBe('/arc?view=following');expect(targets).toContain('/arc?view=wallet');
 });
 
 test('palette chains list Arc first and each has an explorer base',()=>{

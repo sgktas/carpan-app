@@ -28,7 +28,7 @@ export function AddressHead({subject,kind,title,lead,tokens,flowToken}:{subject:
   </>;
 }
 
-function NameForm({address,name,read,onSaved}:{address:string;name:string;read:Read<{label:string}>;/** `here` = the focus is still in this form, or nowhere. */onSaved(name:string,here:boolean):void}){
+export function NameForm({address,name,read,onSaved}:{address:string;name:string;read:Read<{label:string}>;/** `here` = the focus is still in this form, or nowhere. */onSaved(name:string,here:boolean):void}){
   const [value,setValue]=useState(name),[saving,setSaving]=useState(false),[error,setError]=useState('');
   // An unread name must not be overwritten by an empty field.
   const unread=!read.data;

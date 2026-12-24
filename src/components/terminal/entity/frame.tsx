@@ -13,9 +13,9 @@ import '../live/terminal-live.css';
 import './entity.css';
 
 /** The frame every detail page shares: menu, one column of facts and sections, and the page's own memory. */
-export function EntityPage({children}:{children:ReactNode}){
+export function EntityPage({children,active='explorer'}:{children:ReactNode;/** The menu item it belongs to. */active?:string}){
   const memory=usePageMemory();
-  return <PageMemory.Provider value={memory}><div className="tm"><ArcTerminalHeader active="explorer"/><main className="tl en">{children}</main></div></PageMemory.Provider>;
+  return <PageMemory.Provider value={memory}><div className="tm"><ArcTerminalHeader active={active}/><main className="tl en">{children}</main></div></PageMemory.Provider>;
 }
 
 export type Names=Record<string,string>;

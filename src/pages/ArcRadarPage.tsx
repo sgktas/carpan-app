@@ -28,6 +28,9 @@ import './arc-terminal-v3.css';
 
 const EXPLORER = 'https://explorer.arc.io';
 const ArcBridge=lazy(()=>Promise.resolve().then(()=>withPageLoading(()=>import('../components/ArcBridge').then(m=>({default:m.ArcBridge})))));
+const WalletPage=lazy(()=>Promise.resolve().then(()=>withPageLoading(()=>import('../components/terminal/wallet/WalletPage'))));
+const VIEWS=['overview','contracts','verified','wallet','following','labels','token','alerts','flow','explorer','bridge'];
+const viewOf=(params:URLSearchParams)=>{const view=params.get('view')||'';return VIEWS.includes(view)?view:'overview';};
 const PAGE_SIZE = 25;
 
 function shortAddress(address: string) {
@@ -51,7 +54,7 @@ export function ArcRadarPage() {
   const location = useLocation();
   const loginPath = `/?login=1&next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
   const [params]=useSearchParams();
-  const [view,setView]=useState(()=>['overview','contracts','verified','following','labels','token','alerts','flow','explorer','bridge'].includes(params.get('view')||'')?params.get('view')!:'overview');
+  const [view,setView]=useState(()=>viewOf(params));
   const [tab, setTab] = useState<'new' | 'verified' | 'following'>('new');
   const [status, setStatus] = useState<ArcIndexerStatus | null>(null);
   const [deployments, setDeployments] = useState<ArcDeployment[]>([]);
@@ -141,7 +144,7 @@ export function ArcRadarPage() {
 
   useEffect(() => {setFollowing([]);setFollowingLoaded(false);void loadFollowing();}, [loadFollowing]);
   useEffect(() => { if (view==='verified'||view==='overview') void loadVerified(); }, [view,loadVerified]);
-  useEffect(()=>{const next=params.get('view')||'overview';setView(['overview','contracts','verified','following','labels','token','alerts','flow','explorer','bridge'].includes(next)?next:'overview');setTab(next==='verified'?'verified':next==='following'?'following':'new');setQuery(params.get('q')||'');},[params]);
+  useEffect(()=>{const next=viewOf(params);setView(next);setTab(next==='verified'?'verified':next==='following'?'following':'new');setQuery(params.get('q')||'');},[params]);
 
   useVisiblePolling(()=>{
     void loadStatus();
@@ -206,6 +209,7 @@ export function ArcRadarPage() {
     } finally { setMoreLoading(false); }
   };
 
+  if(view==='wallet')return <Suspense fallback={<CarpanPageLoading/>}><WalletPage/></Suspense>;
   if(view==='overview')return <div className="tm"><TerminalLive deployments={deployments} verified={verified} deploymentLoading={loading} deploymentError={error} verifiedLoading={verifiedLoading} verifiedError={verifiedError} lagBlocks={status?.lagBlocks||0}/></div>;
 
   return <div className="arc-radar aw-terminal aw-terminal-v3 at-home carpan-data-workspace">

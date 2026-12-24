@@ -52,7 +52,8 @@ export const NAV_GROUPS:NavGroup[]=[
   {key:'verified',label:'Doğrulananlar',to:'/arc?view=verified',keywords:['doğrulanan','dogrulanan','verified']},
   {key:'flow',label:'Akış haritası',to:'/arc?view=flow',keywords:['akış','akis','flow']},
  ]},
- {key:'watch',label:'İzleme',to:'/arc?view=following',views:['following','alerts','labels'],items:[
+ {key:'watch',label:'İzleme',to:'/arc?view=following',views:['wallet','following','alerts','labels'],items:[
+  {key:'wallet',label:'Cüzdanım',to:'/arc?view=wallet',keywords:['cüzdan','cuzdan','wallet','bakiye','balance']},
   {key:'following',label:'Takip listem',to:'/arc?view=following',keywords:['takip','izleme','watchlist','follow']},
   {key:'alerts',label:'Alarmlar',to:'/arc?view=alerts',keywords:['alarm','alert','bildirim']},
   {key:'labels',label:'Etiketler',to:'/arc?view=labels',keywords:['etiket','label']},

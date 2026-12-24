@@ -166,6 +166,9 @@ export const api = {
   markArcAlertsRead: ()=>req<{ok:true}>('POST','/arc/alerts/read',{}),
   arcWalletHistory: (address: string, filters: import('./arc-wallet').WalletFilters, cursor = '') =>
     req<import('./arc-wallet').WalletHistory>('GET', `/arc/wallets/${encodeURIComponent(address)}/transfers?${new URLSearchParams({...filters,cursor})}`),
+  arcWalletBalances: (address: string) => req<import('./arc-wallet').WalletBalances>('GET', `/arc/wallets/${encodeURIComponent(address)}/balances`),
+  /** Tells the account's record that a list reaching `block` was seen, and brings what the visit before had seen. */
+  arcWalletVisit: (address: string, block: number | null) => req<import('./arc-wallet').WalletVisit>('POST', `/arc/wallets/${encodeURIComponent(address)}/visit`, {block}),
   arcWalletLabel: (address: string) => req<{label:string}>('GET', `/arc/wallets/${encodeURIComponent(address)}/label`),
   saveArcWalletLabel: (address: string, label: string) => req<{label:string}>('PUT', `/arc/wallets/${encodeURIComponent(address)}/label`, {label}),
   arcFollowing: () => req<import('./types').ArcFollowedContract[]>('GET', '/arc/following'),
