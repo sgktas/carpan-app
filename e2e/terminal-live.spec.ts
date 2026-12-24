@@ -220,7 +220,7 @@ test('watching without an account leads to the sign-in and back',async({page})=>
 });
 
 test('with an account the watch, the alert and the flow carry the chosen address',async({page})=>{
-  const {calls}=await openLive(page,{head:LAST,routes:{'/auth/status':MEMBER,'/arc/following':[],'POST /arc/following':{ok:true},'POST /arc/alerts':{id:'1'}}});
+  const {calls}=await openLive(page,{head:LAST,routes:{'/auth/status':MEMBER,'/arc/views':[],'/arc/following':[],'POST /arc/following':{ok:true},'POST /arc/alerts':{id:'1'}}});
   await toggle(page).click();await page.locator(at(plain.hash)).click();const detail=page.getByRole('region',{name:'İşlem ayrıntısı'});
   await detail.getByRole('button',{name:'İzle',exact:true}).click();
   await expect.poll(()=>calls.filter(call=>call.method==='POST'&&call.path.startsWith('/arc/following')).map(call=>call.body)).toEqual([{contractAddress:plain.from}]);

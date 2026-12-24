@@ -65,7 +65,7 @@ test('a guest is told what needs an account and the list stays; the link of a wa
 
 test('my wallet, my watchlist and one address',async({page})=>{
   const wallet=recorded.find(tx=>tx.ok)!.from,watched=recorded.find(tx=>tx.ok&&tx.from!==wallet)!.to!,member={...MEMBER,user:{...MEMBER.user,walletAddress:wallet,walletVerifiedAt:'2026-12-01T00:00:00.000Z'}};
-  const {asked}=await open(page,{record:recordAnswer(LAST,{watched:[watched]}),routes:{'/auth/status':member,'/arc/following':[{contractAddress:watched,unreadEvents:0,lastSeenBlock:null}]}});
+  const {asked}=await open(page,{record:recordAnswer(LAST,{watched:[watched]}),routes:{'/auth/status':member,'/arc/views':[],'/arc/following':[{contractAddress:watched,unreadEvents:0,lastSeenBlock:null}]}});
   await filterButton(page).click();await chip(page,'Kimin','Cüzdanım').click();await expect(page).toHaveURL(/\?who=me$/);await expect(said(page)).toHaveText(`${count({who:wallet})} işlem, son 24 saat`);
   // The address stays out of the link; the server is asked for it.
   expect(asked().at(-1)!.path).toContain(`who=${wallet}`);

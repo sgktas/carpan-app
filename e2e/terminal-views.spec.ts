@@ -126,6 +126,10 @@ for(const phone of [false,true])for(const language of ['tr','en'] as const)test(
   await expect(button(page,en?'Save view':'Görünümü kaydet')).toBeDisabled();await expect(sum(page)).toContainText(en?'At most 20 views are kept. Delete one to save another.':'En çok 20 görünüm saklanır. Yenisi için birini sil.');await tidy(page);
   await view(page,'W'.repeat(40)).click();await expect(chosen(page)).toBeInViewport();await tidy(page);await expect(button(page,en?'Delete view':'Görünümü sil')).toBeEnabled();
 });
+test('a link opened on a phone shows the pressed view, a ready one and one’s own',async({page})=>{
+  await open(page,{path:'/arc?type=bridge',phone:true,routes:account(full).routes});await expect(chosen(page)).toHaveText(['Köprüden gelenler']);await expect(chosen(page)).toBeInViewport({ratio:.9});
+  await page.goto('/arc?min=19');await expect(chosen(page)).toHaveText(['Görünümüm 19']);await expect(chosen(page)).toBeInViewport({ratio:.9});await tidy(page);
+});
 for(const phone of [false,true])test(`the note for a guest and a failed read are in English on a ${phone?'phone':'desktop'}`,async({page})=>{
   await open(page,{path:'/arc?type=swap',phone,view:{language:'en'}});await button(page,'Save view').click();await expect(sum(page)).toContainText('Saving a view needs an account. The link opens the same filter without one.');expect(await sum(page).innerText()).not.toMatch(turkish);await tidy(page);
   await page.unrouteAll();await open(page,{path:'/arc?type=swap',phone,routes:{...account().routes,'/arc/views':new Refusal(503,'x')},view:{language:'en'}});await expect(page.getByRole('alert').filter({hasText:'Your own views could not be read right now.'})).toBeVisible();await tidy(page);

@@ -8,11 +8,14 @@ import type {Views} from './useViews';
 export function ViewBar({views,everything,shown,land,onChoose,children}:{views:Views;/** No filter is set. */everything:boolean;/** False while one block is shown: then no view describes the list. */shown:boolean;land:number;onChoose(filter:Filter):void;children:ReactNode}){
   const box=useRef<HTMLDivElement>(null),now=shown?everything?'all':views.now?.id??null:null,own=views.all.filter(view=>!view.ready);
   const pressed=()=>box.current?.querySelector<HTMLElement>('[aria-pressed=true]');
-  // The row moves inside itself only, and only when the pressed button is out of sight.
+  // The row moves inside itself only, and only when the pressed button is out of sight. Its size is watched, because the font arrives later and a phone turns.
   useEffect(()=>{
     const row=box.current,chip=pressed();if(!row||!chip)return;
-    const outer=row.getBoundingClientRect(),inner=chip.getBoundingClientRect();
-    if(inner.left<outer.left||inner.right>outer.right)row.scrollLeft+=inner.left-outer.left-(inner.width>outer.width-60?0:30);
+    const show=()=>{
+      const outer=row.getBoundingClientRect(),inner=chip.getBoundingClientRect();
+      if(inner.left<outer.left||inner.right>outer.right)row.scrollLeft+=inner.left-outer.left-(inner.width>outer.width-60?0:30);
+    };
+    show();const sizes=new ResizeObserver(show);sizes.observe(row);sizes.observe(chip);return()=>sizes.disconnect();
   },[now]);
   useEffect(()=>{if(land)pressed()?.focus({preventScroll:true});},[land]);
   const chip=({id,name,filter}:Views['all'][number])=><Chip key={id} on={now===id} onPress={()=>onChoose(filterFrom(new URLSearchParams(filter)))}>{name}</Chip>;
