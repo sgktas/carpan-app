@@ -8,7 +8,7 @@ import {tokenFace,type TokenMeta} from './arcMovements';
 
 /** Every transaction of the last 24 hours, in a file of its own. It holds nothing that cannot be read from the chain again, so it is never backed up:
  * when it is lost or its layout changes it starts empty. The indexer writes, the API only reads. */
-export type RecordTx={hash:string;from:string;to:string|null;created:string|null;ok:boolean;selector:string|null;value:string;gasUsed:string;gasLimit:string;gasPrice:string;nonce:number;movements:TxMovement[]};
+export type RecordTx={hash:string;from:string;to:string|null;created:string|null;/** Null with what follows from it when the receipt could not be read. */ok:boolean|null;selector:string|null;value:string;gasUsed:string|null;gasLimit:string;gasPrice:string|null;nonce:number;movements:TxMovement[]|null};
 export type RecordBlock={number:number;/** Unix seconds. */at:number;txs:RecordTx[]};
 export const recordPath=(database:string)=>process.env.ARC_RECORD_PATH||path.join(path.dirname(database),'arc-transactions.sqlite');
 
@@ -28,7 +28,7 @@ const LAYOUT=`CREATE TABLE blocks(number INTEGER PRIMARY KEY,at INTEGER NOT NULL
   CREATE INDEX detail_hash ON detail(hash);
   CREATE TABLE marks(who INTEGER NOT NULL,role INTEGER NOT NULL,id INTEGER NOT NULL,PRIMARY KEY(who,role,id)) WITHOUT ROWID;
   CREATE TABLE learnt(sel TEXT PRIMARY KEY);`;
-const PARTY=0,TOKEN=1;
+const PARTY=0,TOKEN=1,/** In `ok`, beside 0 and 1. */UNKNOWN=2;
 
 const bytes=(hex:string)=>Buffer.from(hex.slice(2),'hex'),hexOf=(value:Uint8Array)=>`0x${Buffer.from(value).toString('hex')}`;
 type Row={id:number;ok:number;sel:string|null;hash:Uint8Array;sender:number;target:number|null;created:number|null;value:string;gas_used:string;gas_limit:string;gas_price:string;nonce:number;moves:string;at:number};
@@ -40,8 +40,9 @@ const readMoves=(moves:string)=>moves?moves.split(';').map(item=>{const [from,to
 type Names=(selectors:string[])=>Record<string,string>;type Faces=(token:string)=>TokenMeta|undefined;
 function liveOf(row:Row,addressOf:(id:number)=>string,methods:Record<string,string>,faces:Faces):LiveTx{
   return {hash:hexOf(row.hash),from:addressOf(row.sender),to:row.target===null?null:addressOf(row.target),created:row.created===null?null:addressOf(row.created),block:Math.floor(row.id/SPACE),position:row.id%SPACE,timestamp:new Date(row.at*1000).toISOString(),
-    ok:!!row.ok,selector:row.sel,method:row.sel&&(methods[row.sel]||row.sel),value:row.value,fee:(BigInt(row.gas_used)*BigInt(row.gas_price)).toString(),gasUsed:row.gas_used,gasLimit:row.gas_limit,gasPrice:row.gas_price,nonce:row.nonce,
-    movements:readMoves(row.moves).map(item=>{const token=addressOf(item.token),nft=item.size.startsWith('#');return {from:addressOf(item.from),to:addressOf(item.to),token,...tokenFace(token,faces(token)),raw:nft?null:item.size,nftId:nft?item.size.slice(1):null};})};
+    selector:row.sel,method:row.sel&&(methods[row.sel]||row.sel),value:row.value,gasLimit:row.gas_limit,nonce:row.nonce,
+    ...(row.ok===UNKNOWN?{ok:null,fee:null,gasUsed:null,gasPrice:null}:{ok:!!row.ok,fee:(BigInt(row.gas_used)*BigInt(row.gas_price)).toString(),gasUsed:row.gas_used,gasPrice:row.gas_price}),
+    movements:row.ok===UNKNOWN?null:readMoves(row.moves).map(item=>{const token=addressOf(item.token),nft=item.size.startsWith('#');return {from:addressOf(item.from),to:addressOf(item.to),token,...tokenFace(token,faces(token)),raw:nft?null:item.size,nftId:nft?item.size.slice(1):null};})};
 }
 /** What the filters ask of a row. */
 function columnsOf(tx:LiveTx){
@@ -81,8 +82,8 @@ export function openRecord(file:string){
     db.query('INSERT INTO blocks(number,at,starts) VALUES(?,?,?)').run(block.number,block.at,last?.number===block.number-1?0:1);
     block.txs.forEach((tx,position)=>{
       const id=block.number*SPACE+position,live:LiveTx={...tx,block:block.number,position,timestamp:null,method:tx.selector&&(methods[tx.selector]||tx.selector),fee:null},own=columnsOf(live);
-      addTx.run(id,tx.ok?1:0,own.kind,own.coins,own.told.usdc,own.told.eurc,own.told.btc,tx.selector);
-      addDetail.run(id,bytes(tx.hash),idOf(tx.from),tx.to&&idOf(tx.to),tx.created&&idOf(tx.created),tx.value,tx.gasUsed,tx.gasLimit,tx.gasPrice,tx.nonce,packMoves(tx.movements,idOf));
+      addTx.run(id,tx.ok===null?UNKNOWN:tx.ok?1:0,own.kind,own.coins,own.told.usdc,own.told.eurc,own.told.btc,tx.selector);
+      addDetail.run(id,bytes(tx.hash),idOf(tx.from),tx.to&&idOf(tx.to),tx.created&&idOf(tx.created),tx.value,tx.gasUsed||'',tx.gasLimit,tx.gasPrice||'',tx.nonce,packMoves(tx.movements||[],idOf));
       for(const address of own.parties)addMark.run(idOf(address),PARTY,id);
       for(const token of own.tokens)addMark.run(idOf(token),TOKEN,id);
     });

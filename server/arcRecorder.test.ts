@@ -7,7 +7,7 @@ import {padHex} from 'viem';
 import {AnswerTooLarge,type RpcCall} from './arcMovements';
 import {openRecord,openRecordReader,type RecordStore} from './arcRecord';
 import {createRecorder,startRecorder,type OfferedBlock} from './arcRecorder';
-import {EMPTY_FILTER} from '../src/tx-filter';
+import {EMPTY_FILTER,type Filter} from '../src/tx-filter';
 
 const folder=mkdtempSync(join(tmpdir(),'carpan-recorder-')),closing:{close():void}[]=[];let files=0;
 afterAll(()=>{for(const item of closing)item.close();rmSync(folder,{recursive:true,force:true});});
@@ -29,7 +29,7 @@ function setup({single,answer,store,free,readBlock}:Setup={}){
   };
   const recorder=createRecorder({store:own,rpc,readBlock:readBlock||(async number=>{const found=chain.get(number);if(!found)throw Error('unknown block');return found;}),methods:()=>({}),clock:()=>now,free:free||(()=>0.7),sleep:async ms=>{slept.push(ms);now+=ms;},timeoutMs:30,log:text=>{errors.push(text);}});
   const make=(number:number,count=1,at?:number)=>{const made=block(number,count,at);chain.set(number,made);return made;};
-  const page=()=>reader!.page({filter:EMPTY_FILTER,who:null,before:null,methods:()=>({})});
+  const page=(filter:Partial<Filter>={})=>reader!.page({filter:{...EMPTY_FILTER,...filter},who:null,before:null,methods:()=>({})});
   return {recorder,make,asked,singles,errors,slept,page,store:own,advance:(ms:number)=>{now+=ms;}};
 }
 
@@ -69,10 +69,18 @@ test('a block too large for one answer is read receipt by receipt, and what was 
   expect(await page()).toMatchObject({total:5,coverage:{from:10,to:12}});
 });
 
-test('a single receipt that is too large costs its block at once, not half an hour',async()=>{
-  const {recorder,make,asked,slept,errors,page}=setup({answer:number=>{if(number===11)throw new AnswerTooLarge();return undefined;},single:()=>{throw new AnswerTooLarge();}});
-  recorder.offer(make(10));recorder.offer(make(11));recorder.offer(make(12));await recorder.idle();
-  expect(asked).toEqual([10,11,12]);expect(slept.filter(ms=>ms>=500)).toEqual([]);expect(errors.join()).toContain('Block 11 could not be read');expect(await page()).toMatchObject({total:1,coverage:{from:12,to:12}});
+test('a single receipt that is too large leaves its own result unknown, and nothing else is lost',async()=>{
+  let own!:OfferedBlock;const {recorder,make,slept,page}=setup({answer:number=>{if(number===11)throw new AnswerTooLarge();return undefined;},single:wanted=>{if(wanted===own.transactions[1].hash)throw new AnswerTooLarge();return receiptsOf(own).find(row=>row.transactionHash===wanted);}});
+  recorder.offer(make(10));own=make(11,3);recorder.offer(own);recorder.offer(make(12));await recorder.idle();
+  const got=(await page())!;expect(got).toMatchObject({total:5,matched:5,coverage:{from:10,to:12}});expect(slept.filter(ms=>ms>=500)).toEqual([]);
+  expect(got.items[2]).toMatchObject({hash:own.transactions[1].hash,from:A,to:B,ok:null,fee:null,gasUsed:null,gasPrice:null,movements:null,value:'5'});
+  expect((await page({result:'ok'}))!.matched).toBe(4);expect((await page({result:'failed'}))!.matched).toBe(0);
+});
+
+test('reading one by one ends after ten minutes too',async()=>{
+  const all=setup({answer:number=>{if(number===11)throw new AnswerTooLarge();return undefined;},single:wanted=>{all.advance(240_000);return receiptsOf(own).find(row=>row.transactionHash===wanted);}}),own=all.make(11,9);
+  all.recorder.offer(all.make(10));all.recorder.offer(own);all.recorder.offer(all.make(12));await all.recorder.idle();
+  expect(all.singles.length).toBeLessThan(6);expect(await all.page()).toMatchObject({total:1,coverage:{from:12,to:12}});
 });
 
 test('a node that never answers does not hold the recorder for good',async()=>{

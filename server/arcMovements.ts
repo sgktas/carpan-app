@@ -9,7 +9,7 @@ export type RpcCall=(calls:{method:string;params:unknown[]}[])=>Promise<unknown[
 export type TokenMeta={symbol:string;decimals:number|null};
 type Movements={movements:Record<string,TxMovement[]>;from:number;to:number};
 
-const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+export const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 /** Arc writes a native USDC movement with 18 decimals under this address, and its 6-decimal ERC-20 twin under USDC. */
 const NATIVE='0xfffffffffffffffffffffffffffffffffffffffe',USDC='0x3600000000000000000000000000000000000000',TWIN=10n**12n;
 const MAX_BLOCKS=120,SMALL_RANGE=10,SMALL_CALLS=5,MAX_NEW_TOKENS=10,RECHECK_MS=7*86400000,TIMEOUT_MS=8000,MAX_BODY=8_000_000;

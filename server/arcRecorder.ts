@@ -3,7 +3,7 @@ import {statfsSync} from 'node:fs';
 import path from 'node:path';
 import type {TxMovement} from '../src/chain-explorer';
 import {initMethodNames} from './arcMethodNames';
-import {AnswerTooLarge,shapeMovements,type RpcCall} from './arcMovements';
+import {AnswerTooLarge,TRANSFER,shapeMovements,type RpcCall} from './arcMovements';
 import {openRecord,recordPath,type RecordBlock,type RecordStore,type RecordTx} from './arcRecord';
 import {safeError} from './safeLog';
 
@@ -24,15 +24,24 @@ function trimmed(block:OfferedBlock):Waiting{
   // Only the first bytes of the input are kept, so a long queue stays small.
   return {number:Number(block.number),hash:block.hash.toLowerCase(),at:Number(block.timestamp),txs:block.transactions.map(tx=>({hash:tx.hash.toLowerCase(),from:tx.from.toLowerCase(),to:tx.to?.toLowerCase()||null,input:tx.input.slice(0,10).toLowerCase(),value:tx.value.toString(),gas:tx.gas.toString(),nonce:Number(tx.nonce)}))};
 }
+type Receipt={transactionHash?:unknown;blockHash?:unknown;status?:unknown;gasUsed?:unknown;effectiveGasPrice?:unknown;contractAddress?:unknown;logs?:unknown};
+/** Stands for a receipt that fits in no answer: the transaction is kept, its result is not known. */
+const UNREAD:Receipt={};
+/** Only what the record needs, so the receipts of one large block do not pile up in memory. */
+const slim=(given:unknown):Receipt=>{
+  const {transactionHash,blockHash,status,gasUsed,effectiveGasPrice,contractAddress,logs}=(given||{}) as Receipt;if(!Array.isArray(logs))throw new Unusable('receipt');
+  return {transactionHash,blockHash,status,gasUsed,effectiveGasPrice,contractAddress,logs:logs.filter(log=>String(log?.topics?.[0]).toLowerCase()===TRANSFER).map(({address,topics,data,logIndex,removed})=>({address,topics,data,logIndex,removed,transactionHash}))};
+};
 function joined(block:Waiting,answer:unknown):RecordBlock{
   if(answer instanceof Error)throw answer;
   if(!Array.isArray(answer)||answer.length!==block.txs.length)throw new Unusable('receipts');
-  const rows=answer as {transactionHash?:unknown;blockHash?:unknown;status?:unknown;gasUsed?:unknown;effectiveGasPrice?:unknown;contractAddress?:unknown;logs?:unknown}[];
+  const rows=answer as Receipt[];
   const same=(value:unknown,wanted:string)=>typeof value==='string'&&value.toLowerCase()===wanted;
-  rows.forEach((row,i)=>{if(!row||!same(row.transactionHash,block.txs[i].hash)||!same(row.blockHash,block.hash)||(row.status!=='0x1'&&row.status!=='0x0')||!Array.isArray(row.logs))throw new Unusable('receipt');});
-  const moved:Record<string,TxMovement[]>=shapeMovements(rows.flatMap(row=>row.logs as unknown[]),new Map());
+  rows.forEach((row,i)=>{if(row===UNREAD)return;if(!row||!same(row.transactionHash,block.txs[i].hash)||!same(row.blockHash,block.hash)||(row.status!=='0x1'&&row.status!=='0x0')||!Array.isArray(row.logs))throw new Unusable('receipt');});
+  const moved:Record<string,TxMovement[]>=shapeMovements(rows.flatMap(row=>(row.logs||[]) as unknown[]),new Map());
   return {number:block.number,at:block.at,txs:block.txs.map((tx,i):RecordTx=>{
-    const row=rows[i],ok=row.status==='0x1',made=ok&&!tx.to&&typeof row.contractAddress==='string'&&/^0x[0-9a-f]{40}$/i.test(row.contractAddress)?row.contractAddress.toLowerCase():null;
+    const row=rows[i];if(row===UNREAD)return {hash:tx.hash,from:tx.from,to:tx.to,created:null,ok:null,selector:tx.to&&/^0x[0-9a-f]{8}$/.test(tx.input)?tx.input:null,value:tx.value,gasUsed:null,gasLimit:tx.gas,gasPrice:null,nonce:tx.nonce,movements:null};
+    const ok=row.status==='0x1',made=ok&&!tx.to&&typeof row.contractAddress==='string'&&/^0x[0-9a-f]{40}$/i.test(row.contractAddress)?row.contractAddress.toLowerCase():null;
     // Without a target the input is the code of a new contract, not a call.
     return {hash:tx.hash,from:tx.from,to:tx.to,created:made,ok,selector:tx.to&&/^0x[0-9a-f]{8}$/.test(tx.input)?tx.input:null,value:tx.value,gasUsed:amount(row.gasUsed),gasLimit:tx.gas,gasPrice:amount(row.effectiveGasPrice),nonce:tx.nonce,movements:moved[tx.hash]||[]};
   })};
@@ -60,13 +69,18 @@ export function createRecorder({store,rpc,readBlock,methods,free,clock=Date.now,
   const run=async()=>{
     cursor??=store.newest()?.number??null;
     for(let number=next();number!==null;number=next()){
-      const started=clock(),read:unknown[]=[];let wait=FIRST_WAIT,done=false,large=false;
+      const started=clock(),read:Receipt[]=[];let wait=FIRST_WAIT,done=false,large=false;
       const ask=async(method:string,param:string)=>(await inTime(rpc([{method,params:[param]}])))[0];
       /** Anyone can pay for a block whose receipts do not fit in one answer. Those are read one by one, going on where a refusal stopped. */
       const receiptsOf=async(block:Waiting):Promise<unknown>=>{
         if(!block.txs.length)return [];
         if(!large)try{return await ask('eth_getBlockReceipts',`0x${block.number.toString(16)}`);}catch(error){if(!(error instanceof AnswerTooLarge))throw error;large=true;}
-        while(read.length<block.txs.length){const one=await ask('eth_getTransactionReceipt',block.txs[read.length].hash);if(one instanceof Error)throw one;if(!one)throw new Unusable('receipt');read.push(one);}
+        const from=clock();
+        while(read.length<block.txs.length){
+          if(clock()-from>GIVE_UP_MS)throw new Unusable('time');
+          let one:unknown;try{one=await ask('eth_getTransactionReceipt',block.txs[read.length].hash);}catch(error){if(!(error instanceof AnswerTooLarge))throw error;read.push(UNREAD);continue;}
+          if(one instanceof Error)throw one;read.push(slim(one));wait=FIRST_WAIT;
+        }
         return read;
       };
       while(!done){
@@ -75,9 +89,9 @@ export function createRecorder({store,rpc,readBlock,methods,free,clock=Date.now,
           const block=queue.get(number)||trimmed(await inTime(readBlock(number)));
           store.add(joined(block,await receiptsOf(block)),methods());store.prune();done=true;
         }catch(error){
-          // A node that is down is waited for; an answer that stays wrong is not, and one that can never fit even less. The missing block ends the run.
-          const never=error instanceof AnswerTooLarge;if(!never)say(`Block ${number} is tried again`,error);if(error instanceof Unusable)read.length=0;
-          if(never||error instanceof Unusable&&clock()-started>GIVE_UP_MS){said=-Infinity;say(`Block ${number} could not be read and is left out.`);done=true;}
+          say(`Block ${number} is tried again`,error);if(error instanceof Unusable)read.length=0;
+          // A node that is down is waited for; an answer that stays wrong is not. The missing block ends the run.
+          if(error instanceof Unusable&&clock()-started>GIVE_UP_MS){said=-Infinity;say(`Block ${number} could not be read and is left out.`);done=true;}
           else{await sleep(wait);wait=Math.min(LONGEST_WAIT,wait*2);const newest=[...queue.keys()].at(-1);if(newest!==undefined&&newest-number>MOST_BEHIND){cursor=number-1;break;}}
         }
       }
