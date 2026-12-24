@@ -307,6 +307,13 @@ test.describe('wallet page',()=>{
     const change=page.getByRole('button',{name:'Adını değiştir'});await change.click();await field.fill('Kasa 2026');await again();await expect(field).toHaveValue('Kasa 2026');await change.click();
     label='Hazine';await again();await expect(heading(page)).toContainText('Hazine');
   });
+  test('a name that was saved is not called unread because an earlier refresh failed',async({page})=>{
+    let down=false;await show(page,PATH,{routes:{'/auth/status':MEMBER,[`/arc/wallets/${WALLET}/label`]:()=>down?new Refusal(503,'x'):{label:'Kasa'},[`PUT /arc/wallets/${WALLET}/label`]:(call:Call)=>({label:(call.body as {label:string}).label})}});
+    const field=page.getByLabel('Bu adrese vereceğin isim'),change=page.getByRole('button',{name:'Adını değiştir'});await expect(heading(page)).toContainText('Kasa');
+    down=true;const answer=page.waitForResponse(response=>response.url().endsWith('/label'));await page.getByRole('button',{name:'Yenile'}).click();await answer;
+    await change.click();await field.fill('Hazine');await page.getByRole('button',{name:'Kaydet',exact:true}).click();await expect(heading(page)).toContainText('Hazine');
+    await change.click();await expect(field).toHaveValue('Hazine');await expect(field).toBeEnabled();await expect(page.locator('form.tl-alert').getByRole('alert')).toHaveCount(0);
+  });
   test('a shared reading of a few minutes is not an outage, and a real one is',async({page})=>{
     let answer=history({stale:true,source:'Blockscout PRO'});await show(page,PATH,{routes:{[HISTORY]:()=>answer}});
     await expect(page.locator('#en-panel .en-source')).toContainText('Kaynak: Blockscout PRO');
@@ -555,6 +562,15 @@ test.describe('token page',()=>{
     await show(page,PATH,{kinds:{...tokenKinds,holders:{...holders,source:'Blockscout PRO · kayıtlı veri (kaynak hatası)'}}});await expect(boxOf(page,/Arc’taki arzın/)).toBeVisible();await expect(page.locator('.tl-note')).toContainText('Sahiplerin arzdaki payı: kaynak yanıt vermiyor');
     // Without the supply no share is drawn, so there is nothing to be old.
     await page.unrouteAll();await show(page,PATH,{kinds:{...other({total_supply:null}),holders:{...holders,source:'Blockscout PRO · kayıtlı veri (kaynak hatası)'}}});await expect(rowsOf(page).first()).toBeVisible();await expect(page.locator('.tl-note')).toHaveCount(0);
+  });
+  test('asking again after older rows were added reads the list again, and until then it stays old',async({page})=>{
+    let down=false,asked=0;const part=(from:number,to:number|undefined,nextCursor:string|null)=>({...holders,items:holders.items.slice(from,to),nextCursor});
+    await show(page,`${PATH}?tab=holders`,{kinds:{...tokenKinds,holders:(call:Call)=>{if(call.path.includes('cursor=c'))return part(3,undefined,null);asked++;return down?new Refusal(429,'x'):part(0,3,'c');}}});
+    const note=page.locator('.tl-note').filter({hasText:'Sahiplerin arzdaki payı'}),again=note.getByRole('button',{name:'Yeniden dene'});await expect(rowsOf(page)).toHaveCount(3);
+    down=true;await page.getByRole('button',{name:'Yenile'}).click();await expect(note).toContainText('yenilenemedi');
+    await page.getByRole('button',{name:'Daha eskiler'}).click();await expect(rowsOf(page)).toHaveCount(holders.items.length);await expect(note).toContainText('yenilenemedi');expect(asked).toBe(2);
+    await again.click();await expect.poll(()=>asked).toBe(3);await expect(again).toBeEnabled();await expect(note).toContainText('yenilenemedi');
+    down=false;await again.click();await expect(note).toHaveCount(0);expect(asked).toBe(4);
   });
   test('the list that opens first on a token page marks what is new',async({page})=>{
     const list=recorded.token.transfers.items;await show(page,PATH,{routes:{'/auth/status':MEMBER,'/arc/following':followed(TOKEN,{unreadEvents:1,lastSeenBlock:list[1].block,latestActivityBlock:list[0].block})}});

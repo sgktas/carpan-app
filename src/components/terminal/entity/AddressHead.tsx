@@ -40,7 +40,7 @@ function NameForm({address,name,read,onSaved}:{address:string;name:string;read:R
   return <form className="tl-alert" onSubmit={save}>
     <label>{t('Bu adrese vereceğin isim')}<input className="is-long" maxLength={60} value={value} disabled={unread} onChange={event=>setValue(event.target.value)}/></label>
     <button type="submit" className="tl-button is-main" disabled={saving||unread}>{saving?t('Kaydediliyor…'):t('Kaydet')}</button>
-    {(error||read.error)&&<p role="alert" className="tl-bad">{error||t('Verdiğin ad şu anda okunamadı.')}</p>}
+    {(error||unread&&read.error)&&<p role="alert" className="tl-bad">{error||t('Verdiğin ad şu anda okunamadı.')}</p>}
     <p>{t('Verdiğin ad yalnız senin hesabında görünür. Kaldırmak için alanı boş bırakıp kaydet.')}</p>
   </form>;
 }

@@ -18,7 +18,7 @@ export const trustedToken=(token:string,symbol:string)=>KNOWN.has(token)||!symbo
 /** After accents are taken off: plain letters, digits, ordinary separators and East Asian writing. Anything else could stand in for a letter. */
 const READABLE=/^[a-z0-9ı\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー!-/:-@[-`{-~]$/u;
 /** "DevRContract", "MevRC1", "Dev RC": the one place where a v is a v although it would spell EURC. Any wider exception let copies such as "WVSD Coin" through, and hiding an honest name costs little. */
-const realV=(name:string)=>name.replace(/(?<=\p{L})ev(?=[ _-]?RC)/gu,'ew');
+const realV=(name:string)=>name.replace(/(\p{L})ev(?=[ _-]?RC)/gu,'$1ew');
 /** A long name is left out when a known name is anywhere in it, when its letters mix scripts, or when it is too long to be one. */
 export function trustedName(token:string,name:string):boolean{
   if(KNOWN.has(token))return true;

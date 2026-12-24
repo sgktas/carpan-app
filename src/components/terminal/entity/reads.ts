@@ -30,7 +30,8 @@ function useKept<T>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):v
     entry.value.then(data=>{if(alive)setHeld({key,data:(kept.get(key)?.data??data) as T,error:null,loading:false});},error=>{if(alive)setHeld(old=>({key,data:old?.key===key?old.data:null,error:asApiError(error),loading:false}));});
     return()=>{alive=false;};
   },[key,kept,round,again]);
-  const retry=useCallback(()=>setAgain(count=>count+1),[]);
+  // Rows added below an old list are kept as an answer; asking again must not take them for a new one.
+  const retry=useCallback(()=>{if(key)kept.delete(key);setAgain(count=>count+1);},[key,kept]);
   const put=useCallback((data:T)=>{if(!key)return;kept.set(key,{value:Promise.resolve(data),data});setHeld(old=>old?.key===key?{...old,data}:old);},[key,kept]);
   const known=held?.key===key?held:null,saved=key?kept.get(key)?.data as T|undefined:undefined;
   return {data:known?.data??saved??null,error:known?.error??null,loading:known?known.loading:!!key&&saved===undefined,retry,put};
@@ -62,7 +63,7 @@ export function usePages<P extends Page>(key:string|null,load:(cursor:string)=>P
     // The reader may be at another filter by now; the rows still belong to this one.
     load(data.nextCursor).then(next=>{if((shown.current.key===key?shown.current.data:kept.get(key)?.data)===data)put(joinPages(data,next));end(null);},error=>end(asApiError(error)));
   };
-  return {...read,busy:!!mine?.busy,moreError:mine?.error??null,expired:mine?.error?.status===400,more,restart:()=>{if(key)kept.delete(key);setStep({key,round,busy:false,error:null});retry();}};
+  return {...read,busy:!!mine?.busy,moreError:mine?.error??null,expired:mine?.error?.status===400,more,restart:()=>{setStep({key,round,busy:false,error:null});retry();}};
 }
 export const useRows=(query:ExplorerQuery|null):Pages<ExplorerResult>=>usePages(query?JSON.stringify(query):null,cursor=>api.explorerData('5042',{...query!,...(cursor?{cursor}:{})}));
 

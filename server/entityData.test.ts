@@ -1,4 +1,5 @@
 import {expect,test} from 'bun:test';
+import {readdirSync,readFileSync} from 'node:fs';
 import fixture from '../e2e/fixtures/entity.json';
 import type {ExplorerRow} from '../src/chain-explorer';
 import type {WalletTransfer} from '../src/arc-wallet';
@@ -153,4 +154,9 @@ test('a digit or a letter that passes for another one does not hide a borrowed n
 test('a very small price is not zero',()=>{
   expect(['0.00000042','0.0000001','0.0000015','0.000123456','0.99979','46755.123'].map(price)).toEqual(['$0.00000042','$0.0000001','$0.0000015','$0.0001235','$0.99979','$46,755.12']);
   expect([price('0'),price(null),price('x')]).toEqual([null,null,null]);
+});
+test('no rule looks behind a letter: Safari before 16.4 cannot read that, and the page would not open',()=>{
+  const folder=new URL('../src/',import.meta.url),files=(readdirSync(folder,{recursive:true}) as string[]).filter(name=>/\.tsx?$/.test(name));
+  expect(files.length).toBeGreaterThan(100);
+  expect(files.filter(name=>/\(\?<[=!]/.test(readFileSync(new URL(name.replaceAll('\\','/'),folder),'utf8')))).toEqual([]);
 });
