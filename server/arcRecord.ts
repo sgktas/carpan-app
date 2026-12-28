@@ -221,5 +221,21 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
         coverage:{from:covered.from,to:covered.to,fromAt:new Date(covered.fromAt*1000).toISOString(),toAt:new Date(covered.toAt*1000).toISOString()}};
     })();
   };
-  return {page,close:()=>{closed=true;db.close();}};
+  /** How many transactions were sent straight to each address between two moments, the second one left out. A whole day is read in short stretches. */
+  const targets=async(fromAt:number,toAt:number):Promise<Map<string,number>>=>{
+    const span=db.query('SELECT MIN(number) AS low,MAX(number) AS high FROM blocks WHERE at>=? AND at<?').get(fromAt,toAt) as {low:number|null;high:number|null},counts=new Map<number,number>(),found=new Map<string,number>();
+    if(span.low===null||span.high===null)return found;
+    const count=db.query('SELECT target,COUNT(*) AS n FROM detail WHERE id>=? AND id<? AND target IS NOT NULL GROUP BY target');
+    for(let low=span.low;low<=span.high;low+=stretch){
+      if(closed)throw new Error('The record was closed.');
+      for(const {target,n} of count.all(low*SPACE,Math.min(low+stretch,span.high+1)*SPACE) as {target:number;n:number}[])counts.set(target,(counts.get(target)||0)+n);
+      await breathe();
+    }
+    if(closed)throw new Error('The record was closed.');
+    // An address may have been forgotten since its rows were counted.
+    const one=db.query('SELECT address FROM who WHERE id=?');
+    for(const [target,n] of counts){const row=one.get(target) as {address:Uint8Array}|null;if(row)found.set(hexOf(row.address),n);}
+    return found;
+  };
+  return {page,targets,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
 }
