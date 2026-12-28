@@ -237,5 +237,12 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
     for(const [target,n] of counts){const row=one.get(target) as {address:Uint8Array}|null;if(row)found.set(hexOf(row.address),n);}
     return found;
   };
-  return {page,targets,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
+  /** The transactions of the last seconds before the newest block, oldest first. */
+  const recent=(seconds:number,methods:Names):LiveTx[]=>db.transaction(()=>{
+    const span=db.query('SELECT MIN(number) AS low,MAX(number) AS high FROM blocks WHERE at>(SELECT at FROM blocks ORDER BY number DESC LIMIT 1)-?').get(seconds) as {low:number|null;high:number|null};
+    if(span.low===null||span.high===null)return [];
+    const rows=db.query(`${ROW} WHERE t.id>=? AND t.id<? ORDER BY t.id`).all(span.low*SPACE,(span.high+1)*SPACE) as Row[],addressOf=addressBook(db),known=methods(rows.flatMap(row=>row.sel||[]));
+    return rows.map(row=>liveOf(row,addressOf,known,()=>undefined));
+  })();
+  return {page,targets,recent,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
 }
