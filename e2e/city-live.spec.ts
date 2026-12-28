@@ -93,7 +93,7 @@ for(const language of ['tr','en'] as const)test(`390 px: no sideways scroll, not
     expect(seen.wide).toBeLessThanOrEqual(390);expect(seen.header.bottom).toBeLessThan(seen.caption.top);expect(seen.caption.bottom).toBeLessThanOrEqual(seen.aside.top);expect(seen.aside.bottom).toBeLessThanOrEqual(844);for(const item of [seen.caption,seen.aside,seen.header]){expect(item.left).toBeGreaterThanOrEqual(0);expect(item.right).toBeLessThanOrEqual(390);}
     // The middle of every word in the caption is really on top.
     expect(await page.evaluate(()=>[...document.querySelectorAll('#acts>*')].every(item=>{const r=item.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return item.contains(top);}))).toBe(true);};
-  await check();await page.locator('#all').click();await page.locator('#buildings button').filter({hasText:'ERC-4337 EntryPoint'}).click();await expect(page.locator('#acts>*')).toHaveCount(3);await check();
+  await check();await page.locator('#all').click();await page.locator('#buildings button').filter({hasText:'ERC-4337 EntryPoint'}).click();await expect(page.locator('#acts>*')).toHaveCount(4);await check();
 });
 
 test('a building can be shared as a picture, and the page credits its models',async({page})=>{
