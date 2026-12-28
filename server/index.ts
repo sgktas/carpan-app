@@ -15,6 +15,7 @@ import {createAuthMaintenance} from './authMaintenance';
 import {createAuthRequestGuard} from './authRequestGuard';
 import {createArcWalletReadGuard,createPublicLiveGuard,createRecordGuard} from './arcWalletRateLimit';
 import {createArcRecordRoutes} from './arcRecordRoutes';
+import {createCityRoutes} from './cityRoutes';
 import {createSavedViewRoutes,initSavedViews} from './arcViews';
 import {safeError,apiErrorHandler,exitOnUnhandledErrors} from './safeLog';
 import {readReleaseInfo} from './releaseInfo';
@@ -721,6 +722,8 @@ app.get('/arc/wallets/:address/balances',async(req,res)=>{
 });
 app.use('/arc/finance',createFinanceWorkspaceRoutes(db,requireAuth as express.RequestHandler));
 app.use('/arc/views',requireAuth as any,createSavedViewRoutes(db));
+const city=createCityRoutes(db);
+app.use('/arc/city',city.router);
 app.use('/arc/transactions',createArcRecordRoutes(db,{userOf:req=>{const token=readSessionCookie(req);return token?getSessionUserId(token):null;}}));
 app.use('/finance/operations',authRequestGuard,createFinanceOperationsRoutes(db,requireAuth as express.RequestHandler));
 app.use('/finance/integrations',authRequestGuard,createFinanceIntegrationsRoutes(db,requireAuth as express.RequestHandler));
@@ -1762,6 +1765,8 @@ if (import.meta.main) {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('Invalid API PORT');
   setInterval(()=>productUsage.prune(),60*60*1000).unref();
   startAlertWorker(db);
+  // The record holds only 24 hours, so yesterday is counted soon after midnight, whether anybody watches or not.
+  void city.refresh();setInterval(()=>{void city.refresh();},60_000).unref();
   if(!DEMO_MODE)startEcosystemUpdateWorker(db);
   if(!DEMO_MODE&&FINANCE_API_ENABLED){
     // One bounded worker per process; persistent leases survive a service restart.

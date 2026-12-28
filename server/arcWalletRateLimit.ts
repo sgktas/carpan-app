@@ -5,8 +5,8 @@ const paidResearchRoute=/^\/(?:arc\/(?:wallets\/0x[0-9a-f]{40}(?:\/(?:research|t
 // The neighbours of a block and the balances of the wallet page come from the node and cost no credit, so they do not use up the paid reads.
 const nodeRoute=/\/(?:around|balances)$/i;
 // Keyless reads behind the live screens. [\s\S] also covers an escaped slash inside the network ID.
-const publicLiveRoute=/^\/(?:onchain\/(?:networks\/[\s\S]+\/live|bridge\/live)|arc\/deployments|ecosystem)$/i;
-const crawler=/\b(?:ahrefsbot|gptbot|googlebot|bingbot|petalbot|bytespider|semrushbot|claudebot|claude-web|ccbot|anthropic-ai|facebookexternalhit|meta-externalagent|amazonbot|applebot|yandexbot|duckduckbot|dotbot|mj12bot|sogou|baiduspider)\b|(?:bot\b|crawler|spider)/i;
+const publicLiveRoute=/^\/(?:onchain\/(?:networks\/[\s\S]+\/live|bridge\/live)|arc\/(?:deployments|city)|ecosystem)$/i;
+export const crawler=/\b(?:ahrefsbot|gptbot|googlebot|bingbot|petalbot|bytespider|semrushbot|claudebot|claude-web|ccbot|anthropic-ai|facebookexternalhit|meta-externalagent|amazonbot|applebot|yandexbot|duckduckbot|dotbot|mj12bot|sogou|baiduspider)\b|(?:bot\b|crawler|spider)/i;
 // Express decodes route parameters after middleware; normalize the same spelling
 // here so escaped paths cannot skip their read guard.
 const guardedPath=(req:Request)=>{try{return decodeURIComponent(req.path).replace(/^\/api(?=\/)/i,'').replace(/\/+$/,'');}catch{return null;}};
@@ -46,7 +46,7 @@ export function createRecordGuard(options:Options={}){
     return res.status(429).json({error:'Çok fazla filtre isteği. Biraz bekleyip yeniden dene.',code:'record_rate_limited'});
   };
 }
-/** Shared by the four public live reads. It has its own counter and a limit high enough for
+/** Shared by the public live reads. It has its own counter and a limit high enough for
  * several open tabs, and never refuses search engines: these pages are meant to be indexed. */
 export function createPublicLiveGuard(options:Options={}){
   const limiter=options.limiter||new AuthRequestLimiter(),clock=options.clock||Date.now;

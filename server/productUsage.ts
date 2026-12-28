@@ -36,6 +36,8 @@ function normalizedPath(req: Request): string | null {
   catch { return null; }
 }
 function routeModule(path: string): ProductUsageModule | null {
+  // The city asks again every ten seconds; its openings are counted by themselves.
+  if (path === '/arc/city') return null;
   if (/^\/admin(?:\/|$)|^\/(?:health|metrics|config)(?:\/|$)|^\/auth\/(?:status|me|demo-users|demo-login)$/.test(path)) return null;
   if (/^\/(?:v1\/finance|finance\/v1)(?:\/|$)/.test(path)) return 'integration';
   if (/^\/finance(?:\/|$)|^\/arc\/finance(?:\/|$)/.test(path)) return 'finance';

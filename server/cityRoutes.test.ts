@@ -1,0 +1,105 @@
+import {afterAll,expect,spyOn,test} from 'bun:test';
+import {Database} from 'bun:sqlite';
+import express from 'express';
+import {mkdtempSync,rmSync} from 'node:fs';
+import type {Server} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import type {LiveTx} from '../src/chain-explorer';
+import type {CityAnswer} from '../src/city/contract';
+import {toldAmounts,type RecordPage} from '../src/tx-filter';
+import {initArcMovements} from './arcMovements';
+import {initMethodNames} from './arcMethodNames';
+import {openRecord,openRecordReader,type RecordReader} from './arcRecord';
+import {createArcRecordRoutes} from './arcRecordRoutes';
+import {createPublicLiveGuard} from './arcWalletRateLimit';
+import {cityOpens,createCityRoutes} from './cityRoutes';
+import live from './fixtures/arc-live-20261222.json';
+import {initProjectAddresses} from './projectAddresses';
+
+const folder=mkdtempSync(join(tmpdir(),'carpan-city-api-')),closing:(()=>Promise<void>|void)[]=[];let files=0;
+afterAll(async()=>{for(const close of closing)await close();rmSync(folder,{recursive:true,force:true});});
+const START=Date.UTC(2026,11,29,10)/1000,A='0x'+'a1'.repeat(20),B='0x'+'b2'.repeat(20),hash=(n:number)=>'0x'+n.toString(16).padStart(64,'0');
+const sent=(n:number)=>({hash:hash(n),from:A,to:B,created:null,ok:true,selector:null,value:(BigInt(n)*10n**18n).toString(),gasUsed:'1',gasLimit:'1',gasPrice:'1',nonce:n,movements:[]});
+
+async function city(options:{limit?:number;break?:(reader:RecordReader)=>RecordReader}={}){
+  const file=join(folder,`c${files++}.sqlite`),db=new Database(':memory:');initProjectAddresses(db);initArcMovements(db);initMethodNames(db);
+  db.run('CREATE TABLE projects(id TEXT,name TEXT,official_domain TEXT,status TEXT,is_demo INTEGER)');
+  let now=START*1000,summaries=0;
+  const own=createCityRoutes(db,{file,clock:()=>now,read:path=>{const real=openRecordReader(path);if(!real)return null;const counted:RecordReader={...real,recent:(...args)=>{summaries++;return real.recent(...args);}};return options.break?options.break(counted):counted;}});
+  const app=express();app.set('trust proxy',true);app.use(createPublicLiveGuard({limit:options.limit||1000}));app.use('/arc/city',own.router);app.use('/arc/transactions',createArcRecordRoutes(db,{file,clock:()=>now,userOf:()=>null,rpc:async()=>[]}));
+  const server=await new Promise<Server>(done=>{const item=app.listen(0,'127.0.0.1',()=>done(item));}),base=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
+  const get=async(query='',headers:Record<string,string>={},method='GET')=>{const response=await fetch(`${base}/arc/city${query}`,{method,headers:{'x-forwarded-for':'10.0.0.1',...headers}}),text=await response.text();return {status:response.status,headers:response.headers,body:(text?JSON.parse(text):null) as CityAnswer&{code?:string}};};
+  // A record that stopped long ago makes both routes let go of the file, which Windows needs before it can be deleted.
+  closing.push(async()=>{now+=3600_000;await get();await fetch(`${base}/arc/transactions`);server.close();db.close();});
+  return {db,file,base,get,refresh:own.refresh,summaries:()=>summaries,pass:(ms:number)=>{now+=ms;}};
+}
+const recorded=(file:string)=>{const store=openRecord(file);closing.unshift(()=>store.close());return store;};
+
+test('a hundred readers at once cost one summary',async()=>{
+  const one=await city(),store=recorded(one.file);store.add({number:10,at:START-3,txs:[sent(1)]},{});
+  const answers=await Promise.all(Array.from({length:100},()=>one.get()));
+  expect(answers.every(item=>item.status===200&&item.body.events.length===1)).toBe(true);expect(one.summaries()).toBe(1);expect(answers[0].headers.get('cache-control')).toBe('no-store');
+  one.pass(4900);await one.get();expect(one.summaries()).toBe(1);
+  one.pass(100);await one.get();expect(one.summaries()).toBe(2);
+});
+
+test('fifty vehicles equal the Terminal rows',async()=>{
+  const one=await city(),store=recorded(one.file),real=(live as unknown as {transactions:LiveTx[]}).transactions.filter(tx=>tx.ok!==null).slice(0,80);
+  real.forEach((tx,i)=>store.add({number:100+i,at:START-60+Math.floor(i/2)+1,txs:[{hash:tx.hash,from:tx.from,to:tx.to,created:tx.created,ok:tx.ok,selector:tx.selector,value:tx.value,gasUsed:tx.gasUsed||'1',gasLimit:'1',gasPrice:tx.gasPrice||'1',nonce:i,movements:tx.movements||[]}]},{}));
+  const events=(await one.get()).body.events.slice(-50),rows=new Map(((await (await fetch(`${one.base}/arc/transactions`)).json()) as RecordPage).items.map(item=>[item.hash,item]));
+  expect(events).toHaveLength(50);
+  for(const event of events){
+    const row=rows.get(event.hash)!;expect([event.block,event.at,event.to]).toEqual([row.block,Date.parse(row.timestamp!)/1000,row.to||row.created]);expect(event.say==='failed').toBe(row.ok===false);
+    if(event.units){const told=toldAmounts(row);expect(event.units).toBe(event.coin==='USDC'?told.usdc:told.eurc);}
+  }
+  expect(events.some(event=>event.units>0)).toBe(true);
+});
+
+test('without a record the buildings still come',async()=>{
+  const one=await city(),{status,body}=await one.get();
+  expect(status).toBe(200);expect(body).toMatchObject({head:null,age:null,events:[],counted:null});expect(body.buildings).toHaveLength(10);expect(body.buildings[2]).toMatchObject({slot:2,name:'Circle Gateway',level:'verified',count:null});
+  expect(await one.refresh()).toBe(false);
+});
+
+test('a failed reading is not kept',async()=>{
+  let broken=true;const quiet=spyOn(console,'error').mockImplementation(()=>{});
+  try{
+    const one=await city({break:reader=>({...reader,recent:(...args)=>{if(broken){broken=false;throw new Error('disk');}return reader.recent(...args);}})}),store=recorded(one.file);store.add({number:10,at:START,txs:[sent(1)]},{});
+    expect((await one.get()).body).toMatchObject({head:null,age:null,events:[]});one.pass(5000);
+    expect((await one.get()).body).toMatchObject({head:{block:10,at:START},events:[{hash:hash(1)}]});
+  }finally{quiet.mockRestore();}
+});
+
+test('age comes from the server clock',async()=>{
+  const one=await city(),store=recorded(one.file);store.add({number:10,at:START-37,txs:[]},{});
+  expect((await one.get()).body).toMatchObject({head:{block:10,at:START-37},age:37,events:[]});
+  // The summary is shared for a while; its age is not.
+  one.pass(4000);expect((await one.get()).body.age).toBe(41);expect(one.summaries()).toBe(1);
+});
+
+test('the list of the day reaches the answer',async()=>{
+  const one=await city(),store=recorded(one.file);for(let i=0;i<=4;i++)store.add({number:10+i,at:START-4*3600+i*3600,txs:[sent(i+1)]},{});
+  expect(await one.refresh()).toBe(true);const {body}=await one.get();
+  expect(body.counted).toEqual({from:START-4*3600,to:START});expect(body.buildings.at(-1)).toEqual({slot:10,address:B,name:null,level:'address',source:null,count:5});
+});
+
+test('only the first request of a page counts as an opening',async()=>{
+  const one=await city(),today='2026-12-29';
+  await one.get('?open=1');expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1}]);
+  await one.get();await one.get('?open=1',{'user-agent':'Googlebot/2.1'});await one.get('?open=1',{},'HEAD');expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1}]);
+  expect((one.db.query('PRAGMA table_info(city_opens)').all() as {name:string}[]).map(item=>item.name)).toEqual(['day','opens']);
+  one.db.run("INSERT INTO city_opens VALUES('2026-09-30',7),('2026-10-01',8)");await one.get('?open=1');
+  expect(one.db.query('SELECT day,opens FROM city_opens ORDER BY day').all()).toEqual([{day:'2026-10-01',opens:8},{day:today,opens:2}]);
+  expect(cityOpens(one.db,3,START*1000)).toEqual([{day:'2026-12-27',opens:0},{day:'2026-12-28',opens:0},{day:today,opens:2}]);
+});
+
+test('an unknown query is refused',async()=>{
+  const one=await city();for(const query of ['?open=2','?x=1','?open=1&x=1','?open=1&open=1'])expect((await one.get(query)).status).toBe(400);
+  expect(cityOpens(one.db,1,START*1000)[0].opens).toBe(0);
+});
+
+test('the live guard covers the city',async()=>{
+  const one=await city({limit:1});expect((await one.get()).status).toBe(200);expect(await one.get()).toMatchObject({status:429,body:{code:'live_rate_limited'}});
+  expect((await one.get('',{'x-forwarded-for':'10.0.0.2'})).status).toBe(200);
+});

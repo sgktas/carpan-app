@@ -57,6 +57,15 @@ test('crawler cookies, polling, status and automatic personal initialization nev
   } finally { db.close(); }
 });
 
+test('polling the city is not product usage', () => {
+  const { db, usage, observe } = fixture();
+  try {
+    for (const url of ['/arc/city', '/api/arc/city?open=1', '/arc/city/']) observe(url);
+    expect(db.query('SELECT count(*) AS n FROM product_usage_traffic').get()).toEqual({ n: 0 });
+    observe('/arc/citytour'); expect(usage.summary(7).totals.unclassifiedRequests).toBe(1);
+  } finally { db.close(); }
+});
+
 test('external accounting API traffic remains service traffic even with a valid cookie', () => {
   const { db, usage, observe } = fixture();
   try {
