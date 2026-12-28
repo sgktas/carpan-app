@@ -23,6 +23,14 @@ test('the strip names the last full day instead of an unfinished today',async({p
   await expect(strip).toContainText(spaced(FIRST+30));await expect(strip).toContainText('0,5 sn');await expect(strip).toContainText('%1,8');
 });
 
+for(const [language,label,width] of [['tr','Şehir olarak izle',1440],['en','Watch as a city',375]] as const)test(`one plain link leads from the Terminal to the city (${language}, ${width} px)`,async({page})=>{
+  await page.setViewportSize({width,height:900});await openLive(page,{view:{language}});
+  const link=page.locator('a[href="/city"]');await expect(link).toHaveCount(1);await expect(link).toBeVisible();await expect(link).toHaveText(label);
+  // The app sends an address it does not know to its own first page, so the browser itself has to leave.
+  await page.evaluate(()=>{(window as unknown as {stayed:boolean}).stayed=true;});await link.click();await expect(page.getByRole('heading',{name:'Carpan City'})).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/city');expect(await page.evaluate(()=>(window as unknown as {stayed?:boolean}).stayed)).toBeUndefined();
+});
+
 test('a missing figure is a dash',async({page})=>{
   const answer={...liveAnswer(FIRST+30),stats:null};
   await openLive(page,{routes:{[LIVE]:answer,'/onchain/networks/5042/data?kind=txChart':new Refusal(503,'x')}});

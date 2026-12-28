@@ -90,6 +90,24 @@ curl -sI -H 'Accept-Encoding: gzip' "https://carpan.app$(curl -s https://carpan.
 - **CSP** (sayfanın bağlanabileceği adreslerin listesi) iki parçadır. Çerçeveye alma, `<base>` ve eklenti yasağı uygulanır. Tam liste yalnız raporlanır: ihlaller tarayıcının konsolunda görünür, bir yere gönderilmez. Uygulanır hâle getirmeden önce cüzdan, köprü, Google girişi ve Circle ekranı konsol açıkken denenmeli.
 - **Giriş sınırı:** `/api/auth` için adres başına saniyede 10 istek, üstüne 40'lık anlık pay. Bir sayfa açılışı bir iki istek yapar; aynı adresi paylaşan bir ofis dakikada yaklaşık 300 sayfa açabilir. İşlem başına daha sıkı sınırlar API'dedir.
 
+### Şehir sayfası (`/city`)
+
+`/city` adresini nginx tanıtır: site dosyası bu adres için `city.html` dosyasını verir. Bu yüzden sıra önemlidir.
+
+1. **Önce sürüm.** Yeni sürüm canlı ve doğrulanmış olmalı. nginx dosyası önce yüklenirse `/city` henüz olmayan bir dosyayı arar.
+2. **Sonra nginx dosyası.** Yukarıdaki yedek, `diff`, `install`, `nginx -t` ve yeniden yükleme adımları.
+3. **Denetim.** İkisi de 200 vermeli; ilki şehrin, ikincisi uygulamanın başlığını yazmalı:
+
+```bash
+curl -s https://carpan.app/city | grep -o '<title>[^<]*'
+curl -s https://carpan.app/ | grep -o '<title>[^<]*'
+curl -s https://carpan.app/api/arc/city | head -c 200
+```
+
+nginx dosyası yüklenene kadar Terminal'deki "Şehir olarak izle" bağlantısı ana sayfayı açar; ikinci adımı bekletme.
+
+**Geri dönüş ters sıradadır:** önce nginx yedeğini geri koy ve yeniden yükle, sonra eski sürüme dön. Şehrin tabloları (`city_list`, `city_opens`) yalnız ekleme olduğu için kalabilir.
+
 ## 3. İzleme ve uyarı e-postası
 
 `carpan-monitor.timer` beş dakikada bir çalışır ve sonucu `/opt/carpan/shared/operations-status.json` dosyasına yazar. `OPERATIONS_ALERT_EMAIL` doluysa yalnız durum değişince bir e-posta gider: sorun başlayınca, sorun listesi değişince ve düzelince. Gönderim başarısız olursa sonraki çalışmada yeniden denenir. Yanıtı kaybolan bir e-postadan sonra durum yeniden değişirse, eski duruma dönülse bile yeni e-posta gider. Veritabanı ya da disk okunamazsa önceki sorunlar "düzeldi" sayılmaz, "şu an ölçülemiyor" diye bildirilir. E-postada yalnız sorunun adı bulunur.

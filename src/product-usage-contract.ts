@@ -14,4 +14,6 @@ export type ProductUsageSummary = {
   events: { module: ProductUsageModule; event: ProductUsageEvent; requests: number; activeAccounts: number; }[];
   traffic: { module: ProductUsageModule; client: ProductUsageClient; status: ProductUsageStatus; requests: number; }[];
   stock: ProductUsageStock[];
+  /** How often the city page was opened, one row for each day of the range. */
+  cityOpens: { day: string; opens: number }[];
 };

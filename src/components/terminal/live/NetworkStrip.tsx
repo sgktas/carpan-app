@@ -23,5 +23,7 @@ export function NetworkStrip({snapshot,head,days}:{snapshot:LiveSnapshot|null;he
     {cell(day?t('{0} işlemi',[dayName(day.date)]):t('Son tam günün işlemi'),show(day?day.value:null),'tl-wide')}
     {cell(t('Toplam işlem'),show(amount(stats.total_transactions)),'tl-wide')}
     {cell(t('Toplam adres'),show(amount(stats.total_addresses)),'tl-wide')}
+    {/* A page of its own, outside the router. */}
+    <a className="tl-city" href="/city">{t('Şehir olarak izle')}</a>
   </section>;
 }

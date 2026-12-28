@@ -59,7 +59,7 @@ Verification checks publication boundaries, lint, frontend TypeScript, isolated 
 
 The export creates a fresh `.local/carpan-repository-*` directory and SHA256 manifest from the reviewed source allowlist. Private environment values, databases, archives, runtime files and internal handoffs are excluded. Selected public documentation includes dated implementation and acceptance evidence. The export does not publish to GitHub. Inspect this clean export before initializing or publishing the selected repository. Do not publish the entire historical development directory.
 
-**Licence:** the owner explicitly chose a public source repository without an open-source licence. No `LICENSE` file is included, and this README grants no open-source licence. Dependencies/assets retain their rights. [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md).
+**Licence:** the owner explicitly chose a public source repository without an open-source licence. No `LICENSE` file is included, and this README grants no open-source licence. Dependencies/assets retain their rights; authors, sources and licences of the third-party 3D models and textures on the city page are listed in [SOURCES.json](src/city/assets/SOURCES.json). [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md).
 
 ## Arc integration
 

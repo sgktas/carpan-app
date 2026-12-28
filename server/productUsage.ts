@@ -1,6 +1,7 @@
 import { Router, type Request, type RequestHandler } from 'express';
 import type { Database } from 'bun:sqlite';
 import { adminUserIds, isAdminUser } from './adminAccess';
+import { cityOpens } from './cityRoutes';
 import type { ProductUsageClient, ProductUsageDaily, ProductUsageEvent, ProductUsageModule, ProductUsageStatus, ProductUsageStock, ProductUsageStockId, ProductUsageSummary } from '../src/product-usage-contract';
 
 type UserRequest = Request & { userId?: string };
@@ -175,7 +176,7 @@ export function createProductUsage(db: Database, options: Options = {}) {
     const eventRows = db.query(`SELECT a.module,a.event,sum(a.requests) AS requests,count(DISTINCT a.user_id) AS activeAccounts FROM product_usage_accounts a JOIN users u ON u.id=a.user_id WHERE ${filter} AND a.day BETWEEN ? AND ? GROUP BY a.module,a.event ORDER BY requests DESC,a.module,a.event`).all(excluded, ...range) as ProductUsageSummary['events'];
     const trafficRows = db.query(`SELECT module,client,status,sum(requests) AS requests FROM product_usage_traffic WHERE day BETWEEN ? AND ?${includeAdmin ? '' : " AND client<>'internal_admin'"} GROUP BY module,client,status ORDER BY requests DESC,module,client,status`).all(...range) as ProductUsageSummary['traffic'];
     const { day: _day, ...totalFields } = totals;
-    return { schema: 'carpan.product-usage.v1', generatedAt: new Date(now).toISOString(), includeAdmin, range: { days, fromDay, toDay, timezone: 'UTC', measurementSince: measurement.value, retentionDays: 90 }, totals: totalFields, days: daily, events: eventRows, traffic: trafficRows, stock: stock(db, includeAdmin) };
+    return { schema: 'carpan.product-usage.v1', generatedAt: new Date(now).toISOString(), includeAdmin, range: { days, fromDay, toDay, timezone: 'UTC', measurementSince: measurement.value, retentionDays: 90 }, totals: totalFields, days: daily, events: eventRows, traffic: trafficRows, stock: stock(db, includeAdmin), cityOpens: cityOpens(db, days, now) };
   };
   const router = (requireAdmin: RequestHandler) => {
     const result = Router();
