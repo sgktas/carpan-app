@@ -1,0 +1,97 @@
+import {readFileSync} from 'node:fs';
+import {expect,test,type Page} from '@playwright/test';
+import type {CityAnswer,CityBuilding,CityEvent} from '../src/city/contract';
+import {place,sentence} from '../src/city/words';
+import {mockApi,openAs,Refusal} from './support/api';
+import {laterFiles} from './support/built';
+
+/* One after another at the lowest quality: these tests are about what is told, not about the speed of the computer. */
+test.setTimeout(120_000);
+const RECORDED=JSON.parse(readFileSync(new URL('../src/city/assets/recording.json',import.meta.url),'utf8')) as CityAnswer,T=RECORDED.events[0].at,known=new Map(RECORDED.events.map(event=>[event.hash,event]));
+type Seen={hash:string;state:string;slot:number|null;y:number;event:CityEvent};
+type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
+type Hook={__city:{city:Scene|null};__cityTest:object};
+/** The recorded minutes told as if they happened now. */
+const live=(more:Partial<CityAnswer>={})=>{const began=Date.now();return ():CityAnswer=>{const at=T+100+Math.floor((Date.now()-began)/1000);return {buildings:RECORDED.buildings,counted:RECORDED.counted,head:{block:1,at},age:1,events:RECORDED.events.filter(event=>event.at<=at&&event.at>at-60),...more};};};
+const moving=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000}),links=(page:Page,part:string)=>page.locator(`#acts a[href*="${part}"]`);
+const zone=(page:Page)=>page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
+async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false}:{language?:'tr'|'en';flat?:boolean}={}){
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));
+  await page.addInitScript(off=>{(window as unknown as Hook).__cityTest={level:3,frame:1/60};if(off)HTMLCanvasElement.prototype.getContext=()=>null;},flat);
+  await mockApi(page,{'/arc/city':answer});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
+}
+
+test('a vehicle opens its own transaction in the Terminal',async({page})=>{
+  const errors=await openCity(page,live()),tz=await zone(page);let opened=0;
+  for(let k=0;k<12&&opened<3;k++){
+    // The nearest vehicle to the tap is the one that opens; in thick traffic that can be a neighbour, but never a mixture.
+    const at=await page.evaluate(n=>{const {city}=(window as unknown as Hook).__city;const spots=city!.inspect().vehicles.map(car=>city!.screenOf(car.event.hash)).filter(p=>p&&p[0]>420&&p[0]<900&&p[1]>260&&p[1]<480);return spots[n%Math.max(1,spots.length)]??null;},k*7);
+    if(!at)continue;await page.mouse.click(at[0],at[1]);const link=links(page,'/arc/tx/');if(!await link.count()){await page.keyboard.press('Escape');continue;}
+    const hash=(await link.getAttribute('href'))!.split('/').pop()!,event=known.get(hash)!;expect(event).toBeDefined();
+    await expect(page.locator('#say')).toHaveText(sentence(event,'en'));await expect(page.locator('#rows')).toContainText(place(event,RECORDED.buildings,'en',tz));opened++;await page.keyboard.press('Escape');await expect(link).toHaveCount(0);await page.waitForTimeout(2000);
+  }
+  expect(opened).toBe(3);expect(errors).toEqual([]);
+});
+
+test('a building tells its name level, count and covered time',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true});
+  const open=async(name:string)=>{await page.getByRole('button',{name:'Binalar'}).click();await page.locator('#buildings').getByRole('button',{name}).click();};
+  await open('Circle Gateway');await expect(page.locator('#rows')).toHaveText(/28 işlem, 28 Aralık 2026, 15\.12–15\.21 UTC.*Bu ad resmi kaynakta yazıyor\./s);await expect(page.getByRole('link',{name:'Adın kaynağı'})).toHaveAttribute('href','https://docs.arc.io/arc/references/contract-addresses');
+  await open('PerpSettlement');await expect(page.locator('#rows')).toContainText('Kontratın adı. Projesi doğrulanmadı.');await expect(page.getByRole('link',{name:'Adın kaynağı'})).toHaveCount(0);
+  await open('0x03a1…7b75');await expect(page.locator('#rows')).toContainText('Bu binanın sahibi bilinmiyor.');await expect(page.getByRole('link',{name:"Terminal'de aç"})).toHaveAttribute('href','/arc/addresses/0x03a13352ef67977d1601ec1276e9bc27c0ee7b75');
+});
+
+test('a new building list never mixes with the old one',async({page})=>{
+  // Two of the busiest addresses change places in the second answer.
+  const swapped:CityBuilding[]=RECORDED.buildings.map(b=>b.slot===10?{...RECORDED.buildings[11],slot:10}:b.slot===11?{...RECORDED.buildings[10],slot:11}:b),old=live(),fresh=live({buildings:swapped});let asked=0;
+  const errors=await openCity(page,()=>asked++?fresh():old());
+  const wrong=(list:CityBuilding[])=>page.evaluate(homes=>{const cars=(window as unknown as Hook).__city.city!.inspect().vehicles.filter(car=>car.slot!==null);return {some:cars.length,wrong:cars.filter(car=>homes[car.slot!]!==car.event.to!.toLowerCase()).length};},list.map(b=>b.address.toLowerCase()));
+  const before=await wrong(RECORDED.buildings);expect(before.some).toBeGreaterThan(10);expect(before.wrong).toBe(0);
+  await page.waitForFunction(()=>!document.documentElement.classList.contains('moving'),null,{timeout:30_000});await expect(page.locator('#still img')).toBeVisible();await moving(page);
+  await expect.poll(async()=>(await wrong(swapped)).some,{timeout:30_000}).toBeGreaterThan(0);expect((await wrong(swapped)).wrong).toBe(0);expect(errors).toEqual([]);
+});
+
+test('the latest sentence is there while the 3D code still loads',async({page})=>{
+  const held=laterFiles('city.html').filter(name=>name.endsWith('.js'));await mockApi(page,{'/arc/city':live()});await page.route(url=>held.some(name=>url.pathname.endsWith(name)),()=>{});await openAs(page,'/city',{language:'en'});
+  await expect(page.locator('#rows p')).toHaveText(/, \d\d:\d\d:\d\d$/);await expect(page.getByRole('status')).toHaveText('Live, about 20 seconds behind');await expect(page.locator('#legend b').first()).toHaveText(/\d/);
+  await expect(page.locator('html')).not.toHaveClass(/moving/);
+});
+
+test('without the 3D view the ten newest transactions are listed live',async({page})=>{
+  const errors=await openCity(page,live(),{flat:true}),tz=await zone(page),list=page.locator('#latest a');await expect(list).toHaveCount(10);
+  const read=()=>list.evaluateAll(items=>items.map(item=>({hash:item.getAttribute('href')!.split('/').pop()!,href:item.getAttribute('href'),text:item.textContent}))),first=await read();
+  for(const {hash,href,text} of first){const event=known.get(hash)!;expect(href).toBe(`/arc/tx/${hash}`);expect(text).toBe(sentence(event,'en')+place(event,RECORDED.buildings,'en',tz));}
+  expect(new Set(first.map(item=>item.hash)).size).toBe(10);await expect.poll(async()=>(await read())[0].hash,{timeout:20_000}).not.toBe(first[0].hash);expect(errors).toEqual([]);
+});
+
+test('an outage says so and live returns by itself',async({page})=>{
+  let down=true;const back=live(),status=page.getByRole('status');await openCity(page,()=>down?new Refusal(503,'closed'):back(),{language:'tr',flat:true});
+  await expect(status).toHaveText('Canlı veri şu anda yok. 28 Aralık 2026 kaydı oynuyor.');await page.getByRole('button',{name:'EN'}).click();await expect(status).toHaveText('No live data right now. Playing a recording from December 28, 2026.');
+  await expect(page.locator('#latest a')).toHaveCount(10);expect(await page.locator('body').innerText()).not.toMatch(/\bLive\b/);
+  down=false;await expect(status).toHaveText('Live, about 20 seconds behind',{timeout:45_000});await page.getByRole('button',{name:'TR'}).click();await expect(status).toHaveText('Canlı, yaklaşık 20 saniye geriden');
+});
+
+test('money leaving Arc drives out over the bridge, only arrivals ride the train',async({page})=>{
+  const money=(n:number,say:'in'|'out')=>({hash:`0x${String(n).padStart(64,'0')}`,block:n,at:T-25,say,coin:'USDC',units:5e10,to:RECORDED.buildings[2].address}),answer:CityAnswer={buildings:RECORDED.buildings,counted:null,head:{block:9,at:T},age:0,events:[money(1,'in'),money(2,'out')] as CityEvent[]};
+  await openCity(page,()=>answer);
+  const seen=await page.evaluate(()=>{const {city}=(window as unknown as Hook).__city,out={says:[] as string[],trains:0,high:0};for(let k=0;k<80;k++){const now=city!.inspect();out.trains=Math.max(out.trains,now.trains);for(const car of now.vehicles){out.says.push(car.event.say);out.high=Math.max(out.high,car.y);}city!.warm(.5);}return {...out,says:[...new Set(out.says)]};});
+  expect(seen.says).toEqual(['out']);expect(seen.trains).toBe(1);expect(seen.high).toBeGreaterThan(4);
+});
+
+test('the keyboard reaches every building and Escape goes back',async({page})=>{
+  await openCity(page,live(),{flat:true});const all=page.getByRole('button',{name:'Buildings'}),names=page.locator('#buildings button');
+  await all.focus();await page.keyboard.press('Enter');await expect(all).toHaveAttribute('aria-expanded','true');await expect(names).toHaveCount(21);
+  const reached:string[]=[];for(let k=0;k<30&&reached.length<21;k++){await page.keyboard.press('Tab');const text=await page.evaluate(()=>document.activeElement?.closest('#buildings')?document.activeElement.textContent:null);if(text)reached.push(text);}
+  expect(new Set(reached).size).toBe(21);await page.keyboard.press('Enter');await expect(page.locator('#caption')).toBeFocused();await expect(page.locator('html')).toHaveClass(/held/);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:/Open in Terminal|Source of the name/}).first()).toBeFocused();
+  await page.keyboard.press('Escape');await expect(page.locator('html')).not.toHaveClass(/held/);await expect(all).toBeFocused();
+  await page.keyboard.press('Enter');await page.keyboard.press('Escape');await expect(page.locator('#buildings')).toBeHidden();await expect(all).toBeFocused();
+});
+
+for(const language of ['tr','en'] as const)test(`390 px: no sideways scroll, nothing covers the caption (${language})`,async({page})=>{
+  await page.setViewportSize({width:390,height:844});await openCity(page,()=>new Refusal(503,'closed'),{language});
+  const check=async()=>{const seen=await page.evaluate(()=>{const box=(q:string)=>{const r=document.querySelector(q)!.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};return {wide:document.documentElement.scrollWidth,caption:box('#caption'),aside:box('aside'),header:box('header'),langs:box('.langs'),title:box('h1')};});
+    expect(seen.wide).toBeLessThanOrEqual(390);expect(seen.header.bottom).toBeLessThan(seen.caption.top);expect(seen.caption.bottom).toBeLessThanOrEqual(seen.aside.top);expect(seen.aside.bottom).toBeLessThanOrEqual(844);for(const item of [seen.caption,seen.aside,seen.header]){expect(item.left).toBeGreaterThanOrEqual(0);expect(item.right).toBeLessThanOrEqual(390);}
+    // The middle of every word in the caption is really on top.
+    expect(await page.evaluate(()=>[...document.querySelectorAll('#acts>*')].every(item=>{const r=item.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return item.contains(top);}))).toBe(true);};
+  await check();await page.locator('#all').click();await page.locator('#buildings button').filter({hasText:'ERC-4337 EntryPoint'}).click();await expect(page.locator('#acts>*')).toHaveCount(3);await check();
+});

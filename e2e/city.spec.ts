@@ -38,7 +38,7 @@ test('the Terminal does not carry the city',()=>{
 });
 
 type Seen={__city:{city:{level():number;inspect():{camera:number[]}}|null};__cityTest:{level?:number;frame?:number}};
-const ANSWER={buildings:[],counted:null,head:1,age:0,events:[]},shown=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000});
+const ANSWER={buildings:[],counted:null,head:{block:1,at:1_798_470_000},age:0,events:[]},shown=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000});
 
 test('without WebGL, or on a device that is too slow, the picture stays',async({page,context})=>{
   test.setTimeout(120_000);const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));

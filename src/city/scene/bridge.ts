@@ -53,7 +53,7 @@ export function createBridge(stage:Stage,city:City,arrive:(event:CityEvent)=>voi
   for(let k=0;k<7;k++){const q=new THREE.Group(),m=new THREE.Mesh(shell,body);m.castShadow=true;q.add(m,new THREE.Mesh(windows,glass),new THREE.Mesh(stripe,blue));q.visible=false;scene.add(q);wagons.push(q);}
   hourly.push(now=>{glass.emissiveIntensity=.15+now.night*.9;});
   const queue:CityEvent[]=[];let train:{t:number;event:CityEvent;arrived:boolean}|null=null;
-  return {wagons,call(event:CityEvent){queue.push(event);},waiting:()=>queue.length+(train?1:0),
+  return {wagons,/** Three trains may wait; the smallest arrivals beyond that have no train of their own. */call(event:CityEvent){queue.push(event);if(queue.length>3)queue.splice(queue.reduce((low,item,k)=>item.units<queue[low].units?k:low,0),1);},clear(){queue.length=0;train=null;for(const w of wagons)w.visible=false;},waiting:()=>queue.length+(train?1:0),
     step(dt:number){
       if(!train&&queue.length)train={t:0,event:queue.shift()!,arrived:false};if(!train)return;
       const run=250,total=13;train.t+=dt;let s=2;

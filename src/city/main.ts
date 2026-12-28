@@ -1,49 +1,77 @@
-import {cityLanguage,type CityLanguage} from './language';
-import type {CityAnswer} from './contract';
-import type {CityScene} from './scene';
+import recordingUrl from './assets/recording.json?url';
+import type {CityAnswer,CityEvent} from './contract';
+import {createFeed,type FeedState} from './feed';
+import {cityLanguage} from './language';
+import {createPage} from './page';
 import {createGovernor} from './quality';
-import {words,type CityWords} from './words';
+import type {CityScene} from './scene';
+import {catchUp,createDispatcher} from './traffic';
+import {amount} from './words';
 
-const STORED='carpan-language',$=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
+const STORED='carpan-language',root=document.documentElement,mark=(name:string)=>performance.mark(`city:${name}`);
 let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Private browsing */}
-let language=cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages);
-
-function write(){
-  const text=words(language);document.documentElement.lang=language;document.title=text.title;
-  for(const item of document.querySelectorAll<HTMLElement>('[data-word]'))item.textContent=text[item.dataset.word as keyof CityWords];
-  for(const button of document.querySelectorAll<HTMLElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
-}
-for(const button of document.querySelectorAll<HTMLElement>('[data-language]'))button.addEventListener('click',()=>{
-  language=button.dataset.language as CityLanguage;try{localStorage.setItem(STORED,language);}catch{/* Private browsing */}write();
-});
-write();
-const mark=(name:string)=>performance.mark(`city:${name}`);
-// The picture and the words stand on their own: a city that cannot be drawn leaves them in place.
-void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>{}).then(()=>requestAnimationFrame(()=>mark('picture')));
-
 /** `frame` replaces the time between frames, so the speed of a test computer decides nothing. */
 type Test={level?:number;frame?:number};
 const local=['127.0.0.1','localhost'].includes(location.hostname),test:Test=local?(window as unknown as {__cityTest?:Test}).__cityTest??{}:{};
-const canvas=$<HTMLCanvasElement>('city');let city:CityScene|null=null,lost=false;
-function close(){const old=city;city=null;document.documentElement.classList.remove('moving');old?.dispose();return old;}
+const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!;
+let city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,lost=false,level=test.level??0;
+
+const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
+  visit:slot=>city?.visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
+  language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}},
+});
+// The picture and the words stand on their own: a city that cannot be drawn leaves them in place.
+void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>{}).then(()=>requestAnimationFrame(()=>mark('picture')));
+
+const read=async(url:string)=>{const reply=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(8000)});if(!reply.ok)throw Object.assign(Error(String(reply.status)),{status:reply.status});return await reply.json() as CityAnswer;};
+const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open?'?open=1':''}`),recording:()=>read(recordingUrl)});
+
+/* ---------- Transactions become words, numbers and vehicles ---------- */
+/** What came while there was no city to drive in. */
+let early:{event:CityEvent;moment:number}[]=[],counted=-Infinity;
+function tick(dt:number){
+  const now=performance.now(),taken=feed.take();page.news(taken.map(item=>item.event),now);if(now-counted>500){counted=now;page.count(feed.recent());}
+  if(!city||!dispatcher){for(const {event,late} of taken)early.push({event,moment:now-late*1000});if(early.length)early=early.filter(item=>now-item.moment<40_000);return;}
+  if((taken[0]?.late??0)>3)catchUp(city,dispatcher,taken);else dispatcher.add(taken.map(item=>item.event));dispatcher.step(dt);
+}
+function driveEarly(){const now=performance.now(),list=early;early=[];if(city&&dispatcher)catchUp(city,dispatcher,list.map(({event,moment})=>({event,late:(now-moment)/1000})));}
+// Without a moving city the words go on by themselves.
+let moving=false;setInterval(()=>{if(!moving&&!document.hidden)tick(.25);},250);
+
+/* ---------- The 3D view ---------- */
+function close(){const old=city;city=null;dispatcher=null;moving=false;root.classList.remove('moving');old?.dispose();return old;}
 /** No graphics card, a device that is too slow, or a failed download. */
-function withoutScene(){lost=true;close();document.documentElement.classList.add('still');}
-async function open(){
-  const reply=fetch('/api/arc/city',{credentials:'omit'}).then(answer=>answer.ok?answer.json() as Promise<CityAnswer>:Promise.reject(Error(String(answer.status))));reply.catch(()=>{});
-  const {createCity,loadKit}=await import('./scene');mark('code');
-  // The models do not wait for the answer.
-  const kit=loadKit();kit.catch(()=>{});const answer=await reply,level=test.level??0,governor=createGovernor(level);
-  lost=false;const next=await createCity(canvas,{buildings:answer.buildings,counted:answer.counted,signOf:building=>building.name,phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches,level,kit});
-  if(lost)return next.dispose();city=next;await next.ready;if(city!==next)return;mark('ready');let clock=0,shown:()=>void=()=>{};const first=new Promise<void>(done=>{shown=done;});
+function withoutScene(){lost=true;close();root.classList.add('still');}
+canvas.addEventListener('webglcontextlost',withoutScene);
+// The code and the models do not wait for the answer.
+const code=import('./scene').then(scene=>{mark('code');const kit=scene.loadKit();kit.catch(()=>{});return {createCity:scene.createCity,loadKit:scene.loadKit,kit:kit as typeof kit|null};});code.catch(()=>{});
+
+let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
+const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted]);
+async function build({buildings,counted}:FeedState){
+  const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>building.name,amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  if(lost)return next.dispose();city=next;dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
+  next.onPick(picked=>{page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
+  driveEarly();await next.ready;if(city!==next)return;mark('ready');
+  let clock=0,first=()=>{};const drawn=new Promise<void>(done=>{first=done;});
   next.onFrame(raw=>{
-    shown();const dt=test.frame??raw;
+    first();if(city!==next)return;const dt=test.frame??raw;tick(Math.min(raw,.06));
     // The first seconds still load and compile; they say nothing about the device.
-    if((clock+=Math.min(dt,.1))<2)return;const verdict=governor.frame(dt);if(verdict==='lower')next.lower();else if(verdict==='give-up')withoutScene();
+    if((clock+=Math.min(dt,.1))<2)return;const verdict=governor.frame(dt);if(verdict==='lower'){next.lower();level=next.level();}else if(verdict==='give-up')withoutScene();
   });
   // The picture gives way only once the first frame is on the canvas.
-  next.start();await first;mark('moving');document.documentElement.classList.add('moving');
+  moving=true;next.start();await drawn;if(city!==next)return;mark('moving');root.classList.add('moving');
 }
-canvas.addEventListener('webglcontextlost',withoutScene);
+/** A new list of buildings is a new city: it is built again behind the picture, so no vehicle stands at a wrong address. */
+const open=()=>opening??=(async()=>{try{do{const state=wanted!;shown=key(state);close();await build(state);}while(!lost&&key(wanted!)!==shown);}finally{opening=null;}})();
+
+let replaying:boolean|null=null;
+feed.onChange(state=>{
+  const replay=state.mode==='recording';if(replaying!==null&&replay!==replaying){early=[];city?.clear();page.forget();}replaying=replay;
+  wanted=state;const changed=key(state)!==shown;if(changed&&shown)page.choose(null);page.state(state);if(changed&&!lost&&!opening)void open().catch(withoutScene);
+});
+document.addEventListener('visibilitychange',()=>feed.hidden(document.hidden));void feed.start();
+
 // Read by the browser tests and the measurements, which run against the real build on this computer.
 if(local)Object.assign(window,{__city:{get city(){return city;},open,draw:()=>city?.draw(),close(){const {geometries=0,textures=0}=close()?.inspect()??{};return {geometries,textures};}}});
-void open().catch(withoutScene);

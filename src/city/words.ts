@@ -1,3 +1,4 @@
+import type {CityBuilding,CityEvent,Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -6,6 +7,12 @@ const en={
   tagline:'The Arc network, live as a city',
   every:'Every vehicle is a real Arc transaction',
   independent:'An independent project by Carpan. Not an official Arc or Circle product.',
+  live:'Live, about 20 seconds behind',late:'Latest data:',none:'No live data right now.',replay:'Playing a recording from {day}.',
+  car:'Everything else',van:'100+ USDC or EURC',truck:'10,000+ USDC or EURC',failed:'Failed',train:'Money from the bridge',
+  carShort:'Other',vanShort:'100+',truckShort:'10,000+',failedShort:'Failed',trainShort:'Bridge',minute:'last 60 seconds',
+  buildings:'Buildings',time:'Time of day',day:'Day',night:'Night',latest:'Latest transactions',
+  follow:'You are following this vehicle.',open:'Open in Terminal',back:'Back to the city',source:'Source of the name',
+  verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',
 };
 export type CityWords=Record<keyof typeof en,string>;
 const tr:CityWords={
@@ -14,5 +21,56 @@ const tr:CityWords={
   tagline:'Arc ağı, canlı bir şehir olarak',
   every:'Her araç gerçek bir Arc işlemi',
   independent:"Çarpan'ın bağımsız projesidir. Arc ya da Circle'ın resmi ürünü değildir.",
+  live:'Canlı, yaklaşık 20 saniye geriden',late:'Son veri:',none:'Canlı veri şu anda yok.',replay:'{day} kaydı oynuyor.',
+  car:'Diğer işlemler',van:'100+ USDC ya da EURC',truck:'10.000+ USDC ya da EURC',failed:'Başarısız',train:'Köprüden gelen para',
+  carShort:'Diğer',vanShort:'100+',truckShort:'10.000+',failedShort:'Başarısız',trainShort:'Köprü',minute:'son 60 saniye',
+  buildings:'Binalar',time:'Günün saati',day:'Gündüz',night:'Gece',latest:'Son işlemler',
+  follow:'Bu aracı izliyorsun.',open:"Terminal'de aç",back:'Şehre dön',source:'Adın kaynağı',
+  verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
+
+const locale=(language:CityLanguage)=>language==='tr'?'tr-TR':'en-US';
+export const number=(value:number,language:CityLanguage,digits=0)=>value.toLocaleString(locale(language),{maximumFractionDigits:digits});
+/** An amount in USDC or EURC; null when there is none to tell. */
+export function amount(event:Pick<CityEvent,'say'|'coin'|'units'>,language:CityLanguage):string|null{
+  if(!event.coin||event.units<=0||event.say==='failed'||event.say==='unread')return null;
+  const value=event.units/1e6;return `${number(value,language,value>=1000?0:value<.01?6:2)} ${event.coin}`;
+}
+export function sentence(event:CityEvent,language:CityLanguage):string{
+  const turkish=language==='tr',sum=amount(event,language);
+  switch(event.say){
+    case 'failed':return turkish?'Bu işlem başarısız oldu':'This transaction failed';
+    case 'unread':return turkish?'Bu işlemin sonucu okunamadı':'The result could not be read';
+    case 'create':return turkish?'Yeni bir kontrat kuruldu':'A new contract was deployed';
+    case 'swap':return turkish?'Bir takas yapıldı':'A swap went through';
+    case 'approve':return turkish?'Harcama izni verildi':'Spending permission granted';
+    case 'pool':return turkish?'Bir havuza para kondu ya da çekildi':'Funds moved in or out of a pool';
+    case 'in':if(sum)return turkish?`${sum} Arc'a geldi`:`${sum} arrived on Arc`;break;
+    case 'out':if(sum)return turkish?`${sum} Arc'tan ayrıldı`:`${sum} left Arc`;break;
+    case 'sent':if(sum)return turkish?`${sum} gönderildi`:`${sum} sent`;break;
+    case 'moved':if(sum)return turkish?`${sum} taşındı`:`${sum} moved`;break;
+  }
+  if(event.say==='in'||event.say==='out'||event.say==='bridge')return turkish?'Bir köprü işlemi yapıldı':'A bridge transaction went through';
+  return turkish?'Bir uygulama kullanıldı':'An app was used';
+}
+
+export const short=(address:string)=>`${address.slice(0,6)}…${address.slice(-4)}`;
+export const nameOf=(building:CityBuilding)=>building.name??short(building.address);
+const clock=(at:number,language:CityLanguage,zone:string|undefined,seconds:boolean)=>{
+  const text=new Date(at*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),timeZone:zone});return language==='tr'?text.replace(/:/g,'.'):text;};
+/** The visitor's own time zone unless one is given. */
+export const timeOf=(at:number,language:CityLanguage,zone?:string)=>clock(at,language,zone,true);
+/** Where and when: "Circle Gateway, 14:32:05". */
+export function place(event:Pick<CityEvent,'to'|'at'>,buildings:readonly CityBuilding[],language:CityLanguage,zone?:string):string{
+  const to=event.to?.toLowerCase(),building=to&&buildings.find(item=>item.address.toLowerCase()===to),time=timeOf(event.at,language,zone);
+  return to?`${building?nameOf(building):short(to)}, ${time}`:time;
+}
+export const dayOf=(at:number,language:CityLanguage)=>new Date(at*1000).toLocaleDateString(locale(language),{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+/** The day that was counted, or the hours of it. A record may start up to two minutes after midnight and still cover the day. */
+export function period(counted:Counted|null,language:CityLanguage):string{
+  if(!counted)return '';const {from,to}=counted,DAY=86400,start=Math.floor(from/DAY)*DAY,end=(Math.ceil(to/DAY)-1)*DAY,minute=(at:number)=>clock(at,language,'UTC',false),day=(at:number)=>dayOf(at,language);
+  if(start===end&&from-start<=120&&to===start+DAY)return day(from);
+  const last=to%DAY===0?(language==='tr'?'24.00':'24:00'):minute(to);
+  return start===end?`${day(from)}, ${minute(from)}–${last} UTC`:`${day(from)}, ${minute(from)} – ${day(end)}, ${last} UTC`;
+}

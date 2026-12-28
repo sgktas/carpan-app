@@ -10,7 +10,7 @@ const hook=(page:Page)=>page.waitForFunction(()=>document.documentElement.classL
 async function openCity(page:Page){
   const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   await page.addInitScript(()=>{(window as unknown as {__cityTest:object}).__cityTest={level:3};});
-  await mockApi(page,{'/arc/city':{buildings:FIXED,counted:null,head:1,age:0,events:[]}});
+  await mockApi(page,{'/arc/city':{buildings:FIXED,counted:null,head:{block:1,at:1_798_470_000},age:0,events:[]}});
   await openAs(page,'/city',{language:'en'});await hook(page);return errors;
 }
 

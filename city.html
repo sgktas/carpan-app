@@ -31,9 +31,15 @@
     <canvas id="city" aria-hidden="true"></canvas>
     <div class="shade up"></div>
     <div class="shade low"></div>
+    <div id="labels" aria-hidden="true"></div>
     <header>
       <h1>Carpan City</h1>
       <p data-word="tagline">The Arc network, live as a city</p>
+      <p id="status" role="status"></p>
+      <div class="views">
+        <div class="dial"><span data-word="day">Day</span><input id="time" type="range" min="0" max="2" step="0.01" value="1" /><span data-word="night">Night</span></div>
+        <button id="all" type="button" aria-expanded="false" aria-controls="buildings" data-word="buildings">Buildings</button>
+      </div>
     </header>
     <div class="tools">
       <div class="langs">
@@ -41,12 +47,17 @@
         <button type="button" data-language="en" lang="en" title="English">EN</button>
       </div>
     </div>
+    <nav id="buildings" hidden><ol></ol></nav>
     <main>
-      <section id="caption">
-        <p id="say" data-word="every">Every vehicle is a real Arc transaction</p>
+      <section id="caption" tabindex="-1">
+        <p id="say">Every vehicle is a real Arc transaction</p>
+        <div id="rows"></div>
+        <div id="acts"></div>
       </section>
+      <section id="latest"><h2 data-word="latest">Latest transactions</h2><ol></ol></section>
       <aside>
-        <p id="notes"><span data-word="independent">An independent project by Carpan. Not an official Arc or Circle product.</span></p>
+        <ul id="legend"></ul>
+        <p id="notes"><span data-word="every">Every vehicle is a real Arc transaction</span>. <span data-word="independent">An independent project by Carpan. Not an official Arc or Circle product.</span></p>
       </aside>
     </main>
     <script type="module" src="/src/city/main.ts"></script>

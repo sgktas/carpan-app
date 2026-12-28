@@ -1,3 +1,4 @@
+import {kindOf,type VehicleKind} from '../traffic';
 import {CatmullRomCurve3,Vector3} from 'three';
 import type {CityEvent,Counted} from '../contract';
 
@@ -61,14 +62,13 @@ export const outRoad:Vector3[]=(()=>{
   const curve=new CatmullRomCurve3(p,false,'centripetal'),n=Math.round(curve.getLength());return curve.getSpacedPoints(n);
 })();
 
-export type VehicleKind='car'|'van'|'truck';
+export {kindOf,type VehicleKind};
 export type Vehicle={event:CityEvent;kind:VehicleKind;slot:number|null;x:number;z:number;/** Height of the road under it. */y:number;angle:number;state:'moving'|'stopped'|'parked'|'leaving'};
 type Route={points:number[][];len:number[];total:number;stops:[number,0|1,number,number][];space:string|null;through:boolean};
 /** What the drawing needs besides the public fields. */
 export type Car=Vehicle&{seed:number;ok:boolean;route:Route;s:number;k:number;v:number;top:number;age:number;/** 0 to 1 while it fades out. */gone:number;stopAt:number;wait:number;park:number;jam:number;/** Seconds left in which it drives out of a jam without waiting for others. */free:number;brake:boolean};
 export const CAP:Record<VehicleKind,number>={car:300,van:120,truck:60};
 export const carScale=(phone:boolean)=>phone?1.75:1.5;
-export const kindOf=(event:Pick<CityEvent,'coin'|'units'>):VehicleKind=>event.coin&&event.units>=10_000_000_000?'truck':event.coin&&event.units>=100_000_000?'van':'car';
 const LANE=.68,TURN=1.5;
 /** 1: driving along u. */
 const redAt=(time:number,along:0|1,i:number,j:number)=>{const t=(time+((i*5+j*3)%4)*3.5)%15;return along?t>6.6:t<7.5||t>14.1;};
@@ -117,7 +117,7 @@ function routeOut():Route{
 
 /** Longer than any wait at a red light: whoever stands this long is stuck, not queueing. */
 const JAM=12,LOOK=3.2;
-export type Traffic={spawn(event:CityEvent,slot:number|null):boolean;step(dt:number):void;vehicles():readonly Car[];red(along:0|1,i:number,j:number):boolean;length(kind:VehicleKind):number};
+export type Traffic={spawn(event:CityEvent,slot:number|null):boolean;step(dt:number):void;/** Takes every vehicle off the road. */clear():void;vehicles():readonly Car[];red(along:0|1,i:number,j:number):boolean;length(kind:VehicleKind):number};
 export function createTraffic(options:{phone:boolean;seed:number;/** A vehicle reached its building. */arrive?(car:Car):void}):Traffic{
   const cars:Car[]=[],used=new Set<string>(),scale=carScale(options.phone),half:Record<VehicleKind,number>={car:.75*scale,van:.98*scale,truck:1.72*scale};let time=0;
   function spawn(event:CityEvent,slot:number|null):boolean{
@@ -162,5 +162,5 @@ export function createTraffic(options:{phone:boolean;seed:number;/** A vehicle r
       car.x=lerp(A[0],D[0],f)-Math.cos(car.angle)*aside;car.z=lerp(A[1],D[1],f)+Math.sin(car.angle)*aside;car.y=lerp(A[2],D[2],f);
     }
   }
-  return {spawn,step,vehicles:()=>cars,red:(along,i,j)=>redAt(time,along,i,j),length:kind=>half[kind]};
+  return {spawn,step,clear(){cars.length=0;used.clear();},vehicles:()=>cars,red:(along,i,j)=>redAt(time,along,i,j),length:kind=>half[kind]};
 }

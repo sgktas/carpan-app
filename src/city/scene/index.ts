@@ -6,20 +6,21 @@ import {FONT,createBuildings} from './buildings';
 import {createCamera} from './camera';
 import {createGround,createRanges,createStage,createWater,type Stage} from './look';
 import {LOWEST} from '../quality';
+import {createLabels} from './labels';
 import {createPicture} from './picture';
 import {V,createTraffic,heading,warp,type Car,type Vehicle} from './plan';
 import {createVehicles} from './vehicles';
 
 export type Picked={slot:number}|{event:CityEvent}|null;
 export type CityScene={
-  ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;
+  ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;/** Empties the streets, when the recording starts or ends. */clear():void;
   visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
   onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
   inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;geometries:number;textures:number;calls:number;triangles:number};
   /** For pictures and measurements. */
-  draw():void;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
+  draw():void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
 };
-type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
+type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;labels:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
 export {loadKit};
 
 /** Frees everything that the scene put on the graphics card. */
@@ -34,8 +35,8 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   const {phone,calm}=options,stage=createStage(canvas,{phone,calm}),{renderer,scene,camera,U,trash}=stage;
   const [kit]=await Promise.all([options.kit.catch(reason=>{release(stage,[]);throw reason;}),document.fonts.load(`650 40px ${FONT}`,'Aığ').catch(()=>[])]);
   performance.mark('city:kit');const slots=new Map(options.buildings.map(b=>[b.address.toLowerCase(),b.slot]));
-  createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),bridge=createBridge(stage,city,()=>city.hit(1,1.4)),water=createWater(stage);
-  const traffic=createTraffic({phone,seed:1,arrive(car){if(car.slot!==null)city.hit(car.slot,car.kind==='car'?.4:.9);}}),vehicles=createVehicles(stage,kit,traffic,city),view=createCamera(stage),picture=createPicture(stage);
+  createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),labels=createLabels(stage,options.labels,options.amountOf),bridge=createBridge(stage,city,event=>{city.hit(1,1.4);labels.arrived(city.places.find(p=>p.slot===1),event);}),water=createWater(stage);
+  const traffic=createTraffic({phone,seed:1,arrive(car){if(car.slot===null)return;city.hit(car.slot,car.kind==='car'?.4:.9);labels.arrived(city.places.find(p=>p.slot===car.slot),car.event);}}),vehicles=createVehicles(stage,kit,traffic,city),view=createCamera(stage),picture=createPicture(stage);
   stage.reflections();stage.setHour(1,true);
 
   performance.mark('city:built');
@@ -44,14 +45,15 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   function lower(){if(level>=LOWEST)return false;level++;if(level===2)city.thin();water.every(level>2?4:level>1?2:1);picture.setLevel(level);return true;}
   picture.resize();for(let k=0;k<options.level;k++)lower();
 
+  /* The words on the page keep the roof names and amounts away from themselves. */
+  let taken:number[][]=[];
   const simulate=(dt:number)=>{U.time.value+=dt;traffic.step(dt);bridge.step(dt);};
   function step(dt:number){
     stage.moveHour(dt);simulate(dt);if(followed&&followed.gone>=1){followed=null;view.home();for(const listen of picks)listen(null);}
-    view.step(dt);vehicles.draw(dt,level,view.near(),followed);city.step(dt,U.time.value,level>1?.55:1);trees?.step(dt,level);water.step(dt);
+    view.step(dt);labels.step(dt,traffic.vehicles(),taken);vehicles.draw(dt,level,view.near(),followed);city.step(dt,U.time.value,level>1?.55:1);trees?.step(dt,level);water.step(dt);
   }
-  /* The words on the page keep the roof names away from themselves. */
-  let taken:number[][]=[],wait=0;
-  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header,.tools,#caption,aside')].map(item=>item.getBoundingClientRect()).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);}city.layoutSigns(dt,innerWidth,innerHeight,taken);}
+  let wait=0;
+  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header>:not(.views),.views,.tools,#caption,aside')].map(item=>item.getBoundingClientRect()).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);}city.layoutSigns(dt,innerWidth,innerHeight,taken);}
   function draw(){if(beat++%(level>1?4:3)===0)renderer.shadowMap.needsUpdate=true;picture.draw(view.near());}
   function frame(now:number){running=requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(Math.max(raw,0),.06);last=now;step(dt);signs(dt);draw();for(const listen of frames)listen(raw);}
   /** Leaves and corner shadow come once the city moves. */
@@ -79,13 +81,14 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   let settle=()=>{};const detailed=new Promise<void>(done=>{settle=done;});
   return {ready,detailed,level:()=>level,lower,draw,
     start(){if(running||closed)return;view.approach();last=performance.now();running=requestAnimationFrame(frame);void detail().catch(()=>{/* The city stays without the extra detail. */}).then(settle);},
-    dispose(){if(closed)return;closed=true;settle();cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();picture.dispose();release(stage,kit.textures);},
+    dispose(){if(closed)return;closed=true;settle();cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();labels.dispose();picture.dispose();release(stage,kit.textures);},
     spawn:event=>traffic.spawn(event,event.to===null?null:slots.get(event.to.toLowerCase())??null),train:event=>bridge.call(event),
-    warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);},
+    warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);labels.clear();},clear(){traffic.clear();bridge.clear();labels.clear();if(followed){followed=null;view.home();for(const listen of picks)listen(null);}},
     visit(slot){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place);},
     follow(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return;city.open(null);followed=car;view.follow(car);},
     home(){followed=null;city.open(null);view.home();},setHour(hour){stage.setHour(hour);},
     onPick(listener){picks.push(listener);},onFrame(listener){frames.push(listener);},
+    screenOf(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return null;q.set(car.x,car.y+.35,car.z).project(camera);return q.z<1?[(q.x*.5+.5)*innerWidth,(.5-q.y*.5)*innerHeight]:null;},
     look(u,v,y,az,el,distance){const [x,z]=warp(u,v);view.hold([V(x,y,z),az+heading(u,v),el,distance]);},
     inspect(){const {memory,render}=renderer.info;return {camera:camera.position.toArray(),vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
 }
