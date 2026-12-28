@@ -11,6 +11,8 @@ export default defineConfig({
     },
   },
   build: {
+    // Every browser that can draw the city preloads modules by itself; without this the two pages share a helper file that the Terminal would also carry.
+    modulePreload: { polyfill: false },
     // The city is a page of its own, so neither side carries the other's code.
     rollupOptions: {
       input: {

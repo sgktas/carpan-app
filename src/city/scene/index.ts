@@ -1,1 +1,87 @@
-export async function createCity(_canvas:HTMLCanvasElement):Promise<null>{return null;}
+import * as THREE from 'three';
+import type {CityBuilding,CityEvent,Counted} from '../contract';
+import {loadKit} from './assets';
+import {createBridge} from './bridge';
+import {FONT,createBuildings} from './buildings';
+import {createCamera} from './camera';
+import {createGround,createRanges,createStage,createWater,type Stage} from './look';
+import {createPicture} from './picture';
+import {V,createTraffic,heading,warp,type Car,type Vehicle} from './plan';
+import {createVehicles} from './vehicles';
+
+export type Picked={slot:number}|{event:CityEvent}|null;
+export type CityScene={
+  ready:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;
+  visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
+  onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
+  inspect():{vehicles:readonly Vehicle[];trains:number;badNumbers:number;geometries:number;textures:number;calls:number;triangles:number};
+  /** For pictures and measurements. */
+  draw():void;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
+};
+type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null;phone:boolean;calm:boolean;level:number};
+export const LOWEST=3;
+
+/** Frees everything that the scene put on the graphics card. */
+function release({scene,renderer,trash}:Stage,extra:readonly THREE.Texture[]){
+  const textures=new Set<THREE.Texture>(extra),materials=new Set<THREE.Material>(),geometries=new Set<THREE.BufferGeometry>();
+  scene.traverse(item=>{const m=item as THREE.Mesh&{customDepthMaterial?:THREE.Material};if(m.geometry)geometries.add(m.geometry);for(const one of [m.material,m.customDepthMaterial].flat())if(one)materials.add(one);if((m as unknown as THREE.InstancedMesh).isInstancedMesh)(m as unknown as THREE.InstancedMesh).dispose();if((m as unknown as THREE.DirectionalLight).isDirectionalLight)(m as unknown as THREE.DirectionalLight).dispose();});
+  for(const m of materials){for(const value of Object.values(m))if((value as THREE.Texture|null)?.isTexture)textures.add(value as THREE.Texture);m.dispose();}
+  for(const item of [...geometries,...textures,...trash])item.dispose();scene.clear();renderer.renderLists.dispose();renderer.dispose();
+}
+
+export async function createCity(canvas:HTMLCanvasElement,options:Options):Promise<CityScene>{
+  const {phone,calm}=options,stage=createStage(canvas,{phone,calm}),{renderer,scene,camera,U}=stage;
+  const [kit]=await Promise.all([loadKit(),document.fonts.load(`650 40px ${FONT}`,'Aığ').catch(()=>[])]);
+  const slots=new Map(options.buildings.map(b=>[b.address.toLowerCase(),b.slot]));
+  createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),bridge=createBridge(stage,city,()=>city.hit(1,1.4)),water=createWater(stage);
+  const traffic=createTraffic({phone,seed:1,arrive(car){if(car.slot!==null)city.hit(car.slot,car.kind==='car'?.4:.9);}}),vehicles=createVehicles(stage,kit,traffic,city),view=createCamera(stage),picture=createPicture(stage);
+  stage.reflections();stage.setHour(1,true);
+
+  let level=0,running=0,last=0,beat=0,closed=false,trees:Awaited<ReturnType<typeof import('./detail').createTrees>>|null=null,followed:Car|null=null;
+  const picks:((picked:Picked)=>void)[]=[],frames:((dt:number)=>void)[]=[];
+  function lower(){if(level>=LOWEST)return false;level++;if(level===2)city.thin();water.every(level>2?4:level>1?2:1);picture.setLevel(level);return true;}
+  picture.resize();for(let k=0;k<options.level;k++)lower();
+
+  const simulate=(dt:number)=>{U.time.value+=dt;traffic.step(dt);bridge.step(dt);};
+  function step(dt:number){
+    stage.moveHour(dt);simulate(dt);if(followed&&followed.gone>=1){followed=null;view.home();for(const listen of picks)listen(null);}
+    view.step(dt);vehicles.draw(dt,level,view.near(),followed);city.step(dt,U.time.value,level>1?.55:1);trees?.step(dt,level);water.step(dt);
+  }
+  /* The words on the page keep the roof names away from themselves. */
+  let taken:number[][]=[],wait=0;
+  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header,.tools,#caption,aside')].map(item=>item.getBoundingClientRect()).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);}city.layoutSigns(dt,innerWidth,innerHeight,taken);}
+  function draw(){if(beat++%(level>1?4:3)===0)renderer.shadowMap.needsUpdate=true;picture.draw(view.near());}
+  function frame(now:number){running=requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(Math.max(raw,0),.06);last=now;step(dt);signs(dt);draw();for(const listen of frames)listen(raw);}
+  /** Leaves and corner shadow come once the city moves. */
+  async function detail(){
+    const more=await import('./detail');if(closed)return;const next=await more.createTrees(stage,kit,city);if(closed){stage.scene.add(next.group);release(stage,[]);return;}
+    await picture.compile(next.group);if(closed)return;trees=next;next.show();picture.addShade(()=>more.createShade(stage));
+  }
+
+  /* A tap picks the nearest vehicle, otherwise the building behind it. */
+  const ray=new THREE.Raycaster(),q=V();let down:[number,number]|null=null;
+  const press=(e:PointerEvent)=>{down=[e.clientX,e.clientY];},lift=(e:PointerEvent)=>{
+    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
+    const hit=ray.intersectObjects(city.signs.filter(s=>s.visible&&s.material.opacity>.5))[0]??ray.intersectObjects([city.city,...city.props])[0],reach=hit?hit.distance+3:1e9;let best:Car|null=null,near=phone?28:20;
+    for(const car of traffic.vehicles()){q.set(car.x,car.y+.35,car.z);if(q.distanceTo(camera.position)>reach)continue;q.project(camera);if(q.z>1)continue;const d=Math.hypot((q.x*.5+.5)*innerWidth-e.clientX,(-q.y*.5+.5)*innerHeight-e.clientY);if(d<near){near=d;best=car;}}
+    const slot=hit?city.slotOf(hit):null,picked:Picked=best?{event:best.event}:slot===null?null:{slot};if(picked)for(const listen of picks)listen(picked);
+  };
+  const resize=()=>picture.resize();canvas.addEventListener('pointerdown',press);canvas.addEventListener('pointerup',lift);addEventListener('resize',resize);
+  function badNumbers(){
+    let n=0;const count=(list:ArrayLike<number>,size=list.length)=>{for(let k=0;k<size;k++)if(!Number.isFinite(list[k]))n++;};
+    scene.traverse(item=>{const m=item as THREE.InstancedMesh;if(m.geometry?.attributes.position)count(m.geometry.attributes.position.array);if(m.isInstancedMesh)count(m.instanceMatrix.array,m.count*16);});for(const c of traffic.vehicles())count([c.x,c.y,c.z,c.angle]);return n;
+  }
+  const ready=(async()=>{city.step(1,0,1);await picture.compile();})();
+
+  return {ready,level:()=>level,lower,draw,
+    start(){if(running||closed)return;view.approach();last=performance.now();running=requestAnimationFrame(frame);void detail().catch(()=>{/* The city stays without the extra detail. */});},
+    dispose(){if(closed)return;closed=true;cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();picture.dispose();release(stage,kit.textures);},
+    spawn:event=>traffic.spawn(event,event.to===null?null:slots.get(event.to.toLowerCase())??null),train:event=>bridge.call(event),
+    warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);},
+    visit(slot){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place);},
+    follow(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return;city.open(null);followed=car;view.follow(car);},
+    home(){followed=null;city.open(null);view.home();},setHour(hour){stage.setHour(hour);},
+    onPick(listener){picks.push(listener);},onFrame(listener){frames.push(listener);},
+    look(u,v,y,az,el,distance){const [x,z]=warp(u,v);view.hold([V(x,y,z),az+heading(u,v),el,distance]);},
+    inspect(){const {memory,render}=renderer.info;return {vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
+}
