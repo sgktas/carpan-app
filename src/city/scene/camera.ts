@@ -14,6 +14,8 @@ export function createCamera({camera,canvas,phone,calm,U}:Stage){
   function flyTo(t:Vector3,d:number,el:number,az:number|null,seconds=1.8){const o=camera.position.clone().sub(controls.target),a0=Math.atan2(o.x,o.z),a1=az??a0;chase=null;fly={t:0,seconds:calm?.01:seconds,from:[controls.target.clone(),a0,Math.asin(clamp(o.y/o.length(),-1,1)),o.length()],to:[t,a0+Math.atan2(Math.sin(a1-a0),Math.cos(a1-a0)),el,d]};}
   controls.addEventListener('start',()=>{drift=false;fly=null;chase=null;});place(...HOME);controls.update();
   return {place,
+    /** Remembers where the camera stands; the answer brings it back. */
+    keep(){const p=camera.position.clone(),q=camera.quaternion.clone(),t=controls.target.clone();return()=>{camera.position.copy(p);camera.quaternion.copy(q);controls.target.copy(t);};},
     /** The first seconds: a slow approach to the usual view. */
     approach(){if(calm)return;place(HOME[0].clone().add(V(-8,-1,0)),HOME[1]-.42,HOME[2]*.5,HOME[3]*.82);flyTo(HOME[0],HOME[3],HOME[2],HOME[1],4.2);},
     home(seconds=1.8){drift=!calm;flyTo(HOME[0],HOME[3],HOME[2],HOME[1],seconds);},

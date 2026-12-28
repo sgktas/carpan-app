@@ -95,3 +95,12 @@ for(const language of ['tr','en'] as const)test(`390 px: no sideways scroll, not
     expect(await page.evaluate(()=>[...document.querySelectorAll('#acts>*')].every(item=>{const r=item.getBoundingClientRect(),top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return item.contains(top);}))).toBe(true);};
   await check();await page.locator('#all').click();await page.locator('#buildings button').filter({hasText:'ERC-4337 EntryPoint'}).click();await expect(page.locator('#acts>*')).toHaveCount(3);await check();
 });
+
+test('a building can be shared as a picture, and the page credits its models',async({page})=>{
+  const errors=await openCity(page,live(),{language:'tr'});await page.getByRole('button',{name:'Binalar'}).click();await page.locator('#buildings button').filter({hasText:'Circle Gateway'}).click();
+  await page.getByRole('button',{name:'Paylaşım kartı'}).click();const card=page.getByRole('dialog');await expect(card).toBeVisible();
+  const picture=await card.locator('img').evaluate(async(image:HTMLImageElement)=>{await image.decode();const blob=await(await fetch(image.src)).blob();return {width:image.naturalWidth,height:image.naturalHeight,type:blob.type,size:blob.size};});
+  expect(picture).toMatchObject({width:1200,height:630,type:'image/jpeg'});expect(picture.size).toBeGreaterThan(20_000);await expect(card.locator('img')).toHaveAttribute('alt',/Circle Gateway, 28 işlem, 28 Aralık 2026/);
+  await expect(card.getByRole('link',{name:'Resmi indir'})).toHaveAttribute('download','carpan-city-circle-gateway.jpg');await page.keyboard.press('Escape');await expect(card).toBeHidden();await expect(page.locator('#say')).toHaveText('Circle Gateway');
+  await expect(page.locator('#notes')).toContainText("Çarpan'ın bağımsız projesidir. Arc ya da Circle'ın resmi ürünü değildir.");await expect(page.locator('#notes')).toContainText('değiştirildi');expect(await page.locator('#notes a').count()).toBeGreaterThanOrEqual(4);expect(errors).toEqual([]);
+});

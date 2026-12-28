@@ -12,7 +12,8 @@ const en={
   carShort:'Other',vanShort:'100+',truckShort:'10,000+',failedShort:'Failed',trainShort:'Bridge',minute:'last 60 seconds',
   buildings:'Buildings',time:'Time of day',day:'Day',night:'Night',latest:'Latest transactions',
   follow:'You are following this vehicle.',open:'Open in Terminal',back:'Back to the city',source:'Source of the name',
-  verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',
+  verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',
+  share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
 const tr:CityWords={
@@ -26,7 +27,8 @@ const tr:CityWords={
   carShort:'Diğer',vanShort:'100+',truckShort:'10.000+',failedShort:'Başarısız',trainShort:'Köprü',minute:'son 60 saniye',
   buildings:'Binalar',time:'Günün saati',day:'Gündüz',night:'Gece',latest:'Son işlemler',
   follow:'Bu aracı izliyorsun.',open:"Terminal'de aç",back:'Şehre dön',source:'Adın kaynağı',
-  verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',
+  verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',
+  share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
 
@@ -73,4 +75,8 @@ export function period(counted:Counted|null,language:CityLanguage):string{
   if(start===end&&from-start<=120&&to===start+DAY)return day(from);
   const last=to%DAY===0?(language==='tr'?'24.00':'24:00'):minute(to);
   return start===end?`${day(from)}, ${minute(from)}–${last} UTC`:`${day(from)}, ${minute(from)} – ${day(end)}, ${last} UTC`;
+}
+/** "12,345 transactions, December 27, 2026"; null before the first count. */
+export function countLine(building:CityBuilding,counted:Counted|null,language:CityLanguage):string|null{
+  if(building.count===null||!counted)return null;const w=words(language);return `${number(building.count,language)} ${building.count===1?w.one:w.transactions}, ${period(counted,language)}`;
 }

@@ -2,7 +2,9 @@ import {expect,test} from 'bun:test';
 import {readFileSync,readdirSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {cityLanguage} from '../src/city/language';
-import {words} from '../src/city/words';
+import type {CityBuilding} from '../src/city/contract';
+import {credits} from '../src/city/credits';
+import {countLine,words} from '../src/city/words';
 
 const root=join(import.meta.dir,'..'),read=(file:string)=>readFileSync(join(root,file),'utf8');
 const sources=['city.html',...readdirSync(join(root,'src/city'),{recursive:true}).map(name=>`src/city/${String(name).replaceAll('\\','/')}`).filter(name=>/\.(ts|css|json|html)$/.test(name))];
@@ -40,3 +42,18 @@ test('city.html carries its own share card and no inline script',()=>{
 });
 
 test('each still picture stays under 120 KB',()=>{for(const name of ['still-wide.webp','still-phone.webp'])expect(statSync(join(root,'src/city/assets',name)).size).toBeLessThanOrEqual(120*1024);});
+
+test('the share picture is 1200 by 630 and under 300 KB',()=>{
+  const bytes=readFileSync(join(root,'public/images/carpan-city-card-v1.jpg'));expect(bytes.length).toBeLessThan(300*1024);expect(bytes.length).toBeGreaterThan(40*1024);
+  let at=2;while(at<bytes.length&&!(bytes[at+1]>=0xc0&&bytes[at+1]<=0xc2))at+=2+bytes.readUInt16BE(at+2);expect([bytes.readUInt16BE(at+7),bytes.readUInt16BE(at+5)]).toEqual([1200,630]);
+});
+test('the building card tells the count and its day',()=>{
+  const building:CityBuilding={slot:2,address:'0x1',name:'One',level:'verified',source:null,count:12_345},at=(day:number,h=0,m=0)=>Date.UTC(2026,11,day,h,m)/1000;
+  expect([countLine(building,{from:at(27),to:at(28)},'tr'),countLine(building,{from:at(27),to:at(28)},'en')]).toEqual(['12.345 işlem, 27 Aralık 2026','12,345 transactions, December 27, 2026']);
+  expect(countLine(building,{from:at(28,9,6),to:at(28,14,49)},'tr')).toBe('12.345 işlem, 28 Aralık 2026, 09.06–14.49 UTC');expect(countLine({...building,count:1},{from:at(27),to:at(28)},'en')).toBe('1 transaction, December 27, 2026');
+  expect(countLine({...building,count:null},{from:at(27),to:at(28)},'tr')).toBeNull();expect(countLine(building,null,'tr')).toBeNull();
+});
+test('the page credits every CC BY model with its author, source, licence and that it was changed',()=>{
+  const {items}=JSON.parse(read('src/city/assets/SOURCES.json')) as {items:{author:string;url:string;license:string;licenseUrl:string;changed:boolean}[]},owed=items.filter(item=>item.license.startsWith('CC BY'));expect(owed.length).toBe(3);expect(owed.every(item=>item.changed)).toBe(true);
+  for(const language of ['tr','en'] as const){const told=credits(language),text=told.map(part=>part.text).join(''),links=told.flatMap(part=>part.href??[]);for(const item of owed){expect(text).toContain(item.author);expect(links).toContain(item.url);expect(links).toContain(item.licenseUrl);}expect(text).toContain(language==='tr'?'değiştirildi':'modified');expect(text).toContain('CC BY 4.0');}
+});

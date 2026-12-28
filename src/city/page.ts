@@ -1,11 +1,12 @@
 import type {CityBuilding,CityEvent} from './contract';
 import type {FeedState} from './feed';
 import type {CityLanguage} from './language';
+import {credits} from './credits';
 import {counters,type Counters} from './traffic';
-import {dayOf,nameOf,number,period,place,sentence,timeOf,words} from './words';
+import {countLine,dayOf,nameOf,number,place,sentence,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
-type Actions={/** A building was chosen from the list. */visit(slot:number):void;home():void;hour(value:number):void;language(next:CityLanguage):void};
+type Actions={/** A building was chosen from the list. */visit(slot:number):void;home():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
 const $=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T,KINDS=['car','van','truck','failed','train'] as const,NEWEST=10;
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',more:Partial<HTMLElementTagNameMap[K]>={})=>Object.assign(document.createElement(tag),{textContent:text},more);
 const link=(text:string,href:string)=>make('a',text,{href,target:'_blank',rel:'noreferrer'});
@@ -14,7 +15,7 @@ const big=(event:CityEvent)=>event.units>=1e9||['in','out','bridge'].includes(ev
 /** All words on the page. It works the same with and without the 3D view. */
 export function createPage(start:CityLanguage,act:Actions){
   let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,fromList=false;
-  const root=document.documentElement,list=$('buildings'),all=$<HTMLButtonElement>('all'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[];
+  const root=document.documentElement,list=$('buildings'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[];
 
   function caption(title:string,rows:(string|null)[],actions:HTMLElement[]){
     $('say').textContent=title;$('rows').replaceChildren(...rows.filter(row=>row!==null&&row!=='').map(row=>make('p',row!)));$('acts').replaceChildren(...actions);root.classList.toggle('held',!!choice);
@@ -24,13 +25,17 @@ export function createPage(start:CityLanguage,act:Actions){
     const w=W();
     if(choice&&'slot' in choice){
       const {slot}=choice,building=buildings().find(item=>item.slot===slot);if(!building)return leave();
-      const count=building.count===null||!state?.counted?null:`${number(building.count,language)} ${w.transactions}, ${period(state.counted,language)}`;
-      caption(nameOf(building),[count,w[building.level]],[...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
+      caption(nameOf(building),[countLine(building,state!.counted,language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
     }else if(choice)caption(sentence(choice.event,language),[place(choice.event,buildings(),language),w.follow],[link(w.open,`/arc/tx/${choice.event.hash}`),back()]);
     else if(latest)caption(sentence(latest,language),[place(latest,buildings(),language)],[]);
     else caption(w.every,[],[]);
   }
   function choose(next:Choice){choice=next;write();}
+  async function share(building:CityBuilding){
+    const picture=await act.share(building,language).catch(()=>null);if(!picture||dialog.open)return;const url=URL.createObjectURL(picture),image=dialog.querySelector('img')!,save=dialog.querySelector('a')!;
+    image.src=url;image.alt=[nameOf(building),countLine(building,state?.counted??null,language)].filter(Boolean).join(', ');save.href=url;save.download=`carpan-city-${(building.name??building.address).toLowerCase().replace(/[^a-z0-9]+/g,'-')}.jpg`;
+    dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});dialog.showModal();
+  }
   /** Back to the whole city; the keyboard returns to where it came from. */
   function leave(){if(!choice)return;choose(null);act.home();if(fromList)all.focus();fromList=false;}
   function unfold(open:boolean){list.hidden=!open;all.setAttribute('aria-expanded',String(open));}
@@ -52,14 +57,14 @@ export function createPage(start:CityLanguage,act:Actions){
   function writeAll(){
     const w=W();root.lang=language;document.title=w.title;for(const item of document.querySelectorAll<HTMLElement>('[data-word]'))item.textContent=w[item.dataset.word as keyof typeof w];
     for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
-    time.setAttribute('aria-label',w.time);const small=matchMedia('(max-width:759px)').matches;
+    time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const small=matchMedia('(max-width:759px)').matches;
     $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',small?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
     writeCounts();writeStatus();writeList();writeNewest();write();
   }
 
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.onclick=()=>{language=button.dataset.language as CityLanguage;act.language(language);writeAll();};
-  time.oninput=()=>{root.dataset.time=+time.value<.6?'day':'dark';act.hour(+time.value);};all.onclick=()=>unfold(list.hidden);
-  addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(!list.hidden){unfold(false);all.focus();}else leave();});
+  time.oninput=()=>{root.dataset.time=+time.value<.6?'day':'dark';act.hour(+time.value);};all.onclick=()=>unfold(list.hidden);dialog.querySelector('button')!.onclick=()=>dialog.close();
+  addEventListener('keydown',event=>{if(event.key!=='Escape'||dialog.open)return;if(!list.hidden){unfold(false);all.focus();}else leave();});
   addEventListener('pointerdown',event=>{if(!list.hidden&&!(event.target as Element).closest('#buildings,#all'))unfold(false);});
   matchMedia('(max-width:759px)').addEventListener('change',writeAll);writeAll();
 

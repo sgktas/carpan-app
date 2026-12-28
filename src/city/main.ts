@@ -18,6 +18,7 @@ let city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
   visit:slot=>city?.visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
+  async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}},
 });
 // The picture and the words stand on their own: a city that cannot be drawn leaves them in place.
@@ -44,7 +45,7 @@ function close(){const old=city;city=null;dispatcher=null;moving=false;root.clas
 function withoutScene(){lost=true;close();root.classList.add('still');}
 canvas.addEventListener('webglcontextlost',withoutScene);
 // The code and the models do not wait for the answer.
-const code=import('./scene').then(scene=>{mark('code');const kit=scene.loadKit();kit.catch(()=>{});return {createCity:scene.createCity,loadKit:scene.loadKit,kit:kit as typeof kit|null};});code.catch(()=>{});
+const code=import('./scene').then(scene=>{mark('code');const kit=scene.loadKit();kit.catch(()=>{});return {createCity:scene.createCity,shareCard:scene.shareCard,loadKit:scene.loadKit,kit:kit as typeof kit|null};});code.catch(()=>{});
 
 let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted]);

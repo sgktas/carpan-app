@@ -139,6 +139,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
     const boxes=[...taken],q=V();for(const s of signs){const d=s.userData as {w:number;h:number;o:number},p=s.position,distance=camera.position.distanceTo(p),u=height/(2*Math.tan(camera.fov*Math.PI/360)*distance),k=clamp(d.h*u,phone?19:24,40)/(d.h*u);
       s.rotation.y=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);s.scale.setScalar(k);q.copy(p).project(camera);const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,hw=d.w*u*k/2+4,r=[x-hw,y-d.h*u*k-3,x+hw,y+3],ok=q.z<1&&r[0]>14&&r[1]>4&&r[2]<width-14&&r[3]<height-4&&!boxes.some(b=>r[0]<b[2]&&r[2]>b[0]&&r[1]<b[3]&&r[3]>b[1]);
       if(ok)boxes.push(r);d.o=clamp(d.o+(ok?dt:-dt)*4,0,1);s.material.opacity=d.o;s.visible=d.o>0;}
+    return boxes;
   }
   hourly.push(now=>{headMaterial.color.set('#ffcf96').multiplyScalar(.5+now.night*2.2);marble.emissive.set('#ffc58a');marble.emissiveIntensity=Math.max(0,now.night-.3)*.11;for(const m of coinFaces){m.emissive.set('#e08a1e');m.emissiveIntensity=Math.max(0,now.night-.3)*.28;}for(const m of signMaterials)m.color.setScalar(.95+now.night*.1);});
 

@@ -15,8 +15,8 @@ export function createPicture({renderer,scene,camera,lite,now,U}:Stage){
     grade=new ShaderPass({uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float t;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}void main(){vec3 c=texture2D(tDiffuse,u).rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.06);c=mix(c,c*c*(3.-2.*c),.22);c*=mix(.78,1.,smoothstep(1.05,.35,length((u-.5)*vec2(1.05,1.))));c+=(h(gl_FragCoord.xy)-.5)*.018;gl_FragColor=vec4(c,1.);}'});
     for(const pass of [new RenderPass(scene,camera),bloom,new OutputPass(),grade])composer.addPass(pass);
   }
-  function resize(){
-    const w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,(lite?[1.6,1.25,1,.85]:[1.75,1,1,.8])[level]);renderer.setPixelRatio(p);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(p);composer.setSize(w,h);}
+  function resize(w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,(lite?[1.6,1.25,1,.85]:[1.75,1,1,.8])[level])){
+    renderer.setPixelRatio(p);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(composer){composer.setPixelRatio(p);composer.setSize(w,h);}
   }
   return {resize,passes:()=>composer?.passes.length??0,
     draw(near:number){if(!composer)return renderer.render(scene,camera);bloom!.strength=now.bloom*(1-.75*near);grade!.uniforms.t.value=U.time.value%7;composer.render();},
