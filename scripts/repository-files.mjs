@@ -41,6 +41,6 @@ roots.push('docs/circle-wallets.md','docs/carpan-arc-assets-2026-11-02.md','docs
 roots.push('docs/appearance-and-bridge-picker-2026-11-04.md','docs/bridge-readiness-2026-11-04.md');
 roots.push('e2e','playwright.config.ts');
 roots.push('scripts/city-recording.ts');
-roots.push('scripts/city-open.mjs');
+roots.push('scripts/city-open.mjs','scripts/city-load.ts','docs/carpan-city.md');
 roots.push('AGENTS.md','config','docs/release.md','scripts/release.ts','scripts/release-plan.ts','scripts/release.vite.config.ts');
 export function repositoryFiles(root){const files=[];function walk(path){const absolute=join(root,path);if(!existsSync(absolute))return;const stat=lstatSync(absolute);if(stat.isSymbolicLink())throw Error(`Repository symlink must be reviewed: ${path}`);if(stat.isDirectory()){if(['.git','node_modules','out','cache','coverage','__pycache__'].includes(path.split('/').at(-1)))return;for(const name of readdirSync(absolute))walk(`${path}/${name}`);}else if(stat.isFile())files.push(path);}for(const name of roots)walk(name);return [...new Set(files)].sort();}
