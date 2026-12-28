@@ -4,7 +4,7 @@ import {mockApi,openAs} from './support/api';
 /* These run one after another at the lowest quality, so the speed of the computer decides nothing. */
 test.describe.configure({mode:'serial'});
 const FIXED=[...Array(10)].map((_,slot)=>({slot,address:`0x${String(slot+1).padStart(40,'0')}`,name:`Known ${slot}`,level:'listed',source:null,count:null}));
-type Hook={city:{inspect():{vehicles:readonly {state:string}[];trains:number;badNumbers:number;geometries:number;textures:number};spawn(event:object):boolean;warm(seconds:number):void;level():number};open():Promise<void>;close():{geometries:number;textures:number}};
+type Hook={city:{detailed:Promise<void>;inspect():{vehicles:readonly {state:string}[];trains:number;badNumbers:number;geometries:number;textures:number};spawn(event:object):boolean;warm(seconds:number):void;level():number};open():Promise<void>;close():{geometries:number;textures:number}};
 const hook=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving')&&(window as unknown as {__city?:Hook}).__city,null,{timeout:90_000});
 
 async function openCity(page:Page){
@@ -27,6 +27,7 @@ test('a city with only the ten fixed buildings draws',async({page})=>{
 
 test('opening and closing the city five times leaves nothing behind',async({page})=>{
   test.setTimeout(300_000);const errors=await openCity(page);
-  const left=await page.evaluate(async()=>{const it=(window as unknown as {__city:Hook}).__city,list=[it.close()];for(let k=0;k<4;k++){await it.open();list.push(it.close());}return list;});
-  expect(left.length).toBe(5);expect(left[0].geometries).toBe(0);expect(left[0].textures).toBeLessThanOrEqual(2);for(const item of left)expect(item).toEqual(left[0]);expect(errors).toEqual([]);
+  const left=await page.evaluate(async()=>{const it=(window as unknown as {__city:Hook}).__city,list=[];for(let k=0;k<5;k++){if(k)await it.open();await it.city.detailed;list.push(it.close());}return list;});
+  expect(left.length).toBe(5);expect(left[0].geometries).toBe(0);// three.js keeps one small table of its own.
+  expect(left[0].textures).toBeLessThanOrEqual(1);for(const item of left)expect(item).toEqual(left[0]);expect(errors).toEqual([]);
 });

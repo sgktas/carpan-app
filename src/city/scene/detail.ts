@@ -21,7 +21,7 @@ export async function createTrees({scene,camera,U,lite}:Stage,kit:Kit,{trees}:Ci
   const N1=lite?8:18,N2=lite?70:180,group=new THREE.Group(),make=(g:THREE.BufferGeometry,m:THREE.Material,n:number,cast:boolean)=>{const k=new THREE.InstancedMesh(g,m,n);k.customDepthMaterial=depth;k.castShadow=cast;k.receiveShadow=true;k.frustumCulled=false;k.count=0;k.setColorAt(0,C());k.userData.leaf=true;group.add(k);return k;};
   const hi=make(kit.vehicle('tree','hi'),material,N1,false),lo=make(kit.vehicle('tree','lo'),material,N2,true),shade=make(lo.geometry,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),N1,true);
   const places=matrices.map(m=>V().setFromMatrixPosition(m)),big=new THREE.Matrix4().makeScale(2.05,2.05,2.05),held=new THREE.Matrix4(),dir=V(),dv=V(),tones=matrices.map((_,n)=>C().setHSL(.2+.05*((n*37)%11)/11,.25,.72+.2*((n*53)%17)/17));let wait=0;
-  return {group,show(){scene.add(group);wait=0;},
+  return {group,textures:[leaves,bark],show(){scene.add(group);wait=0;},
     step(dt:number,level:number){
       if((wait-=dt)>0)return;wait=.3;camera.getWorldDirection(dir);const order=places.map((p,n):[number,number]=>{dv.copy(p).sub(camera.position);const l=dv.length();return [l+(dv.dot(dir)<-3?90:0),n];}).sort((a,b)=>a[0]-b[0]),share=level>1?.4:1,a=Math.round(N1*share),cap=Math.round(N2*share);let i=0,j=0,k=0;
       order.forEach(([l,n],q)=>{if(q<a&&l<32){held.multiplyMatrices(matrices[n],big);hi.setMatrixAt(i,held);shade.setMatrixAt(i,held);hi.setColorAt(i++,tones[n]);}else if(j<cap&&l<120){held.multiplyMatrices(matrices[n],big);lo.setMatrixAt(j,held);lo.setColorAt(j++,tones[n]);}else{crowns.setMatrixAt(k,matrices[n]);stems.setMatrixAt(k,matrices[n]);crowns.setColorAt(k++,colours[n]);}});

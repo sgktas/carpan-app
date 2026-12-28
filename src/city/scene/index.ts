@@ -11,7 +11,7 @@ import {createVehicles} from './vehicles';
 
 export type Picked={slot:number}|{event:CityEvent}|null;
 export type CityScene={
-  ready:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;
+  ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;
   visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
   onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
   inspect():{vehicles:readonly Vehicle[];trains:number;badNumbers:number;geometries:number;textures:number;calls:number;triangles:number};
@@ -30,7 +30,7 @@ function release({scene,renderer,trash}:Stage,extra:readonly THREE.Texture[]){
 }
 
 export async function createCity(canvas:HTMLCanvasElement,options:Options):Promise<CityScene>{
-  const {phone,calm}=options,stage=createStage(canvas,{phone,calm}),{renderer,scene,camera,U}=stage;
+  const {phone,calm}=options,stage=createStage(canvas,{phone,calm}),{renderer,scene,camera,U,trash}=stage;
   const [kit]=await Promise.all([loadKit(),document.fonts.load(`650 40px ${FONT}`,'Aığ').catch(()=>[])]);
   const slots=new Map(options.buildings.map(b=>[b.address.toLowerCase(),b.slot]));
   createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),bridge=createBridge(stage,city,()=>city.hit(1,1.4)),water=createWater(stage);
@@ -54,8 +54,9 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   function frame(now:number){running=requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(Math.max(raw,0),.06);last=now;step(dt);signs(dt);draw();for(const listen of frames)listen(raw);}
   /** Leaves and corner shadow come once the city moves. */
   async function detail(){
-    const more=await import('./detail');if(closed)return;const next=await more.createTrees(stage,kit,city);if(closed){stage.scene.add(next.group);release(stage,[]);return;}
-    await picture.compile(next.group);if(closed)return;trees=next;next.show();picture.addShade(()=>more.createShade(stage));
+    const more=await import('./detail');if(closed)return;const next=await more.createTrees(stage,kit,city),late=()=>{scene.add(next.group);release(stage,next.textures);};
+    // Closed while this was on its way: nothing else would free it.
+    if(closed)return late();await picture.compile(next.group);if(closed)return late();trash.push(...next.textures);trees=next;next.show();picture.addShade(()=>more.createShade(stage));
   }
 
   /* A tap picks the nearest vehicle, otherwise the building behind it. */
@@ -73,9 +74,10 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   }
   const ready=(async()=>{city.step(1,0,1);await picture.compile();})();
 
-  return {ready,level:()=>level,lower,draw,
-    start(){if(running||closed)return;view.approach();last=performance.now();running=requestAnimationFrame(frame);void detail().catch(()=>{/* The city stays without the extra detail. */});},
-    dispose(){if(closed)return;closed=true;cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();picture.dispose();release(stage,kit.textures);},
+  let settle=()=>{};const detailed=new Promise<void>(done=>{settle=done;});
+  return {ready,detailed,level:()=>level,lower,draw,
+    start(){if(running||closed)return;view.approach();last=performance.now();running=requestAnimationFrame(frame);void detail().catch(()=>{/* The city stays without the extra detail. */}).then(settle);},
+    dispose(){if(closed)return;closed=true;settle();cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();picture.dispose();release(stage,kit.textures);},
     spawn:event=>traffic.spawn(event,event.to===null?null:slots.get(event.to.toLowerCase())??null),train:event=>bridge.call(event),
     warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);},
     visit(slot){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place);},

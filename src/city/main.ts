@@ -25,7 +25,7 @@ async function open(){
   city=await createCity($<HTMLCanvasElement>('city'),{buildings:answer.buildings,counted:answer.counted,signOf:building=>building.name,phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches,level:test.level??0});
   await city.ready;
   // The picture gives way only once the first frame is on the canvas.
-  city.onFrame(()=>document.documentElement.classList.add('moving'));city.start();
+  const drawn=new Promise<void>(done=>city?.onFrame(()=>done()));city.start();await drawn;document.documentElement.classList.add('moving');
 }
 // Read by the browser tests, which run against the real build on this computer.
 if(local)Object.assign(window,{__city:{get city(){return city;},open,draw:()=>city?.draw(),close(){const old=city;city=null;document.documentElement.classList.remove('moving');old?.dispose();const {geometries=0,textures=0}=old?.inspect()??{};return {geometries,textures};}}});
