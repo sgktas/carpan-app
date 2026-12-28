@@ -14,7 +14,7 @@ Tasarım: [2026-12-28-carpan-city-design.md](superpowers/specs/2026-12-28-carpan
 | 4 | Resim ve yazı 3B'yi beklemez, açılış hedefi tutar | Tuttu | `e2e/city.spec.ts`: "the picture and the words come before the 3D code"; `node scripts/city-open.mjs`, aşağıdaki tablo |
 | 5 | Tümleşik ekran kartı ve bir gerçek telefon | **Yarısı.** Tümleşik kart denendi, gerçek telefon denenmedi | Aşağıdaki "Tümleşik ekran kartı" bölümü |
 | 6 | Klavye, hareketi azalt, Türkçe ve İngilizce, 390 piksel | Tuttu | `e2e/city-live.spec.ts`: "the keyboard reaches every building and Escape goes back", "390 px: no sideways scroll, nothing covers the caption" (iki dil); `e2e/city.spec.ts`: "with reduced motion the camera stays still" |
-| 7 | Terminal'in indirme boyutu artmaz, bütün testler geçer | Tuttu: 3B kodu girmez, 2.075.798 bayttan 2.075.898 bayta çıktı (+100 bayt, şehir bağlantısı). 952 birim ve 271 tarayıcı testi geçti | `e2e/city.spec.ts`: "the Terminal does not carry the city"; `npm run verify`, `npm run e2e` |
+| 7 | Terminal'in indirme boyutu artmaz, bütün testler geçer | Tuttu: 3B kodu girmez, 2.075.798 bayttan 2.075.898 bayta çıktı (+100 bayt, şehir bağlantısı). 956 birim ve 274 tarayıcı testi geçti | `e2e/city.spec.ts`: "the Terminal does not carry the city"; `npm run verify`, `npm run e2e` |
 
 ## Açılış
 
@@ -23,11 +23,11 @@ Saniyede 50 megabit bağlantı, her seferinde boş tarayıcı profili, ortanca d
 | Ekran | Resim ve yazı | Hareketli şehir | İndirme | Saniyedeki kare |
 | --- | --- | --- | --- | --- |
 | Hedef | 1.500 ms | 4.000 ms | 2.000.000 bayt | |
-| Ana ekran kartı (RTX 3050 dizüstü), 1440×860 | 185 ms | 1.533 ms | 1.895.320 bayt | 135 |
-| Aynı kart, telefon boyutu 390×844 | 205 ms | 1.359 ms | 1.898.914 bayt | 145 |
+| Ana ekran kartı (RTX 3050 dizüstü), 1440×860 | 191 ms | 1.461 ms | 1.895.926 bayt | 130 |
+| Aynı kart, telefon boyutu 390×844 | 181 ms | 1.256 ms | 1.899.520 bayt | 145 |
 | Tümleşik kart (Intel Iris Xe), 1920×1080 | 188 ms | 1.571 ms | 1.904.732 bayt | 42, kalite düştükten sonra |
 
-Telefon satırı bir telefon değildir: aynı bilgisayarda telefon boyutunda açılmış sayfadır.
+Telefon satırı bir telefon değildir: aynı bilgisayarda telefon boyutunda açılmış sayfadır. Tümleşik kart satırı, bağımsız incelemenin düzeltmelerinden önce ölçüldü; diğer iki satır sonra.
 
 ## Tümleşik ekran kartı
 
@@ -43,12 +43,17 @@ Intel Iris Xe, 1920×1080. Tarayıcı `--adapter` seçeneğiyle bu karta alınd�
 
 | Ölçü | Sonuç | Sınır |
 | --- | --- | --- |
-| Şehir yanıtı (3.000 istek) | %95'i 6,0 ms içinde, hata 0 | hata 0 |
+| Şehir yanıtı (3.000 istek) | %95'i 6,8 ms içinde, hata 0 | hata 0 |
 | Özetin hazırlanması | 30 saniyede 6 kez | en çok 7 |
-| Terminal listesi, şehir yokken | %95'i 53,8 ms içinde | |
-| Terminal listesi, şehir yük altındayken | %95'i 58,3 ms içinde | 80,7 ms (1,5 katı) |
+| Terminal listesi, şehir yokken | %95'i 48,9 ms içinde | |
+| Terminal listesi, şehir yük altındayken | %95'i 54,3 ms içinde | 73,4 ms (1,5 katı) |
 
-Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitliliği canlıdakinden azdır. Canlı sunucunun işlemcisi, nginx ve internet bağlantısı bu ölçümde yok.
+Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitliliği canlıdakinden azdır. Günlük bina sayımı ölçüm başlamadan yapılır; sayımın yük altındaki etkisi bu tabloda yoktur. Canlı sunucunun işlemcisi, nginx ve internet bağlantısı da bu ölçümde yok.
+
+## Gecikme
+
+- Şehir ağın yaklaşık 20 saniye gerisinden gider. Çarpan'da bir kontrat takip edildiğinde blokları okuyan program 32 bloğu birlikte okur, yani kayıt yaklaşık 16 saniyelik parçalar halinde gelir. Sayfa bunu fark edince 35 saniye geriden gider ve ekranda da öyle yazar; böylece araçlar ileri sıçramaz (`server/cityFeed.test.ts`).
+- Kayıt sürekli 28 saniyeden fazla geride kalırsa sıçrama yine olur. Canlı kayıttaki gerçek gecikme ölçülmedi. **Yayından önce, bir kontrat takip edilirken `/api/arc/city` yanıtındaki `age` değeri izlenmeli.**
 
 ## Denenmedi
 
