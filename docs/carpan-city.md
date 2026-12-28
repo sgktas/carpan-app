@@ -25,9 +25,9 @@ Saniyede 50 megabit bağlantı, her seferinde boş tarayıcı profili, ortanca d
 | Hedef | 1.500 ms | 4.000 ms | 2.000.000 bayt | |
 | Ana ekran kartı (RTX 3050 dizüstü), 1440×860 | 191 ms | 1.461 ms | 1.895.926 bayt | 130 |
 | Aynı kart, telefon boyutu 390×844 | 181 ms | 1.256 ms | 1.899.520 bayt | 145 |
-| Tümleşik kart (Intel Iris Xe), 1920×1080 | 188 ms | 1.571 ms | 1.904.732 bayt | 42, kalite düştükten sonra |
+| Tümleşik kart (Intel Iris Xe), 1920×1080 | 179 ms | 1.310 ms | 1.905.338 bayt | 47, kalite düştükten sonra |
 
-Telefon satırı bir telefon değildir: aynı bilgisayarda telefon boyutunda açılmış sayfadır. Tümleşik kart satırı, bağımsız incelemenin düzeltmelerinden önce ölçüldü; diğer iki satır sonra.
+Telefon satırı bir telefon değildir: aynı bilgisayarda telefon boyutunda açılmış sayfadır.
 
 ## Tümleşik ekran kartı
 
