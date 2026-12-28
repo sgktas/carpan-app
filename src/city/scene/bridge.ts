@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {CityEvent} from '../contract';
 import {instances,type City} from './buildings';
 import type {Stage} from './look';
-import {V,at3,beside,cellOf,clamp,heading,lerp,OUT_JOIN,outRoad,rail,railAt,railLength,railTurn,warp} from './plan';
+import {V,beside,cellOf,clamp,heading,lerp,OUT_JOIN,outRoad,railAt,railLength,railTurn,warp} from './plan';
 
 const T1=62,T2=150,A0=22,A3=190,TOP=27;
 

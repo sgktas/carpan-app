@@ -23,7 +23,9 @@ let city:CityScene|null=null;
 async function open(){
   const [{createCity},answer]=await Promise.all([import('./scene'),fetch('/api/arc/city',{credentials:'omit'}).then(reply=>reply.ok?reply.json() as Promise<CityAnswer>:null)]);if(!answer)return;
   city=await createCity($<HTMLCanvasElement>('city'),{buildings:answer.buildings,counted:answer.counted,signOf:building=>building.name,phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches,level:test.level??0});
-  await city.ready;city.start();document.documentElement.classList.add('moving');
+  await city.ready;
+  // The picture gives way only once the first frame is on the canvas.
+  city.onFrame(()=>document.documentElement.classList.add('moving'));city.start();
 }
 // Read by the browser tests, which run against the real build on this computer.
 if(local)Object.assign(window,{__city:{get city(){return city;},open,draw:()=>city?.draw(),close(){const old=city;city=null;document.documentElement.classList.remove('moving');old?.dispose();const {geometries=0,textures=0}=old?.inspect()??{};return {geometries,textures};}}});

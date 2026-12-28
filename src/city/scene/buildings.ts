@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {CityBuilding,Counted} from '../contract';
-import type {Kit} from './assets';
+import {splice,type Kit} from './assets';
 import {C,NOISE,facadeMaterial,type Stage} from './look';
-import {splice} from './assets';
-import {HOUSES,PARKS,TAU,TOWERS,UEND,UL,UW,V,VEND,VL,VW,at3,cell,cellOf,clamp,fbm,front,hash,heading,heightOf,hill,lerp,n2,outRoad,pick,rng,shore,towerOf,warp,type Cell,type Random} from './plan';
+import {HOUSES,PARKS,TAU,TOWERS,UEND,UL,UW,V,VEND,VL,VW,cell,cellOf,clamp,fbm,front,hash,heading,heightOf,hill,lerp,n2,outRoad,pick,rng,shore,towerOf,warp,type Cell,type Random} from './plan';
 
 type P2=[number,number];
 type Ring=P2[];
