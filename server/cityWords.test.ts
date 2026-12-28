@@ -1,6 +1,7 @@
 import {expect,test} from 'bun:test';
 import type {CityBuilding,CityEvent} from '../src/city/contract';
-import {period,place,sentence,words} from '../src/city/words';
+import {cardOf,nameOf,period,place,sentence,signOf,words} from '../src/city/words';
+import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
 const say=(event:Partial<CityEvent>)=>[sentence({...BASE,...event},'tr'),sentence({...BASE,...event},'en')];
@@ -40,3 +41,11 @@ test('the covered time is a day, or the part of a day that was counted',()=>{
   expect(period(null,'tr')).toBe('');
 });
 test('both languages have every word',()=>{const tr=words('tr'),en=words('en');expect(Object.keys(tr).sort()).toEqual(Object.keys(en).sort());for(const list of [tr,en])for(const value of Object.values(list))expect(value.length).toBeGreaterThan(0);});
+
+test('two routers of one project are told apart, and a contract name carries its warning everywhere',()=>{
+  const named=(slot:number)=>{const {address,name,source}=FIXED[slot];return {slot,address,name,source,level:'verified',count:3} as CityBuilding;},contract:CityBuilding={slot:12,address:'0xc1',name:'FundsManagement',level:'contract',source:null,count:3},counted={from:Date.UTC(2026,11,27)/1000,to:Date.UTC(2026,11,28)/1000};
+  expect([nameOf(named(5),'tr'),nameOf(named(6),'tr'),nameOf(named(6),'en')]).toEqual(['Uniswap','Uniswap (önceki yönlendirici)','Uniswap (earlier router)']);
+  expect(place({to:FIXED[6].address,at:0},[named(6)],'en','UTC')).toBe('Uniswap (earlier router), 00:00:00');
+  expect(signOf(named(6),'en')).toEqual({name:'Uniswap (earlier router)',note:null});expect(signOf(contract,'tr')).toEqual({name:'FundsManagement',note:'Kontratın adı. Projesi doğrulanmadı.'});expect(signOf({...contract,name:null,level:'address'},'tr')).toBeNull();
+  expect(cardOf(contract,counted,'en')).toEqual({name:'FundsManagement',lines:['3 transactions, December 27, 2026','Contract name. Project not verified.']});expect(cardOf(named(2),counted,'en').lines).toEqual(['3 transactions, December 27, 2026']);
+});

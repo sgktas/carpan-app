@@ -12,7 +12,7 @@ export function counters(events:readonly CityEvent[]):Counters{
 
 const RETRY_S=.4,PATIENCE_S=20;
 /** Sends each transaction out as a vehicle, or as the train when money arrives. On a full road bridges and large amounts go first. */
-export function createDispatcher(scene:Pick<CityScene,'spawn'|'train'>):{add(events:readonly CityEvent[]):void;step(dt:number):void}{
+export function createDispatcher(scene:Pick<CityScene,'spawn'|'train'>):{add(events:readonly CityEvent[]):void;step(dt:number):void;/** Forgets what still waits. */clear():void}{
   let waiting:{event:CityEvent;since:number}[]=[],time=0,next=0;
   const rank=(event:CityEvent)=>event.say==='out'||event.say==='bridge'?Infinity:event.coin?event.units:0;
   const send=()=>{next=time+RETRY_S;waiting=waiting.filter(item=>time-item.since<=PATIENCE_S&&!scene.spawn(item.event));};
@@ -21,7 +21,8 @@ export function createDispatcher(scene:Pick<CityScene,'spawn'|'train'>):{add(eve
       if(!events.length)return;for(const event of events)if(event.say==='in')scene.train(event);else waiting.push({event,since:time});
       waiting.sort((a,b)=>rank(b.event)===rank(a.event)?0:rank(b.event)>rank(a.event)?1:-1);send();
     },
-    step(dt){time+=dt;if(time>=next&&waiting.length)send();}
+    step(dt){time+=dt;if(time>=next&&waiting.length)send();},
+    clear(){waiting=[];}
   };
 }
 

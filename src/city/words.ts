@@ -7,12 +7,12 @@ const en={
   tagline:'The Arc network, live as a city',
   every:'Every vehicle is a real Arc transaction',
   independent:'An independent project by Carpan. Not an official Arc or Circle product.',
-  live:'Live, about 20 seconds behind',late:'Latest data:',none:'No live data right now.',replay:'Playing a recording from {day}.',
+  live:'Live, about {n} seconds behind',late:'Latest data:',none:'No live data right now.',replay:'Playing a recording from {day}.',
   car:'Everything else',van:'100+ USDC or EURC',truck:'10,000+ USDC or EURC',failed:'Failed',train:'Money from the bridge',
   carShort:'Other',vanShort:'100+',truckShort:'10,000+',failedShort:'Failed',trainShort:'Bridge',minute:'last 60 seconds',
   buildings:'Buildings',time:'Time of day',day:'Day',night:'Night',latest:'Latest transactions',
   follow:'You are following this vehicle.',open:'Open in Terminal',back:'Back to the city',source:'Source of the name',
-  verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',
+  verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',counts:'Transactions',earlier:'earlier router',
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
@@ -22,12 +22,12 @@ const tr:CityWords={
   tagline:'Arc ağı, canlı bir şehir olarak',
   every:'Her araç gerçek bir Arc işlemi',
   independent:"Çarpan'ın bağımsız projesidir. Arc ya da Circle'ın resmi ürünü değildir.",
-  live:'Canlı, yaklaşık 20 saniye geriden',late:'Son veri:',none:'Canlı veri şu anda yok.',replay:'{day} kaydı oynuyor.',
+  live:'Canlı, yaklaşık {n} saniye geriden',late:'Son veri:',none:'Canlı veri şu anda yok.',replay:'{day} kaydı oynuyor.',
   car:'Diğer işlemler',van:'100+ USDC ya da EURC',truck:'10.000+ USDC ya da EURC',failed:'Başarısız',train:'Köprüden gelen para',
   carShort:'Diğer',vanShort:'100+',truckShort:'10.000+',failedShort:'Başarısız',trainShort:'Köprü',minute:'son 60 saniye',
   buildings:'Binalar',time:'Günün saati',day:'Gündüz',night:'Gece',latest:'Son işlemler',
   follow:'Bu aracı izliyorsun.',open:"Terminal'de aç",back:'Şehre dön',source:'Adın kaynağı',
-  verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',
+  verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
@@ -58,7 +58,11 @@ export function sentence(event:CityEvent,language:CityLanguage):string{
 }
 
 export const short=(address:string)=>`${address.slice(0,6)}…${address.slice(-4)}`;
-export const nameOf=(building:CityBuilding)=>building.name??short(building.address);
+/** Uniswap has two routers in the city; the older one says so. */
+const EARLIER='0x4fca4a51ab4f23a7447b3284fbd7d73289a89fb1';
+export const nameOf=(building:CityBuilding,language:CityLanguage)=>building.name===null?short(building.address):building.address===EARLIER?`${building.name} (${words(language).earlier})`:building.name;
+/** What stands on the roof. A name that only the contract gives itself never stands alone. */
+export const signOf=(building:CityBuilding,language:CityLanguage):{name:string;note:string|null}|null=>building.name===null?null:{name:nameOf(building,language),note:building.level==='contract'?words(language).contract:null};
 const clock=(at:number,language:CityLanguage,zone:string|undefined,seconds:boolean)=>{
   const text=new Date(at*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),timeZone:zone});return language==='tr'?text.replace(/:/g,'.'):text;};
 /** The visitor's own time zone unless one is given. */
@@ -66,7 +70,7 @@ export const timeOf=(at:number,language:CityLanguage,zone?:string)=>clock(at,lan
 /** Where and when: "Circle Gateway, 14:32:05". */
 export function place(event:Pick<CityEvent,'to'|'at'>,buildings:readonly CityBuilding[],language:CityLanguage,zone?:string):string{
   const to=event.to?.toLowerCase(),building=to&&buildings.find(item=>item.address.toLowerCase()===to),time=timeOf(event.at,language,zone);
-  return to?`${building?nameOf(building):short(to)}, ${time}`:time;
+  return to?`${building?nameOf(building,language):short(to)}, ${time}`:time;
 }
 export const dayOf=(at:number,language:CityLanguage)=>new Date(at*1000).toLocaleDateString(locale(language),{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 /** The day that was counted, or the hours of it. A record may start up to two minutes after midnight and still cover the day. */
@@ -79,4 +83,8 @@ export function period(counted:Counted|null,language:CityLanguage):string{
 /** "12,345 transactions, December 27, 2026"; null before the first count. */
 export function countLine(building:CityBuilding,counted:Counted|null,language:CityLanguage):string|null{
   if(building.count===null||!counted)return null;const w=words(language);return `${number(building.count,language)} ${building.count===1?w.one:w.transactions}, ${period(counted,language)}`;
+}
+/** The words of a building's share card. It leaves the page, so it says itself what is not proven. */
+export function cardOf(building:CityBuilding,counted:Counted|null,language:CityLanguage):{name:string;lines:string[]}{
+  return {name:nameOf(building,language),lines:[countLine(building,counted,language),building.level==='contract'?words(language).contract:null].filter(line=>line!==null)};
 }

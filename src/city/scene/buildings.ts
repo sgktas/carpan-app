@@ -52,7 +52,7 @@ const SHAPES:Shape[]=['twist','step','twin','taper','bullet','wedge','lens','ste
 type Tower={x:number;z:number;ry:number;id:number;c:string};
 
 export type City=ReturnType<typeof createBuildings>;
-export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null}){
+export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null}){
   const {scene,U,lite,phone,hourly,trash,camera}=stage,R=rng(77),r1=rng(4242),B=builder(R),{loft}=B,bySlot=new Map(options.buildings.map(b=>[b.slot,b]));
   const beacons:THREE.Vector3[]=[],trees:Tree[]=[],places:Place[]=[],props:THREE.Object3D[]=[];
   const box=(x:number,z:number,ry:number,w:number,d:number,y0:number,y1:number,o:Style={})=>loft([at(x,z,ry,rect(w,d)),at(x,z,ry,rect(w,d))],[y0,y1],o);
@@ -129,14 +129,25 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   /* Names on the roofs. */
   const signs:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>[]=[],signMaterials:THREE.MeshBasicMaterial[]=[];
   for(const b of [...options.buildings].sort((a,b)=>Number(b.slot===0)-Number(a.slot===0)||(b.count??0)-(a.count??0))){
-    const text=options.signOf(b),p=places.find(item=>item.slot===b.slot);if(!text||!p)continue;
-    const c=document.createElement('canvas'),g=c.getContext('2d')!,font=`650 96px ${FONT}`,h=b.slot===0||b.slot===2?1.7:1.9;g.font=font;const w=Math.ceil(g.measureText(text).width)+40;c.width=w;c.height=128;g.font=font;g.textBaseline='middle';g.fillStyle='#fff';g.lineJoin='round';g.lineWidth=13;g.strokeStyle='rgba(16,26,46,.78)';g.strokeText(text,20,68);g.fillText(text,20,68);
-    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}),k=new THREE.Mesh(new THREE.PlaneGeometry(h*w/128,h).translate(0,h/2,0),m);
-    k.position.set(p.x,p.h+.35,p.z);k.renderOrder=9;k.userData={slot:b.slot,w:h*w/128,h,o:1};scene.add(k);signs.push(k);signMaterials.push(m);
+    const p=places.find(item=>item.slot===b.slot);if(!options.signOf(b)||!p)continue;
+    const m=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}),k=new THREE.Mesh(new THREE.PlaneGeometry(),m);
+    k.position.set(p.x,p.h+.35,p.z);k.renderOrder=9;k.userData={slot:b.slot,building:b,told:'',w:0,h:0,/** The height of the name alone. */line:b.slot===0||b.slot===2?1.7:1.9,o:1};scene.add(k);signs.push(k);signMaterials.push(m);
   }
+  /** Writes the signs whose words have changed, also after the language was changed. */
+  function writeSigns(){
+    for(const k of signs){
+      const d=k.userData as {building:CityBuilding;told:string;w:number;h:number;line:number},{name,note}=options.signOf(d.building)!,told=`${name}|${note}`;if(told===d.told)continue;d.told=told;
+      const c=document.createElement('canvas'),g=c.getContext('2d')!,rows=[{text:name,font:`650 96px ${FONT}`,y:68},...(note?[{text:note,font:`550 60px ${FONT}`,y:158}]:[])];
+      const wide=Math.max(...rows.map(row=>{g.font=row.font;return Math.ceil(g.measureText(row.text).width);}))+40;c.width=wide;c.height=note?204:128;g.textBaseline='middle';g.textAlign='center';g.fillStyle='#fff';g.lineJoin='round';g.lineWidth=13;g.strokeStyle='rgba(16,26,46,.78)';
+      for(const row of rows){g.font=row.font;g.strokeText(row.text,wide/2,row.y);g.fillText(row.text,wide/2,row.y);}
+      d.w=d.line*wide/128;d.h=d.line*c.height/128;k.geometry.dispose();k.geometry=new THREE.PlaneGeometry(d.w,d.h).translate(0,d.h/2,0);
+      const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;k.material.map?.dispose();k.material.map=t;k.material.needsUpdate=true;
+    }
+  }
+  writeSigns();
   /** Names keep a readable size and give way to each other and to the words on the page. */
   function layoutSigns(dt:number,width:number,height:number,taken:readonly number[][]){
-    const boxes=[...taken],q=V();for(const s of signs){const d=s.userData as {w:number;h:number;o:number},p=s.position,distance=camera.position.distanceTo(p),u=height/(2*Math.tan(camera.fov*Math.PI/360)*distance),k=clamp(d.h*u,phone?19:24,40)/(d.h*u);
+    const boxes=[...taken],q=V();for(const s of signs){const d=s.userData as {w:number;h:number;line:number;o:number},p=s.position,distance=camera.position.distanceTo(p),u=height/(2*Math.tan(camera.fov*Math.PI/360)*distance),k=clamp(d.line*u,phone?19:24,40)/(d.line*u);
       s.rotation.y=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);s.scale.setScalar(k);q.copy(p).project(camera);const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,hw=d.w*u*k/2+4,r=[x-hw,y-d.h*u*k-3,x+hw,y+3],ok=q.z<1&&r[0]>14&&r[1]>4&&r[2]<width-14&&r[3]<height-4&&!boxes.some(b=>r[0]<b[2]&&r[2]>b[0]&&r[1]<b[3]&&r[3]>b[1]);
       if(ok)boxes.push(r);d.o=clamp(d.o+(ok?dt:-dt)*4,0,1);s.material.opacity=d.o;s.visible=d.o>0;}
     return boxes;
@@ -145,7 +156,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
 
   /* A building lights up when a vehicle arrives. */
   const glow=new Float32Array(64),bytes=glowMap.image.data as Uint8Array;let open=-1;
-  return {places:places as readonly Place[],props,signs,city,layoutSigns,materials:{marble,steel,headMaterial,poleMaterial,warning},trees:{matrices:near.map((_,n)=>{const m=new THREE.Matrix4();crowns.getMatrixAt(n,m);return m;}),colours:near.map((_,n)=>{const c=C();crowns.getColorAt(n,c);return c;}),crowns,stems},
+  return {places:places as readonly Place[],props,signs,city,layoutSigns,writeSigns,materials:{marble,steel,headMaterial,poleMaterial,warning},trees:{matrices:near.map((_,n)=>{const m=new THREE.Matrix4();crowns.getMatrixAt(n,m);return m;}),colours:near.map((_,n)=>{const c=C();crowns.getColorAt(n,c);return c;}),crowns,stems},
     hit(slot:number,k:number){glow[slot]=Math.min(1.5,glow[slot]+k);},
     open(slot:number|null){open=slot??-1;if(open>=0)glow[open]=1;},
     slotOf(hit:THREE.Intersection):number|null{const slot=hit.object===city&&hit.face?walls.attributes.aInfo.getZ(hit.face.a):(hit.object.userData.slot as number|undefined)??-1;return slot>=0&&bySlot.has(slot)?slot:null;},

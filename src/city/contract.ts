@@ -5,4 +5,4 @@ export type CityBuilding={slot:number;address:string;name:string|null;level:'ver
 /** Unix seconds; `to` is not part of the span when it is a midnight. */
 export type Counted={from:number;to:number};
 export type CityAnswer={buildings:CityBuilding[];counted:Counted|null;head:{block:number;at:number}|null;/** Seconds since the newest block, by the server's clock. */age:number|null;events:CityEvent[]};
-export const SLOTS=21,LIVE_S=60,LATE_S=120,DELAY_S=20,WINDOW_S=60,POLL_MS=10_000,RETRY_MS=30_000,BUILD_MS=5_000;
+export const SLOTS=21,LIVE_S=60,LATE_S=120,DELAY_S=20,/** While the record is written in groups of blocks. */LONG_DELAY_S=35,WINDOW_S=60,POLL_MS=10_000,RETRY_MS=30_000,BUILD_MS=5_000;

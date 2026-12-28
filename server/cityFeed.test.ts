@@ -77,3 +77,11 @@ test('the recording starts again after its last event',async()=>{
   // The last minute reaches back over the seam.
   expect(w.feed.recent().length).toBe(60);
 });
+
+test('a record written in groups of blocks makes the city stay farther behind, and say so, instead of jumping',async()=>{
+  // Following a contract makes the indexer read 32 blocks, sixteen seconds, together.
+  const all=Array.from({length:400},(_,i)=>event(i,T0-60+i)),grouped=(second:number)=>{const now=T0+Math.floor(second),at=now-now%16-2;return answer(now-at,all.filter(e=>e.at<=at&&e.at>at-60),{head:{block:1,at}});};
+  const w=world(grouped),said=new Set<number>();w.feed.onChange(state=>said.add(state.behind));await w.start();await w.pass(45);
+  const later=await w.pass(180);expect(later.length).toBeGreaterThan(170);expect(Math.max(...later.map(item=>item.late))).toBeLessThan(3);expect([...said].at(-1)).toBe(35);
+  const usual=world(healthy(all,5)),told=new Set<number>();usual.feed.onChange(state=>told.add(state.behind));await usual.start();await usual.pass(60);expect([...told]).toEqual([20]);
+});

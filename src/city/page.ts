@@ -3,7 +3,7 @@ import type {FeedState} from './feed';
 import type {CityLanguage} from './language';
 import {credits} from './credits';
 import {counters,type Counters} from './traffic';
-import {countLine,dayOf,nameOf,number,place,sentence,timeOf,words} from './words';
+import {cardOf,countLine,dayOf,nameOf,number,period,place,sentence,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
 type Actions={/** A building was chosen from the list. */visit(slot:number):void;home():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
@@ -25,7 +25,7 @@ export function createPage(start:CityLanguage,act:Actions){
     const w=W();
     if(choice&&'slot' in choice){
       const {slot}=choice,building=buildings().find(item=>item.slot===slot);if(!building)return leave();
-      caption(nameOf(building),[countLine(building,state!.counted,language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
+      caption(nameOf(building,language),[countLine(building,state!.counted,language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
     }else if(choice)caption(sentence(choice.event,language),[place(choice.event,buildings(),language),w.follow],[link(w.open,`/arc/tx/${choice.event.hash}`),back()]);
     else if(latest)caption(sentence(latest,language),[place(latest,buildings(),language)],[]);
     else caption(w.every,[],[]);
@@ -33,16 +33,18 @@ export function createPage(start:CityLanguage,act:Actions){
   function choose(next:Choice){choice=next;write();}
   async function share(building:CityBuilding){
     const picture=await act.share(building,language).catch(()=>null);if(!picture||dialog.open)return;const url=URL.createObjectURL(picture),image=dialog.querySelector('img')!,save=dialog.querySelector('a')!;
-    image.src=url;image.alt=[nameOf(building),countLine(building,state?.counted??null,language)].filter(Boolean).join(', ');save.href=url;save.download=`carpan-city-${(building.name??building.address).toLowerCase().replace(/[^a-z0-9]+/g,'-')}.jpg`;
+    image.src=url;const {name,lines}=cardOf(building,state?.counted??null,language);image.alt=[name,...lines].join(', ');save.href=url;save.download=`carpan-city-${(building.name?nameOf(building,'en'):building.address).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'')}.jpg`;
     dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});dialog.showModal();
   }
   /** Back to the whole city; the keyboard returns to where it came from. */
   function leave(){if(!choice)return;choose(null);act.home();if(fromList)all.focus();fromList=false;}
   function unfold(open:boolean){list.hidden=!open;all.setAttribute('aria-expanded',String(open));}
   function writeList(){
+    // The numbers never stand without the time they cover.
+    list.querySelector('p')!.textContent=state?.counted?`${W().counts}, ${period(state.counted,language)}`:'';
     list.querySelector('ol')!.replaceChildren(...[...buildings()].sort((a,b)=>(b.count??0)-(a.count??0)||a.slot-b.slot).map(building=>{
       const item=make('li'),button=make('button','',{type:'button',onclick(){unfold(false);fromList=true;choose({slot:building.slot});act.visit(building.slot);$('caption').focus();}});
-      button.append(make('b',nameOf(building)),make('span',building.count===null?'':number(building.count,language)));item.append(button);return item;}));
+      button.append(make('b',nameOf(building,language)),' ',make('span',building.count===null?'':number(building.count,language)));item.append(button);return item;}));
   }
   /** Shown only where the city cannot be. */
   function writeNewest(){
@@ -50,7 +52,7 @@ export function createPage(start:CityLanguage,act:Actions){
     $('latest').querySelector('ol')!.replaceChildren(...newest.map(event=>{const item=make('li'),a=link('',`/arc/tx/${event.hash}`);a.append(make('b',sentence(event,language)),make('span',place(event,buildings(),language)));item.append(a);return item;}));
   }
   function writeStatus(){
-    const w=W(),text=!state?'':state.mode==='live'?w.live:state.mode==='late'?`${w.late} ${timeOf(state.at!,language)}`:state.at===null?w.none:`${w.none} ${w.replay.replace('{day}',dayOf(state.at,language))}`;
+    const w=W(),text=!state?'':state.mode==='live'?w.live.replace('{n}',String(state.behind)):state.mode==='late'?`${w.late} ${timeOf(state.at!,language)}`:state.at===null?w.none:`${w.none} ${w.replay.replace('{day}',dayOf(state.at,language))}`;
     if($('status').textContent!==text)$('status').textContent=text;
   }
   function writeCounts(){if(counts)for(const kind of KINDS)numbers.get(kind)!.textContent=number(counts[kind],language);}
@@ -72,7 +74,7 @@ export function createPage(start:CityLanguage,act:Actions){
     language:()=>language,hour:()=>+time.value,
     /** Something was chosen in the 3D view, or left it. */
     choose(next:Choice){fromList=false;choose(next);},
-    state(next:FeedState){const changed=JSON.stringify(next.buildings)!==JSON.stringify(state?.buildings);state=next;writeStatus();if(changed){writeList();if(choice)write();}},
+    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted]),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();if(choice)write();}},
     /** The words follow the traffic: a large payment after three seconds, anything else after eight. */
     news(events:readonly CityEvent[],now:number){
       if(!events.length)return;newest=[...events.slice(-NEWEST).reverse(),...newest].slice(0,NEWEST);
@@ -81,7 +83,7 @@ export function createPage(start:CityLanguage,act:Actions){
       write();const say=$('say');say.classList.remove('in');void say.offsetWidth;say.classList.add('in');
     },
     /** The recording started or ended: what was said before belongs to the other time. */
-    forget(){latest=null;newest=[];told=listed=-Infinity;choice=null;write();writeNewest();},
+    forget(){latest=null;newest=[];told=listed=-Infinity;if(choice){choice=null;fromList=false;act.home();}write();writeNewest();},
     count(recent:readonly CityEvent[]){counts=counters(recent);writeCounts();}
   };
 }

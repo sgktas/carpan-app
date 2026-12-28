@@ -117,3 +117,9 @@ test('a missing file has no reader, and a file of another version is started aga
   const reader=openRecordReader(path)!;closing.push(reader);expect((await reader.page({filter:filter(),who:null,before:null,methods:()=>({})}))!.total).toBe(1);
 });
 test('an empty record has no page',async()=>{expect(await fresh().reader.page({filter:filter(),who:null,before:null,methods:()=>({})})).toBeNull();});
+
+test('counting a day with many addresses lets others have their turn all the way through',async()=>{
+  const {store,reader}=fresh();store.add({number:1,at:AT,txs:Array.from({length:70},(_,n)=>plain(n+1,{to:`0x${(n+1).toString(16).padStart(40,'0')}`}))},{});
+  let turns=0,going=true;const other=()=>{turns++;if(going)setImmediate(other);};setImmediate(other);const found=await reader.targets(AT,AT+1);going=false;
+  expect(found.size).toBe(70);expect(turns).toBeGreaterThanOrEqual(10);
+});

@@ -6,7 +6,7 @@ import {createPage} from './page';
 import {createGovernor} from './quality';
 import type {CityScene} from './scene';
 import {catchUp,createDispatcher} from './traffic';
-import {amount} from './words';
+import {amount,signOf} from './words';
 
 const STORED='carpan-language',root=document.documentElement,mark=(name:string)=>performance.mark(`city:${name}`);
 let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Private browsing */}
@@ -19,7 +19,7 @@ let city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
   visit:slot=>city?.visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
   async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
-  language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}},
+  language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
 });
 // The picture and the words stand on their own: a city that cannot be drawn leaves them in place.
 void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>{}).then(()=>requestAnimationFrame(()=>mark('picture')));
@@ -51,7 +51,7 @@ let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted]);
 async function build({buildings,counted}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
-  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>building.name,amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language()),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
   if(lost)return next.dispose();city=next;dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
@@ -69,10 +69,14 @@ const open=()=>opening??=(async()=>{try{do{const state=wanted!;shown=key(state);
 
 let replaying:boolean|null=null;
 feed.onChange(state=>{
-  const replay=state.mode==='recording';if(replaying!==null&&replay!==replaying){early=[];city?.clear();page.forget();}replaying=replay;
+  const replay=state.mode==='recording';if(replaying!==null&&replay!==replaying){early=[];dispatcher?.clear();city?.clear();page.forget();}replaying=replay;
   wanted=state;const changed=key(state)!==shown;if(changed&&shown)page.choose(null);page.state(state);if(changed&&!lost&&!opening)void open().catch(withoutScene);
+  // Without a city nothing is built again, so the list on the page is the one that is shown.
+  if(lost)shown=key(state);
 });
 document.addEventListener('visibilitychange',()=>feed.hidden(document.hidden));void feed.start();
+// A page opened in a background tab is never told that it is hidden.
+feed.hidden(document.hidden);
 
 // Read by the browser tests and the measurements, which run against the real build on this computer.
 if(local)Object.assign(window,{__city:{get city(){return city;},open,draw:()=>city?.draw(),close(){const {geometries=0,textures=0}=close()?.inspect()??{};return {geometries,textures};}}});

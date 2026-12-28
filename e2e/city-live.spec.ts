@@ -80,6 +80,7 @@ test('money leaving Arc drives out over the bridge, only arrivals ride the train
 
 test('the keyboard reaches every building and Escape goes back',async({page})=>{
   await openCity(page,live(),{flat:true});const all=page.getByRole('button',{name:'Buildings'}),names=page.locator('#buildings button');
+  await all.click();await expect(page.locator('#buildings p')).toHaveText('Transactions, December 28, 2026, 15:12–15:21 UTC');await expect(page.getByRole('button',{name:'Circle Gateway 28'})).toBeVisible();await all.click();
   await all.focus();await page.keyboard.press('Enter');await expect(all).toHaveAttribute('aria-expanded','true');await expect(names).toHaveCount(21);
   const reached:string[]=[];for(let k=0;k<30&&reached.length<21;k++){await page.keyboard.press('Tab');const text=await page.evaluate(()=>document.activeElement?.closest('#buildings')?document.activeElement.textContent:null);if(text)reached.push(text);}
   expect(new Set(reached).size).toBe(21);await page.keyboard.press('Enter');await expect(page.locator('#caption')).toBeFocused();await expect(page.locator('html')).toHaveClass(/held/);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:/Open in Terminal|Source of the name/}).first()).toBeFocused();
@@ -103,4 +104,25 @@ test('a building can be shared as a picture, and the page credits its models',as
   expect(picture).toMatchObject({width:1200,height:630,type:'image/jpeg'});expect(picture.size).toBeGreaterThan(20_000);await expect(card.locator('img')).toHaveAttribute('alt',/Circle Gateway, 28 işlem, 28 Aralık 2026/);
   await expect(card.getByRole('link',{name:'Resmi indir'})).toHaveAttribute('download','carpan-city-circle-gateway.jpg');await page.keyboard.press('Escape');await expect(card).toBeHidden();await expect(page.locator('#say')).toHaveText('Circle Gateway');
   await expect(page.locator('#notes')).toContainText("Çarpan'ın bağımsız projesidir. Arc ya da Circle'ın resmi ürünü değildir.");await expect(page.locator('#notes')).toContainText('değiştirildi');expect(await page.locator('#notes a').count()).toBeGreaterThanOrEqual(4);expect(errors).toEqual([]);
+});
+
+test('without the 3D view an open building stays open after the list has changed',async({page})=>{
+  let asked=0;const back=live({counted:{from:T-7200,to:T}});await openCity(page,()=>asked++?back():new Refusal(503,'closed'),{language:'en',flat:true});
+  await expect(page.getByRole('status')).toHaveText('Live, about 20 seconds behind',{timeout:45_000});
+  await page.getByRole('button',{name:'Buildings'}).click();await page.locator('#buildings button').filter({hasText:'Circle Gateway'}).click();
+  const before=asked;await expect.poll(()=>asked,{timeout:40_000}).toBeGreaterThan(before+1);await page.waitForTimeout(500);await expect(page.locator('#say')).toHaveText('Circle Gateway');
+});
+
+test('the camera goes home when the recording starts while a building is open',async({page})=>{
+  let down=false;const good=live();await openCity(page,()=>down?{...good(),head:null,age:null,events:[]}:good());
+  const eye=()=>page.evaluate(()=>((window as unknown as {__city:{city:{inspect():{camera:number[]}}}}).__city.city.inspect().camera)),home=await eye();
+  await page.getByRole('button',{name:'Buildings'}).click();await page.locator('#buildings button').filter({hasText:'Circle Gateway'}).click();
+  const away=async()=>{const now=await eye();return Math.hypot(...now.map((v,k)=>v-home[k]));};await expect.poll(away).toBeGreaterThan(20);
+  down=true;await expect(page.getByRole('status')).toContainText('No live data right now.',{timeout:30_000});await expect.poll(away,{timeout:20_000}).toBeLessThan(6);
+});
+
+test('a page opened in a background tab asks once and not again until it is seen',async({page})=>{
+  let asked=0;const good=live();await page.addInitScript(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>!(window as unknown as {seen?:boolean}).seen});HTMLCanvasElement.prototype.getContext=()=>null;});
+  await mockApi(page,{'/arc/city':()=>{asked++;return good();}});await openAs(page,'/city',{language:'en'});await page.waitForTimeout(13_000);expect(asked).toBe(1);
+  await page.evaluate(()=>{(window as unknown as {seen:boolean}).seen=true;document.dispatchEvent(new Event('visibilitychange'));});await expect.poll(()=>asked).toBe(2);
 });

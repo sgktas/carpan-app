@@ -24,3 +24,8 @@ test('the counters count every transaction, with or without a vehicle',()=>{
   const list=Array.from({length:500},(_,i)=>i%5===0?event(i,{say:'failed',coin:'USDC',units:5e10}):i%5===1?paid(i,150):i%5===2?paid(i,12_000):i%5===3?paid(i,12_000,'in'):event(i)),r=road(),d=createDispatcher(r.scene);d.add(list);d.step(1);
   expect(r.out).toEqual([]);expect(counters(list)).toEqual({car:100,van:100,truck:100,failed:100,train:100});
 });
+
+test('what still waits for a place on the road is dropped when the recording starts or ends',()=>{
+  const sent:string[]=[];let room=false;const one=createDispatcher({spawn:item=>{if(room)sent.push(item.hash);return room;},train(){}} as Parameters<typeof createDispatcher>[0]);
+  one.add([{hash:'0x1',block:1,at:1,say:'moved',coin:'USDC',units:1,to:null}]);one.clear();room=true;one.step(5);expect(sent).toEqual([]);
+});

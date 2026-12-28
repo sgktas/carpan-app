@@ -37,6 +37,8 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
 .rider{font-weight:600;font-size:12.5px;margin-top:-17px;text-shadow:0 0 6px rgba(6,12,26,.95),0 0 2px rgba(6,12,26,.95)}
 #buildings{position:fixed;z-index:2;right:var(--pad);top:calc(var(--pad)*.7 + 44px);width:300px;max-width:calc(100vw - 2*var(--pad));max-height:min(620px,calc(100dvh - 130px));overflow:auto;overscroll-behavior:contain;background:rgba(14,20,33,.94);border-radius:8px;padding:8px 0}
 #buildings ol,#latest ol{list-style:none;margin:0;padding:0}
+#buildings p{margin:0;padding:12px 18px 6px;font-size:13px;color:rgba(255,255,255,.72)}
+#buildings p:empty{display:none}
 #buildings button{display:flex;justify-content:space-between;gap:16px;width:100%;padding:9px 18px;text-align:left}
 #buildings button:hover{background:rgba(255,255,255,.09)}
 #buildings button:focus-visible{outline-offset:-3px}

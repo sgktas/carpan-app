@@ -234,7 +234,10 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
     if(closed)throw new Error('The record was closed.');
     // An address may have been forgotten since its rows were counted.
     const one=db.query('SELECT address FROM who WHERE id=?');
-    for(const [target,n] of counts){const row=one.get(target) as {address:Uint8Array}|null;if(row)found.set(hexOf(row.address),n);}
+    let done=0;for(const [target,n] of counts){
+      if(done++%stretch===stretch-1){await breathe();if(closed)throw new Error('The record was closed.');}
+      const row=one.get(target) as {address:Uint8Array}|null;if(row)found.set(hexOf(row.address),n);
+    }
     return found;
   };
   /** The transactions of the last seconds before the newest block, oldest first. */
