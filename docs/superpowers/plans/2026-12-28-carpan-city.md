@@ -117,7 +117,7 @@ Kalıcı adresler, yer sırasıyla:
 
 ```ts
 test('the first list comes from at least three hours of record',…)   // 2 h 59 min → refresh() false, 10 buildings, counted null, every count null; 3 h → true, counted equals the coverage
-test('later lists come from the whole UTC day before',…)             // counted.from/to are the day's bounds; a transaction at 23:59:59 counts, 00:00:00 does not
+test('later lists come from the whole UTC day before',…)             // a full day → counted is 00:00–24:00; 21 h of record → counted.from is the start of the record, to is 24:00; a transaction at 23:59:59 counts, 00:00:00 does not
 test('a day with less than twenty unbroken hours keeps the old list',…) // 19 h 59 min → false and an identical current(); 20 h → true
 test('the same day is counted once',…)                               // second refresh() false and targets() not called again
 test('buildings that stay keep their place',()=>{
@@ -150,16 +150,18 @@ test('the count lets other work run between stretches',…)            // a setI
 
 Kural sırası, ilk uyan kazanır:
 
-| Koşul | `say` |
-| --- | --- |
-| `ok===false` | `failed` (tutar yok) |
-| `ok===null` | `unread` (tutar yok) |
-| alıcı `ARC_BRIDGES` içinde ya da cümle `bridge` | USDC/EURC yalnız sıfır adresinden çıktıysa `in`, yalnız sıfır adresine gittiyse `out`, ikisi de ya da hiçbiri değilse `bridge` |
-| cümle `swap` / `approve` / `create` | aynısı |
-| cümle `deposit`, `liquidity` | `pool` |
-| cümle `send`, tutar > 0 | `sent` |
-| diğerleri, tutar > 0 | `moved` |
-| geri kalan | `app` |
+| Koşul | `say` | `coin` ve `units` |
+| --- | --- | --- |
+| `ok===false` | `failed` | `null`, 0 |
+| `ok===null` | `unread` | `null`, 0 |
+| alıcı `ARC_BRIDGES` içinde ya da cümle `bridge` | USDC/EURC yalnız sıfır adresinden çıktıysa `in`, yalnız sıfır adresine gittiyse `out`, ikisi de ya da hiçbiri değilse `bridge` | o yöndeki en büyük hareket; `bridge` için `toldAmounts` |
+| cümle `swap` / `approve` / `create` | aynısı | `toldAmounts` |
+| cümle `deposit`, `liquidity` | `pool` | `toldAmounts` |
+| cümle `send`, tutar > 0 | `sent` | `toldAmounts` |
+| diğerleri, tutar > 0 | `moved` | `toldAmounts` |
+| geri kalan | `app` | `null`, 0 |
+
+Tutar aracın boyunu ve dolu yoldaki sırasını belirler; cümlede yalnız `in`, `out`, `moved` ve `sent` için yazılır.
 
 ```ts
 test('the result comes before everything else',…)          // a failed bridge call → 'failed', units 0, coin null
@@ -198,7 +200,7 @@ test('fifty vehicles equal the Terminal rows',…)           // 50 hashes: block
 test('without a record the buildings still come',…)        // status 200, head null, age null, events []
 test('a failed reading is not kept',…)                     // the reader throws once → head null; the next request after 5 s is whole
 test('age comes from the server clock',…)                  // head.at = now−37 → age 37
-test('only the first request of a page counts as an opening',…) // ?open=1 → +1; none → +0; a crawler user agent → +0; city_opens has exactly the columns day, opens
+test('only the first request of a page counts as an opening',…) // ?open=1 → +1; none → +0; a crawler user agent → +0; city_opens has exactly the columns day, opens; days older than 90 are deleted
 test('an unknown query is refused',…)                      // ?open=2 or ?x=1 → 400
 test('polling the city is not product usage',…)            // productUsage.test.ts: 3 GET /arc/city → no traffic row
 test('the live guard covers the city',…)                   // limit 1 → the second request of one address gets 429, another address 200
@@ -212,7 +214,7 @@ test('the live guard covers the city',…)                   // limit 1 → the 
 ### Task 4: Ayrı sayfa
 
 **Files:**
-- Create: `city.html`, `src/city/main.ts`, `src/city/city.css`, `src/city/language.ts`, `src/city/words.ts`, `src/city/assets/still-wide.webp`, `src/city/assets/still-phone.webp`
+- Create: `city.html`, `src/city/main.ts`, `src/city/city.css`, `src/city/language.ts`, `src/city/words.ts`, `src/city/scene/index.ts` (yalnız boş `createCity`; içi Görev 5'te), `src/city/assets/still-wide.webp`, `src/city/assets/still-phone.webp`
 - Modify: `vite.config.ts` (`rollupOptions.input`: `index.html`, `city.html`), `scripts/release.ts` (`dist/city.html` de zorunlu), `scripts/repository-files.mjs` (`city.html`), `deploy/carpan.nginx.conf`, `deploy/carpan.https.nginx.conf`
 - Test: `server/cityPage.test.ts`, `server/releaseNginx.test.ts`, `server/releaseTool.test.ts`, `e2e/city.spec.ts`
 
@@ -230,12 +232,13 @@ test('language: link, then the site choice, then the browser, otherwise English'
 });
 test('both languages hold the same words and none is empty',…)
 test('the name never joins a Circle mark',…)               // no "Arc City" in city.html, src/city or the share texts
-test('city.html carries its own share card and no inline script',…) // title, description, og:image 1200×630, canonical https://carpan.app/city
+test('city.html carries its own share card and no inline script',…) // title, description, og:image tag 1200×630 (the file arrives in Task 9), canonical https://carpan.app/city
 // server/releaseNginx.test.ts, for both site files
 test('the city opens its own page, uncached, with the shared headers',…) // "= /city" → try_files /city.html =404, no-cache, HEADERS; https also REPORT; "= /city/" → 301 /city
 // server/releaseTool.test.ts: a build without city.html is refused; the expected package list gains dist/city.html
 // e2e/city.spec.ts
 test('the picture and the words come before the 3D code',…) // scene chunk held back: picture, name, tagline and note are visible
+test('the first code of the city stays small',…)           // static JS of city.html ≤ 40 KB, no React and no Node polyfill in it
 test('the Terminal does not carry the city',…)              // static files of index.html contain no "WebGLRenderer"; total ≤ measured size + 600 bytes
 ```
 
@@ -248,7 +251,7 @@ test('the Terminal does not carry the city',…)              // static files of
 
 **Files:**
 - Create: `src/city/scene/{plan,look,assets,buildings,vehicles,bridge,camera,index}.ts`, `src/city/assets/*` (model dosyası, tanım, resimler, `SOURCES.json`)
-- Modify: `package.json`, `package-lock.json` (`three` 0.185.1; geliştirme için `@types/three` 0.185.4)
+- Modify: `src/city/main.ts` (`/arc/city`'yi bir kez okur, `createCity`'yi çağırır; sürekli sorma Görev 7'de), `.gitattributes` (`*.bin binary`, `*.jpg binary`), `package.json`, `package-lock.json` (`three` 0.185.1; geliştirme için `@types/three` 0.185.4)
 - Test: `server/cityPlan.test.ts`, `e2e/city-scene.spec.ts`
 
 **Interfaces:**
@@ -268,7 +271,7 @@ export type CityScene={ready:Promise<void>;start():void;dispose():void;spawn(eve
 export function createCity(canvas:HTMLCanvasElement,options:{buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null;phone:boolean;calm:boolean;level:number}):Promise<CityScene>;
 ```
 
-- [ ] **Step 1: Bağımlılıkları Node 22'nin npm'iyle ekle** (`npm` 10; kilit dosyası sunucunun sürümüyle uyuşmalı), sonra `npm ci` temiz geçmeli. Modellerin lisans sayfalarını yeniden aç; CC BY ve CC0 değişmediyse `SOURCES.json`'a yapımcı, bağlantı, lisans ve "değiştirildi" notunu yaz.
+- [ ] **Step 1: Bağımlılıkları sunucunun npm'iyle ekle.** Bu bilgisayarda Node 26 var, kilit dosyası ise Node 22'nin npm'iyle uyuşmalı: `npx -y -p node@22.23.2 -p npm@10 npm install --save-exact three@0.185.1` ve aynı biçimde `--save-dev @types/three@0.185.4`; sonra aynı npm ile `npm ci --dry-run` temiz geçmeli. Modellerin lisans sayfalarını yeniden aç; CC BY ve CC0 değişmediyse `SOURCES.json`'a yapımcı, bağlantı, lisans ve "değiştirildi" notunu yaz.
 - [ ] **Step 2: Başarısız testleri yaz**
 
 ```ts
@@ -284,13 +287,14 @@ test('height follows the rate, so a full day looks like nine minutes',()=>{
 test('vehicle size follows the amount',…)                  // 99.999999 → car, 100 → van, 9,999.99 → van, 10,000 → truck; USDC and EURC alike
 test('nine recorded minutes drive with almost no overlap',…) // overlapping samples ≤ 0.2 % (draft: 146 of 101,504), no NaN
 test('a failed vehicle stops on the way, one without a building passes through',…)
-// e2e/city-scene.spec.ts
+// e2e/city-scene.spec.ts — runs serially, starts at the lowest quality, and feeds frame times through the test hook,
+// so the speed of the computer never lowers the quality or gives up; e2e/city-live.spec.ts does the same
 test('a city with only the ten fixed buildings draws',…)   // empty lots, badNumbers 0, no console error
 test('opening and closing the city five times leaves nothing behind',…) // renderer.info geometries and textures return to the first value
 ```
 
 - [ ] **Step 3:** `bun test server/cityPlan.test.ts` ve `npm run e2e -- city-scene.spec.ts` → FAIL
-- [ ] **Step 4: Taslağı bölümlerine göre taşı.** Tohum sayıları, ölçüler, renkler ve üç gün saati değişmez. Değişenler: bina yeri artık sıraya değil `towerOf(slot)`'a, biçimi aynı kule numarasındaki `order`'a bağlıdır; yer 0–2 darphane, istasyon ve kemerdir; yakın yaprak ve gölge ayrıntısı ayrı `import()` ile gelir; testlerin okuduğu `window.__city` yalnız `127.0.0.1` ve `localhost`'ta vardır (e2e üretim derlemesini sınar).
+- [ ] **Step 4: Taslağı bölümlerine göre taşı.** Tohum sayıları, ölçüler, renkler ve üç gün saati değişmez. Değişenler: bina yeri artık sıraya değil `towerOf(slot)`'a, biçimi aynı kule numarasındaki `order`'a bağlıdır; yer 0–2 darphane, istasyon ve kemerdir; ray yolunun yanına, giden para için dar bir araç yolu ve kıyı yolundan ona çıkan bir rampa eklenir (tren yolu değişmez); yakın yaprak ve gölge ayrıntısı ayrı `import()` ile gelir; testlerin okuduğu `window.__city` yalnız `127.0.0.1` ve `localhost`'ta vardır (e2e üretim derlemesini sınar).
 - [ ] **Step 5:** Aynı komutlar ve `npm run typecheck` → PASS. Gündüz, akşam, gece ve telefon görüntülerini `taslak3b-*.jpg` ile yan yana koy; fark varsa düzelt.
 - [ ] **Step 6: Commit.** `Bring the realistic city into the product`
 
@@ -317,12 +321,12 @@ test('with reduced motion the camera stays still',…)
 
 - [ ] **Step 2:** `bun test server/cityQuality.test.ts` → FAIL
 - [ ] **Step 3:** Kararı ve açılış sırasını yaz: veri isteği, sahne kodu ve modeller aynı anda istenir; ilk kare gölgeli ama GTAO, bloom ve yakın yaprak olmadan çizilir, bunlar arka planda derlenip sonra eklenir; resim ilk kareyle yumuşakça değişir.
-- [ ] **Step 4: Ölç.** `node scripts/city-open.mjs`: yerel üretim derlemesi, 50 megabit, beş boş profil; iki işaretin ortancasını ve indirilen baytı yazar. Beklenen: ≤ 1,5 sn, ≤ 4 sn, ≤ 2.000.000 bayt.
+- [ ] **Step 4: Ölç.** `node scripts/city-open.mjs`: yerel üretim derlemesi, 50 megabit, beş boş profil; ekran kartının adını (yazılım çizimi çıkarsa ölçüm sayılmaz), iki işaretin ortancasını ve indirilen baytı yazar. Beklenen: ≤ 1,5 sn, ≤ 4 sn, ≤ 2.000.000 bayt.
   - **Boyut bugünkü dosyalarla tutmuyor:** model dosyası 1,12 MB, resimler 0,80 MB, kod ve yazı tipi yaklaşık 0,3 MB. Sırayla: `arac.webp` ve `tugla.webp` yeniden sıkıştırılır, kayıt yalnız gerekince indirilir, model hassasiyeti düşürülür. Her kısmadan sonra Görev 5'teki yan yana karşılaştırma yinelenir.
   - **Süre tutmazsa:** ilk kare kalite 2 ile açılır, sonra yükselir. Yine tutmazsa sayılar ürün sahibine sunulur; görünüm kısılmaz.
 - [ ] **Step 5:** `bun test server/cityQuality.test.ts` ve `npm run e2e -- city.spec.ts` → PASS
 - [ ] **Step 6: Commit.** `Open the city quickly and fall back on weak devices`
-- [ ] **Step 7: Ürün sahibine göster:** dört görüntü ve ölçüm sonuçları.
+- [ ] **Step 7: Ürün sahibine göster:** dört görüntü (biri köprüdeki yeni araç yolu) ve ölçüm sonuçları.
 
 ### Task 7: Veri akışı ve kesinti
 
@@ -401,7 +405,7 @@ test('390 px: no sideways scroll, nothing covers the caption',…) // Turkish an
 - [ ] **Step 2:** `bun test server/cityWords.test.ts server/cityTraffic.test.ts` ve `npm run e2e -- city-live.spec.ts` → FAIL
 - [ ] **Step 3: Yaz.** Kararlar:
   - Araç, binasını adresle bulur; liste değişirse sahne durağan resmin arkasında yeniden kurulur.
-  - Giden para için ray yolunun yanına dar bir araç yolu ve kıyı yolundan ona çıkan bir rampa eklenir; tren yolu değişmez.
+  - Giden paranın aracı, Görev 5'te eklenen köprü yolundan çıkar.
   - İlk yanıtta ve gizli sekmeden dönüşte birikmiş olaylar girişe yığılmaz: `warm` ile çizilmeden sürülüp yollara dağıtılır.
   - Sayaçların altında "son 60 saniye" / "last 60 seconds" yazar.
   - Klavye için "Binalar" / "Buildings" düğmesi 21 binayı sıradan düğmeler olarak listeler. Durum yazısı `role="status"`; sürekli değişen büyük yazı ekran okuyucuya kendiliğinden okunmaz.
@@ -450,7 +454,8 @@ test('the usage report lists the daily city openings',…)
 
 - [ ] **Step 2:** `bun test server/productUsage.test.ts` ve `npm run e2e -- terminal-live.spec.ts` → FAIL
 - [ ] **Step 3:** Yaz. Bağlantı yönlendirici `Link`'i değildir, çünkü uygulama tanımadığı adresi `/`'e gönderir. Gizlilik metnine tek cümle: şehir sayfasının yalnız günlük açılış sayısı tutulur. `docs/release.md`'ye sıra eklenir: önce sürüm, sonra nginx dosyası (`nginx -t`, yeniden yükleme, `/city` ve `/` denetimi). Geri dönüş: önce nginx yedeği, sonra eski sürüm. Bu görev sunucuda hiçbir şey çalıştırmaz.
-- [ ] **Step 4:** Aynı komutlar → PASS
+  README'ye üçüncü taraf model ve resimlerin kaynak notu (`SOURCES.json` bağlantısı) eklenir.
+- [ ] **Step 4:** Aynı komutlar → PASS. `npm run e2e:visual`, değişiklikten önce ve sonra ayrı `E2E_SHOTS` klasörlerine alınır; canlı Terminal görüntülerinde yalnız ağ durumu şeridi farklı olmalı.
 - [ ] **Step 5: Commit.** `Link the Terminal to the city`
 
 ### Task 11: Yük, gerçek cihaz ve son denetim
@@ -459,7 +464,7 @@ test('the usage report lists the daily city openings',…)
 - Create: `scripts/city-load.ts`
 - Test: betiğin kendisi ve bütün takım
 
-- [ ] **Step 1: Yük betiğini yaz.** Geçici klasörde kayıttan çoğaltılmış 24 saatlik bir veritabanı ve yerel sunucu kurar; `127.0.0.1` dışındaki adresi reddeder. Her sahte ziyaretçi ayrı `X-Forwarded-For` kullanır, yoksa adres başına sınır devreye girer. 30 saniye boyunca saniyede 100 `/arc/city` isteği, yanında saniyede 5 `/arc/transactions`.
+- [ ] **Step 1: Yük betiğini yaz.** Geçici klasörde kayıttan çoğaltılmış 24 saatlik bir veritabanı ve yerel sunucu kurar; `127.0.0.1` dışındaki adresi reddeder. Her sahte ziyaretçi, Terminal istekleri dahil, ayrı `X-Forwarded-For` kullanır, yoksa adres başına sınır devreye girer. 30 saniye boyunca saniyede 100 `/arc/city` isteği, yanında saniyede 5 `/arc/transactions`.
 - [ ] **Step 2: Çalıştır.** `bun scripts/city-load.ts`. Beklenen: hata 0; özet hazırlama ≤ 7; `/arc/transactions` yanıtlarının %95'lik süresi yüksüz ölçümün en çok 1,5 katı ya da en çok 20 ms fazlası.
 - [ ] **Step 3: Bütün denetimler.** `npm run verify` ve `npm run e2e` → PASS; `node scripts/city-open.mjs` hedefte.
 - [ ] **Step 4: Gerçek cihaz.** Tümleşik ekran kartı: tarayıcı o karta alınır, 1920×1080'de saniyedeki kare ve kalite kademesi yazılır. Telefon: ürün sahibinin kendi telefonu gerekir. Onay verirse yalnız derlenmiş sayfa ve hazır bir yanıt, ev ağında deneme süresince açılır; onay ya da telefon yoksa "denenmedi" yazılır.
