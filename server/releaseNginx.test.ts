@@ -55,6 +55,14 @@ test('every page route falls back to the uncached index and hashed assets stay i
   expect(location(app(https),'= /index.html')).toContain(REPORT);
 });
 
+test('the city opens its own page, uncached, with the shared headers',()=>{
+  for(const source of [https,http]){
+    const city=location(app(source),'= /city');expect(city).toContain('try_files /city.html =404;');expect(city).toContain('add_header Cache-Control "no-cache";');expect(city).toContain(HEADERS);
+    expect(location(app(source),'= /city/')).toContain('return 301 /city$is_args$args;');
+  }
+  expect(location(app(https),'= /city')).toContain(REPORT);
+});
+
 test('only sign-in requests share the per-address limit, whatever their letter case',()=>{
   const map=blocks(https,'map').find(item=>item.name==='$uri $carpan_auth_key')!.body;expect(map).toMatch(/default\s+"";/);
   const pattern=/"~\*([^"]+)"\s+\$binary_remote_addr;/.exec(map)![1],match=new RegExp(pattern,'i');

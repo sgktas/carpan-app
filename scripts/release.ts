@@ -71,7 +71,7 @@ export function checkRelease(context:ReleaseContext,args:ReleaseArgs):ReleaseMan
   if(requireCleanCommit(context,args.branch)!==commit)refuse('Doğrulama sırasında commit değişti.');
 
   const files=[...sources,...folderFiles(join(folder,'dist'),'dist'),{path:'release.json',data:Buffer.from(JSON.stringify({commit,shortCommit,builtAt})+'\n')}];
-  if(!files.some(file=>file.path==='dist/index.html'))refuse('Derlemede index.html yok.');
+  for(const page of ['index.html','city.html'])if(!files.some(file=>file.path===`dist/${page}`))refuse(`Derlemede ${page} yok.`);
   requireSafe(files);requireSelfContained(context,sources,folder);
   const archive=createPackage(files,now),manifest:ReleaseManifest={commit,shortCommit,builtAt,release:releaseName(now,commit),branch:args.branch,sha256:digest(archive),bytes:archive.length,files:Object.fromEntries(files.map(file=>[file.path,digest(file.data)]).sort())};
   writeFileSync(join(folder,'package.tar.gz'),archive);writeFileSync(join(folder,'activate-release.sh'),installer);
