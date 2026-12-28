@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
 import {mockApi,openAs} from './support/api';
 import {laterFiles,staticFiles} from './support/built';
 
@@ -35,4 +35,25 @@ test('the first code of the city stays small',()=>{
 test('the Terminal does not carry the city',()=>{
   const files=staticFiles('index.html');for(const [name,{text}] of files)expect([name,text.includes('WebGLRenderer')]).toEqual([name,false]);
   expect(sum(files,'.js')+sum(files,'.css')).toBeLessThanOrEqual(TERMINAL_BYTES+600);
+});
+
+type Seen={__city:{city:{level():number;inspect():{camera:number[]}}|null};__cityTest:{level?:number;frame?:number}};
+const ANSWER={buildings:[],counted:null,head:1,age:0,events:[]},shown=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000});
+
+test('without WebGL, or on a device that is too slow, the picture stays',async({page,context})=>{
+  test.setTimeout(120_000);const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));
+  await page.addInitScript(()=>{HTMLCanvasElement.prototype.getContext=()=>null;});await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});
+  await expect(page.locator('html')).toHaveClass(/still/);await expect(page.locator('html')).not.toHaveClass(/moving/);await expect(page.getByRole('heading',{level:1,name:'Carpan City'})).toBeVisible();await expect(page.locator('#still img')).toBeVisible();
+  // A device with 19 frames a second: the first steps lower the quality, then the city closes.
+  const slow=await context.newPage();slow.on('pageerror',error=>errors.push(String(error)));await slow.addInitScript(()=>{(window as unknown as Seen).__cityTest={level:2,frame:1/60};});await mockApi(slow,{'/arc/city':ANSWER});await openAs(slow,'/city',{language:'en'});await shown(slow);
+  expect(await slow.evaluate(()=>(window as unknown as Seen).__city.city?.level())).toBe(2);await slow.evaluate(()=>{(window as unknown as Seen).__cityTest.frame=1/19;});
+  await slow.waitForFunction(()=>(window as unknown as Seen).__city.city?.level()===3,null,{timeout:60_000});await expect(slow.locator('html')).toHaveClass(/still/,{timeout:60_000});await expect(slow.locator('html')).not.toHaveClass(/moving/);
+  expect(await slow.evaluate(()=>(window as unknown as Seen).__city.city)).toBeNull();await expect(slow.locator('#still img')).toBeVisible();expect(errors).toEqual([]);
+});
+
+test('with reduced motion the camera stays still',async({page})=>{
+  test.setTimeout(120_000);await page.emulateMedia({reducedMotion:'reduce'});await page.addInitScript(()=>{(window as unknown as Seen).__cityTest={level:3,frame:1/60};});
+  await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});await shown(page);
+  const camera=()=>page.evaluate(()=>(window as unknown as Seen).__city.city!.inspect().camera),first=await camera();await page.waitForTimeout(2000);const later=await camera();
+  expect(first).toHaveLength(3);later.forEach((value,k)=>expect(value).toBeCloseTo(first[k],3));
 });

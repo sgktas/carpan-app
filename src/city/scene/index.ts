@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type {CityBuilding,CityEvent,Counted} from '../contract';
-import {loadKit} from './assets';
+import {loadKit,type Kit} from './assets';
 import {createBridge} from './bridge';
 import {FONT,createBuildings} from './buildings';
 import {createCamera} from './camera';
 import {createGround,createRanges,createStage,createWater,type Stage} from './look';
+import {LOWEST} from '../quality';
 import {createPicture} from './picture';
 import {V,createTraffic,heading,warp,type Car,type Vehicle} from './plan';
 import {createVehicles} from './vehicles';
@@ -14,12 +15,12 @@ export type CityScene={
   ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;
   visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
   onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
-  inspect():{vehicles:readonly Vehicle[];trains:number;badNumbers:number;geometries:number;textures:number;calls:number;triangles:number};
+  inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;geometries:number;textures:number;calls:number;triangles:number};
   /** For pictures and measurements. */
   draw():void;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
 };
-type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null;phone:boolean;calm:boolean;level:number};
-export const LOWEST=3;
+type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):string|null;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
+export {loadKit};
 
 /** Frees everything that the scene put on the graphics card. */
 function release({scene,renderer,trash}:Stage,extra:readonly THREE.Texture[]){
@@ -31,12 +32,13 @@ function release({scene,renderer,trash}:Stage,extra:readonly THREE.Texture[]){
 
 export async function createCity(canvas:HTMLCanvasElement,options:Options):Promise<CityScene>{
   const {phone,calm}=options,stage=createStage(canvas,{phone,calm}),{renderer,scene,camera,U,trash}=stage;
-  const [kit]=await Promise.all([loadKit(),document.fonts.load(`650 40px ${FONT}`,'Aığ').catch(()=>[])]);
-  const slots=new Map(options.buildings.map(b=>[b.address.toLowerCase(),b.slot]));
+  const [kit]=await Promise.all([options.kit.catch(reason=>{release(stage,[]);throw reason;}),document.fonts.load(`650 40px ${FONT}`,'Aığ').catch(()=>[])]);
+  performance.mark('city:kit');const slots=new Map(options.buildings.map(b=>[b.address.toLowerCase(),b.slot]));
   createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),bridge=createBridge(stage,city,()=>city.hit(1,1.4)),water=createWater(stage);
   const traffic=createTraffic({phone,seed:1,arrive(car){if(car.slot!==null)city.hit(car.slot,car.kind==='car'?.4:.9);}}),vehicles=createVehicles(stage,kit,traffic,city),view=createCamera(stage),picture=createPicture(stage);
   stage.reflections();stage.setHour(1,true);
 
+  performance.mark('city:built');
   let level=0,running=0,last=0,beat=0,closed=false,trees:Awaited<ReturnType<typeof import('./detail').createTrees>>|null=null,followed:Car|null=null;
   const picks:((picked:Picked)=>void)[]=[],frames:((dt:number)=>void)[]=[];
   function lower(){if(level>=LOWEST)return false;level++;if(level===2)city.thin();water.every(level>2?4:level>1?2:1);picture.setLevel(level);return true;}
@@ -85,5 +87,5 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
     home(){followed=null;city.open(null);view.home();},setHour(hour){stage.setHour(hour);},
     onPick(listener){picks.push(listener);},onFrame(listener){frames.push(listener);},
     look(u,v,y,az,el,distance){const [x,z]=warp(u,v);view.hold([V(x,y,z),az+heading(u,v),el,distance]);},
-    inspect(){const {memory,render}=renderer.info;return {vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
+    inspect(){const {memory,render}=renderer.info;return {camera:camera.position.toArray(),vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
 }

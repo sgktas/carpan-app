@@ -11,12 +11,12 @@ import asphaltUrl from '../assets/asphalt.webp?url';
 import aerialUrl from '../assets/asphalt-aerial.webp?url';
 import pavingUrl from '../assets/paving.webp?url';
 import grassUrl from '../assets/grass.webp?url';
+import {unpack,type Packed,type Raw} from './models';
 
 /** Ready-made models and photographed surfaces. Their authors and licences are listed in ../assets/SOURCES.json. */
 type Lamps={front:number[]|null;tail:number[]|null};
 type HouseMeta={dim:[number,number,number];list:[string,number,number,number,number,number][];g:number[]};
-type Meta={mesh:Record<string,[number,number,number,number,number,number]>;vehicles:Record<string,Lamps>;houses:Record<string,HouseMeta>;parts:Record<string,number[]>;mean:Record<string,number[]>};
-type Raw={p:Float32Array;n:Float32Array;u:Float32Array;c:Float32Array;x:Uint16Array|Uint32Array};
+type Meta=Packed&{vehicles:Record<string,Lamps>;houses:Record<string,HouseMeta>;parts:Record<string,number[]>;mean:Record<string,number[]>};
 type Piece={N:number;x:Uint32Array;p:Float32Array;n:Float32Array;u:Float32Array;/** Shade. */a:Float32Array;/** Random number of the part. */r:Float32Array};
 type Quad=[number[][],number[],number[][],number];
 export type Uniforms={night:{value:number};lit:{value:number};time:{value:number};glow:{value:THREE.Texture|null};sun:{value:THREE.Color}};
@@ -46,14 +46,7 @@ export async function loadKit(){
     read(binUrl).then(answer=>new Response(answer.body!.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()),
     read(metaUrl).then(answer=>answer.json() as Promise<Meta>),texture(vehiclesUrl),
     ...[trim1Url,trim2Url,objectsUrl,plasterUrl,brickUrl,asphaltUrl,aerialUrl,pavingUrl,grassUrl].map(url=>texture(url,true))]);
-  const surfaces={asphalt,asphaltAerial,paving,grass,brick},mean=(name:string)=>new THREE.Vector3(...meta.mean[name]);
-  function raw(name:string):Raw{
-    const [o,nv,ni,ps,us,big]=meta.mesh[name];let q=o;const skip=(bytes:number)=>{const at=q;q+=Math.ceil(bytes/4)*4;return at;};
-    const P=new Int16Array(bin,skip(nv*6),nv*3),N=new Int8Array(bin,skip(nv*3),nv*3),U=new Int16Array(bin,skip(nv*4),nv*2),C=new Uint8Array(bin,skip(nv*3),nv*3),x=big?new Uint32Array(bin,skip(ni*4),ni):new Uint16Array(bin,skip(ni*2),ni);
-    const p=new Float32Array(nv*3),n=new Float32Array(nv*3),u=new Float32Array(nv*2),c=new Float32Array(nv*3);
-    for(let i=0;i<nv;i++)for(let k=0;k<3;k++){p[i*3+k]=P[k*nv+i]*ps;n[i*3+k]=N[k*nv+i]/127;c[i*3+k]=C[k*nv+i]/255;if(k<2)u[i*2+k]=U[k*nv+i]*us;}return {p,n,u,c,x};
-  }
-
+  const raw=unpack(new Uint8Array(bin),meta),surfaces={asphalt,asphaltAerial,paving,grass,brick},mean=(name:string)=>new THREE.Vector3(...meta.mean[name]);
   /** Only the paint takes the colour that the code gives a vehicle. */
   function vehicleMaterial(U:Uniforms){
     const m=new THREE.MeshPhysicalMaterial({map:paint,roughness:.4,metalness:.1,clearcoat:1,clearcoatRoughness:.06});m.onBeforeCompile=s=>{s.uniforms.uNight=U.night;
