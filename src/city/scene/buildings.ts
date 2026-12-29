@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import type {CityBuilding,Counted} from '../contract';
+import {HOUSE as OWN,type CityBuilding,type Counted} from '../contract';
 import {splice,type Kit} from './assets';
+import {createHouse,housePlace,type House} from './house';
 import {C,NOISE,facadeMaterial,type Stage} from './look';
 import {HOUSES,PARKS,TAU,TOWERS,UEND,UL,UW,V,VEND,VL,VW,cell,cellOf,clamp,fbm,front,hash,heading,heightOf,hill,lerp,n2,outRoad,pick,rng,shore,towerOf,warp,type Cell,type Random} from './plan';
 
@@ -17,7 +18,7 @@ const ROOF=10,PLAIN=9,LED=11;
 export const FONT="'Geist Variable','Segoe UI',sans-serif";
 
 /** Draws one shape many times. */
-export function instances<T>({scene}:Pick<Stage,'scene'>,g:THREE.BufferGeometry,m:THREE.Material,list:readonly T[],put:(item:T,o:THREE.Object3D,k:THREE.InstancedMesh,n:number)=>void,options:InstanceOptions={}){
+export function instances<T>({scene}:{scene:THREE.Object3D},g:THREE.BufferGeometry,m:THREE.Material,list:readonly T[],put:(item:T,o:THREE.Object3D,k:THREE.InstancedMesh,n:number)=>void,options:InstanceOptions={}){
   const k=new THREE.InstancedMesh(g,m,list.length),o=new THREE.Object3D();
   list.forEach((item,n)=>{o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.setScalar(1);put(item,o,k,n);o.updateMatrix();k.setMatrixAt(n,o.matrix);});k.castShadow=options.cast??true;k.receiveShadow=true;scene.add(k);return k;
 }
@@ -113,7 +114,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   const street=(t:Tree)=>t.length<4||t[1]>-68&&t[0]<107,near=trees.filter(t=>street(t)&&!onRamp(t[0],t[1])),far=trees.filter(t=>!street(t)),low=new THREE.IcosahedronGeometry(.95,1).scale(1,1.15,1).translate(0,.95,0);
   const plant=([u,v,s,y=0]:Tree,o:THREE.Object3D)=>{const [x,z]=warp(u,v);o.position.set(x,y,z);o.rotation.y=r5()*6;o.scale.set(s,s*(.9+r5()*.3),s);},tint=(k:THREE.InstancedMesh,n:number,q=1)=>k.setColorAt(n,C().setHSL(.21+r5()*.08,.3+r5()*.16,(.12+r5()*.09)*q));
   for(const t of near)if(!t[3])t[2]*=1.75;
-  const crowns=instances(stage,crown,leaf,near,(t,o,k,n)=>{plant(t,o);tint(k,n);}),held=new THREE.Matrix4(),stems=instances(stage,new THREE.CylinderGeometry(.05,.09,.95,6).translate(0,.45,0),new THREE.MeshStandardMaterial({color:'#4a3b30',roughness:1}),near,(_,o,__,n)=>{crowns.getMatrixAt(n,held);held.decompose(o.position,o.quaternion,o.scale);},{cast:false});
+  const crowns=instances(stage,crown,leaf,near,(t,o,k,n)=>{plant(t,o);tint(k,n);}),held=new THREE.Matrix4(),stem=new THREE.CylinderGeometry(.05,.09,.95,6).translate(0,.45,0),bark=new THREE.MeshStandardMaterial({color:'#4a3b30',roughness:1}),stems=instances(stage,stem,bark,near,(_,o,__,n)=>{crowns.getMatrixAt(n,held);held.decompose(o.position,o.quaternion,o.scale);},{cast:false});
   const groups:Record<string,Tree[]>={};for(const t of far)(groups[Math.floor((t[0]+70)/45)+'_'+Math.floor((t[1]+210)/70)]??=[]).push(t);
   const woods=Object.values(groups).map(list=>{const k=instances(stage,low,leaf,list,(t,o,m,n)=>{plant(t,o);o.scale.y*=1+r5()*.5;tint(m,n,.55);},{cast:!lite});k.computeBoundingSphere();return k;});
 
@@ -124,7 +125,12 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   // Boats along the promenade.
   {const r=rng(31),s=new THREE.Shape();s.moveTo(-1.1,-.3);s.lineTo(-1.1,.3);s.quadraticCurveTo(.4,.42,1.3,0);s.quadraticCurveTo(.4,-.42,-1.1,-.3);const g=loose(new THREE.ExtrudeGeometry(s,{depth:.42,bevelEnabled:false}).rotateX(-Math.PI/2),new THREE.BoxGeometry(.9,.24,.4).translate(-.2,.52,0),new THREE.CylinderGeometry(.025,.025,2.7,6).translate(.2,1.6,0)),list:number[][]=[];for(let k=0;k<17;k++){const u=46+k*2.7;list.push([u,front(u)+1.7+(k%2)*.3,Math.PI/2+(r()-.5)*.1]);}instances(stage,g,new THREE.MeshStandardMaterial({color:'#eef0f0',roughness:.35}),list,([u,v,a],o)=>{const [x,z]=warp(u,v);o.position.set(x,-1.55,z);o.rotation.y=a+heading(u,v);});}
 
-  const stepHouses=createHouses(stage,kit,HOUSES);
+  const blocks=createHouses(stage,kit,HOUSES);
+
+  /* The reader's own house. It is built when it is first needed, so nobody else pays for it, and hidden for a picture that leaves the page. */
+  let own:House|null=null,housed=false,night=0;const HOME:CityBuilding={slot:OWN,address:'',name:null,level:'address',source:null,count:null};places.push(housePlace(phone));
+  const showHouse=(on:boolean)=>{if(on)own??=createHouse(stage,{crown,leaf,stem,bark});if(own)own.group.visible=on;blocks.hide(on?cellOf(OWN):null);};
+  function setHouse(on:boolean){if(on===housed)return;housed=on;showHouse(on);writeSigns();}
 
   /* A flag on the roof of every building that the reader follows. */
   const flags=new Map<number,THREE.Group>(),POLE=4.4,flagTime={value:0},cloth=new THREE.PlaneGeometry(3,1.7,14,1).translate(1.5,0,0),pole=new THREE.CylinderGeometry(.07,.09,POLE,8).translate(0,POLE/2,0),white=new THREE.MeshBasicMaterial({color:'#f2f5fb',fog:false,toneMapped:false}),blue=new THREE.MeshBasicMaterial({color:'#3f82ff',side:THREE.DoubleSide,fog:false,toneMapped:false});
@@ -143,7 +149,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   }
   /* Names on the roofs. */
   const signs:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>[]=[],signMaterials:THREE.MeshBasicMaterial[]=[];
-  const marked=(slot:number)=>flags.has(slot)||options.marked.includes(slot);
+  const marked=(slot:number)=>slot===OWN||flags.has(slot)||options.marked.includes(slot);
   function addSign(b:CityBuilding){
     const p=places.find(item=>item.slot===b.slot);if(!p)return;
     const m=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}),k=new THREE.Mesh(new THREE.PlaneGeometry(),m);
@@ -151,8 +157,8 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   }
   /** Writes the signs whose words have changed, also after the language was changed. A building that has nothing to say has none. */
   function writeSigns(){
-    for(const b of options.buildings){
-      const said=options.signOf(b),k=signs.find(item=>item.userData.slot===b.slot)??(said?addSign(b):undefined);if(!k)continue;const d=k.userData as {told:string;w:number;h:number;line:number};if(!said){d.told='';continue;}
+    for(const b of [...options.buildings,HOME]){
+      const said=b===HOME&&!housed?null:options.signOf(b),k=signs.find(item=>item.userData.slot===b.slot)??(said?addSign(b):undefined);if(!k)continue;const d=k.userData as {told:string;w:number;h:number;line:number};if(!said){d.told='';continue;}
       const {name,note}=said,told=`${name}|${note}`;if(told===d.told)continue;d.told=told;
       const c=document.createElement('canvas'),g=c.getContext('2d')!,rows=[{text:name,font:`650 96px ${FONT}`,y:68},...(note?[{text:note,font:`550 60px ${FONT}`,y:158}]:[])];
       const wide=Math.max(...rows.map(row=>{g.font=row.font;return Math.ceil(g.measureText(row.text).width);}))+40;c.width=wide;c.height=note?204:128;g.textBaseline='middle';g.textAlign='center';g.fillStyle='#fff';g.lineJoin='round';g.lineWidth=13;g.strokeStyle='rgba(16,26,46,.78)';
@@ -190,33 +196,34 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
     }
     return boxes;
   }
-  hourly.push(now=>{headMaterial.color.set('#ffcf96').multiplyScalar(.5+now.night*2.2);marble.emissive.set('#ffc58a');marble.emissiveIntensity=Math.max(0,now.night-.3)*.11;for(const m of coinFaces){m.emissive.set('#e08a1e');m.emissiveIntensity=Math.max(0,now.night-.3)*.28;}for(const m of signMaterials)m.color.setScalar(.95+now.night*.1);});
+  hourly.push(now=>{night=now.night;headMaterial.color.set('#ffcf96').multiplyScalar(.5+now.night*2.2);marble.emissive.set('#ffc58a');marble.emissiveIntensity=Math.max(0,now.night-.3)*.11;for(const m of coinFaces){m.emissive.set('#e08a1e');m.emissiveIntensity=Math.max(0,now.night-.3)*.28;}for(const m of signMaterials)m.color.setScalar(.95+now.night*.1);});
 
   /* A building lights up when a vehicle arrives. */
   const glow=new Float32Array(64),bytes=glowMap.image.data as Uint8Array;let open=-1;
-  return {places:places as readonly Place[],props,signs,flags,flag,city,layoutSigns,writeSigns,materials:{marble,steel,headMaterial,poleMaterial,warning},trees:{matrices:near.map((_,n)=>{const m=new THREE.Matrix4();crowns.getMatrixAt(n,m);return m;}),colours:near.map((_,n)=>{const c=C();crowns.getColorAt(n,c);return c;}),crowns,stems},
+  return {places:places as readonly Place[],props,signs,flags,flag,setHouse,showHouse,housed:()=>housed,houseParts:():THREE.Object3D[]=>housed&&own?own.group.children:[],city,layoutSigns,writeSigns,materials:{marble,steel,headMaterial,poleMaterial,warning},trees:{matrices:near.map((_,n)=>{const m=new THREE.Matrix4();crowns.getMatrixAt(n,m);return m;}),colours:near.map((_,n)=>{const c=C();crowns.getColorAt(n,c);return c;}),crowns,stems},
     hit(slot:number,k:number){glow[slot]=Math.min(1.5,glow[slot]+k);},
     open(slot:number|null){open=slot??-1;if(open>=0)glow[open]=1;},
-    slotOf(hit:THREE.Intersection):number|null{const slot=hit.object===city&&hit.face?walls.attributes.aInfo.getZ(hit.face.a):(hit.object.userData.slot as number|undefined)??-1;return slot>=0&&bySlot.has(slot)?slot:null;},
+    slotOf(hit:THREE.Intersection):number|null{const slot=hit.object===city&&hit.face?walls.attributes.aInfo.getZ(hit.face.a):(hit.object.userData.slot as number|undefined)??-1;return slot>=0&&(bySlot.has(slot)||slot===OWN&&housed)?slot:null;},
     thin(){for(const k of woods)k.count>>=1;},
     step(dt:number,time:number,reach:number){
-      coin.rotation.y+=dt*.7;warning.color.set('#ff4a3d').multiplyScalar(Math.sin(time*2.4)>.2?2.6:.3);stepHouses(dt,reach);
-      let dirty=false;for(let n=0;n<64;n++){const next=Math.max(n===open?.6:0,glow[n]-dt*.7);if(next===glow[n])continue;glow[n]=next;bytes[n*4]=Math.min(next,1)*255;dirty=true;}if(dirty)glowMap.needsUpdate=true;
+      coin.rotation.y+=dt*.7;warning.color.set('#ff4a3d').multiplyScalar(Math.sin(time*2.4)>.2?2.6:.3);blocks.step(dt,reach);
+      let dirty=false;for(let n=0;n<64;n++){const next=Math.max(n===open?.6:0,glow[n]-dt*.7);if(next===glow[n])continue;glow[n]=next;bytes[n*4]=Math.min(next,1)*255;dirty=true;}if(dirty)glowMap.needsUpdate=true;own?.step(night,glow[OWN]);
     }};
 }
 
 /** Ordinary buildings, put together from the facade kit: detailed ones near the camera, plain ones farther away. */
 function createHouses({scene,camera,U,lite}:Stage,kit:Kit,list:readonly Cell[]){
-  type Lot={m:THREE.Matrix4;p:THREE.Vector3;c:THREE.Color;brick:number;q:number};
+  type Lot={cell:Cell;m:THREE.Matrix4;p:THREE.Vector3;c:THREE.Color;brick:number;q:number};
   const S=.47,TINT=['#94695a','#b9ab97','#7d5a4e','#c9bfae','#a08872','#6e4f46','#b3aca0','#8f7a6c','#a39a8e','#85614f'],lots:Record<string,Lot[]>=Object.fromEntries(Object.keys(kit.houseSizes).map(k=>[k,[]])),FLOORS:[string,number][]=[['D',4],['E',5],['F',6],['G',7],['H',8],['I',10],['J',12]];let last='';
   for(const c of list){const r=rng(hash('k'+c.i+c.j)),far=Math.hypot(c.i-4.1,(c.j-1.7)*1.25),nv=c.j===5?1:2,edge=c.i<2&&c.j>2;for(let a=0;a<2;a++)for(let b=0;b<nv;b++){const u=lerp(c.u0,c.u1,(a+.5)/2),v0=lerp(c.v0,c.v1,b/nv),v1=lerp(c.v0,c.v1,(b+1)/nv),v=(v0+v1)/2,e=warp(lerp(c.u0,c.u1,a/2),v),f=warp(lerp(c.u0,c.u1,(a+1)/2),v),wide=Math.hypot(e[0]-f[0],e[1]-f[1])-.04;
     let t:string;if(nv===1)t=a?(c.i%2?'C':'B'):(c.i%2?'A':'C');else{const floors=clamp((17-far*2.5)*(.55+r()*.75)/(3*S),4,edge?4:12);t=FLOORS.map(([k,n]):[number,string]=>[Math.abs(n-floors)+(k===last&&!edge?2.2:0)+r()*.8,k]).sort((x,y)=>x[0]-y[0])[0][1];last=t;}
-    const [w,d]=kit.houseSizes[t],q=Math.floor(r()*TINT.length),dp=nv===1?S:Math.min(S*1.12,(v1-v0-.12)/d),v2=nv===1?c.v1-d*dp/2-.12:b?v1-d*dp/2-.04:v0+d*dp/2+.04,[x,z]=warp(u,v2),m=new THREE.Matrix4().compose(V(x,.02,z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),heading(u,v2)+(b===0&&nv===2?Math.PI:0)),V(wide/w,S,dp));lots[t].push({m,p:V(x,0,z),c:C(TINT[q]),brick:r()<.62?1:0,q:r()});}}
-  const materials=kit.houseMaterials(U),near=lite?18:34,all:{list:Lot[];hi:THREE.InstancedMesh;lo:THREE.InstancedMesh}[]=[],info=(k:THREE.InstancedMesh)=>k.userData.b as THREE.InstancedBufferAttribute,set=(k:THREE.InstancedMesh,i:number,e:Lot)=>{k.setMatrixAt(i,e.m);k.setColorAt(i,e.c);info(k).setXY(i,e.brick,e.q);},unseen=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+    const [w,d]=kit.houseSizes[t],q=Math.floor(r()*TINT.length),dp=nv===1?S:Math.min(S*1.12,(v1-v0-.12)/d),v2=nv===1?c.v1-d*dp/2-.12:b?v1-d*dp/2-.04:v0+d*dp/2+.04,[x,z]=warp(u,v2),m=new THREE.Matrix4().compose(V(x,.02,z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),heading(u,v2)+(b===0&&nv===2?Math.PI:0)),V(wide/w,S,dp));lots[t].push({cell:c,m,p:V(x,0,z),c:C(TINT[q]),brick:r()<.62?1:0,q:r()});}}
+  const materials=kit.houseMaterials(U),near=lite?18:34,all:{list:Lot[];hi:THREE.InstancedMesh;lo:THREE.InstancedMesh;shadow:THREE.InstancedMesh}[]=[],info=(k:THREE.InstancedMesh)=>k.userData.b as THREE.InstancedBufferAttribute,set=(k:THREE.InstancedMesh,i:number,e:Lot)=>{k.setMatrixAt(i,e.m);k.setColorAt(i,e.c);info(k).setXY(i,e.brick,e.q);},unseen=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
   for(const [t,l] of Object.entries(lots)){if(!l.length)continue;
     const make=(far:boolean,n:number)=>{const g=kit.house(t,far),k=new THREE.InstancedMesh(g,materials,n);k.userData={mirror:true,b:new THREE.InstancedBufferAttribute(new Float32Array(n*2),2)};g.setAttribute('aB',info(k));k.receiveShadow=true;k.frustumCulled=false;for(let i=0;i<n;i++)set(k,i,l[i]);scene.add(k);return k;},hi=make(false,Math.min(l.length,lite?2:4)),lo=make(true,l.length);
-    const shadow=new THREE.InstancedMesh(kit.shell(t),unseen,l.length);l.forEach((e,i)=>shadow.setMatrixAt(i,e.m));shadow.castShadow=true;shadow.userData.leaf=true;scene.add(shadow);all.push({list:l,hi,lo});}
-  const dir=V(),dv=V();let wait=0;
-  return (dt:number,reachScale:number)=>{if((wait-=dt)>0)return;wait=.25;camera.getWorldDirection(dir);const reach=near*reachScale;
-    for(const {list,hi,lo} of all){const order=list.map((e):[number,Lot]=>{dv.copy(e.p).sub(camera.position);const a=dv.length();return [dv.dot(dir)<-9?a+200:a,e];}).sort((a,b)=>a[0]-b[0]);let i=0,j=0;for(const [a,e] of order)if(a<reach&&i<hi.instanceMatrix.count)set(hi,i++,e);else set(lo,j++,e);hi.count=i;lo.count=j;for(const k of [hi,lo]){k.instanceMatrix.needsUpdate=k.instanceColor!.needsUpdate=info(k).needsUpdate=true;}}};
+    const shadow=new THREE.InstancedMesh(kit.shell(t),unseen,l.length);l.forEach((e,i)=>shadow.setMatrixAt(i,e.m));shadow.castShadow=true;shadow.userData.leaf=true;scene.add(shadow);all.push({list:l,hi,lo,shadow});}
+  const dir=V(),dv=V(),nothing=new THREE.Matrix4().makeScale(0,0,0);let wait=0,hidden:Cell|null=null,scale=1;
+  function step(dt:number,reachScale:number){if((wait-=dt)>0)return;wait=.25;scale=reachScale;camera.getWorldDirection(dir);const reach=near*reachScale;
+    for(const {list,hi,lo} of all){const order=list.filter(e=>e.cell!==hidden).map((e):[number,Lot]=>{dv.copy(e.p).sub(camera.position);const a=dv.length();return [dv.dot(dir)<-9?a+200:a,e];}).sort((a,b)=>a[0]-b[0]);let i=0,j=0;for(const [a,e] of order)if(a<reach&&i<hi.instanceMatrix.count)set(hi,i++,e);else set(lo,j++,e);hi.count=i;lo.count=j;for(const k of [hi,lo]){k.instanceMatrix.needsUpdate=k.instanceColor!.needsUpdate=info(k).needsUpdate=true;}}}
+  return {step,/** Leaves out the buildings of one block; null brings them back. Which ones are drawn in detail is chosen anew for the camera as it stands. */hide(cell:Cell|null){if(cell!==hidden){hidden=cell;for(const {list,shadow} of all){list.forEach((e,n)=>shadow.setMatrixAt(n,e.cell===cell?nothing:e.m));shadow.instanceMatrix.needsUpdate=true;}}wait=0;step(0,scale);}};
 }

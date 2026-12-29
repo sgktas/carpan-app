@@ -1,4 +1,4 @@
-import type {CityBuilding,CityChange,CityEvent,Counted} from './contract';
+import {HOUSE,type CityBuilding,type CityChange,type CityEvent,type CityHome,type Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -19,6 +19,7 @@ const en={
   verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',counts:'Transactions',earlier:'earlier router',
   changes:'What changed since yesterday',fresh:'New building',grown:'Grew the most',paid:'Largest transfer',before:'{n} the day before',more:'{n} transactions more than the day before',compared:'{day} (UTC), compared with the day before.',
   mine:'You follow this building',mineList:'You follow',away:'{n} addresses you follow have no building here. See them in the Terminal',awayOne:'{n} address you follow has no building here. See it in the Terminal',
+  house:'Your house',houseOnly:'Only you can see this house.',invite:'Get a house in the city',inviteText:'Link your wallet to your account and your house appears on the coast road. Only you will see it.',link:'Link your wallet',yours:'Your transaction',sender:'From',receiver:'To',
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
@@ -40,6 +41,7 @@ const tr:CityWords={
   verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
   changes:'Dünden beri ne değişti',fresh:'Yeni bina',grown:'En çok büyüyen',paid:'En büyük transfer',before:'önceki gün {n}',more:'Önceki güne göre {n} işlem fazla',compared:'{day} (UTC), bir önceki günle karşılaştırıldı.',
   mine:'Takip ediyorsun',mineList:'Takip ettiklerin',away:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',awayOne:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',
+  house:'Evin',houseOnly:'Bu evi yalnız sen görüyorsun.',invite:'Şehirde senin de evin olsun',inviteText:'Cüzdanını hesabına bağla, evin sahil yolunda belirsin. Evini yalnız sen görürsün.',link:'Cüzdanını bağla',yours:'Senin işlemin',sender:'Gönderen',receiver:'Alan',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
@@ -53,6 +55,7 @@ export function amount(event:Pick<CityEvent,'say'|'coin'|'units'>,language:CityL
 }
 export function sentence(event:CityEvent,language:CityLanguage):string{
   const turkish=language==='tr',sum=amount(event,language);
+  if(event.own&&event.own.way!=='act'&&sum)return event.own.way==='in'?turkish?`Sana ${sum} geldi`:`You received ${sum}`:turkish?`Cüzdanından ${sum} çıktı`:`${sum} left your wallet`;
   switch(event.say){
     case 'failed':return turkish?'Bu işlem başarısız oldu':'This transaction failed';
     case 'unread':return turkish?'Bu işlemin sonucu okunamadı':'The result could not be read';
@@ -69,6 +72,11 @@ export function sentence(event:CityEvent,language:CityLanguage):string{
   return turkish?'Bir uygulama kullanıldı':'An app was used';
 }
 
+/** What rides above the reader's own payment; null when no money came or left. */
+export function ownLabel(event:CityEvent,language:CityLanguage):string|null{
+  const sum=amount(event,language);if(!sum||!event.own||event.own.way==='act')return null;const turkish=language==='tr';return event.own.way==='in'?turkish?`Sana ${sum}`:`To you: ${sum}`:turkish?`Senden ${sum}`:`From you: ${sum}`;
+}
+
 export const short=(address:string)=>`${address.slice(0,6)}…${address.slice(-4)}`;
 /** Uniswap has two routers in the city; the older one says so. */
 const EARLIER='0x4fca4a51ab4f23a7447b3284fbd7d73289a89fb1';
@@ -80,6 +88,7 @@ function markOf({slot,count}:CityBuilding,changed:CityChange|null|undefined,lang
 }
 /** What stands on the roof. A name that only the contract gives itself never stands alone. */
 export function signOf(building:CityBuilding,language:CityLanguage,changed?:CityChange|null,/** The reader follows it. */mine=false):{name:string;note:string|null}|null{
+  if(building.slot===HOUSE)return {name:words(language).house,note:null};
   const mark=[mine?words(language).mine:null,markOf(building,changed,language)].filter(Boolean).join(', ')||null,warning=building.level==='contract'?words(language).contract:null;
   return building.name===null&&!mark?null:{name:nameOf(building,language),note:mark&&warning?`${mark}. ${warning}`:mark??warning};
 }
@@ -90,9 +99,10 @@ const clock=(at:number,language:CityLanguage,zone:string|undefined,seconds:boole
 /** The visitor's own time zone unless one is given. */
 export const timeOf=(at:number,language:CityLanguage,zone?:string)=>clock(at,language,zone,true);
 /** Where and when: "Circle Gateway, 14:32:05". */
-export function place(event:Pick<CityEvent,'to'|'at'>,buildings:readonly CityBuilding[],language:CityLanguage,zone?:string):string{
-  const to=event.to?.toLowerCase(),building=to&&buildings.find(item=>item.address.toLowerCase()===to),time=timeOf(event.at,language,zone);
-  return to?`${building?nameOf(building,language):short(to)}, ${time}`:time;
+export function place(event:Pick<CityEvent,'to'|'at'|'own'>,buildings:readonly CityBuilding[],language:CityLanguage,zone?:string):string{
+  const to=event.to?.toLowerCase(),building=to&&buildings.find(item=>item.address.toLowerCase()===to),time=timeOf(event.at,language,zone),w=words(language),{own}=event;
+  if(own?.other)return `${own.way==='in'?w.sender:w.receiver} ${short(own.other)}, ${time}`;
+  const where=to?`${building?nameOf(building,language):short(to)}, ${time}`:time;return own?.way==='act'?`${w.yours}, ${where}`:where;
 }
 export const dayOf=(at:number,language:CityLanguage)=>new Date(at*1000).toLocaleDateString(locale(language),{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 /** The day that was counted, or the hours of it. A record may start up to two minutes after midnight and still cover the day. */
@@ -123,4 +133,10 @@ export const grownLine=({slot,count}:CityBuilding,changed:CityChange|null,langua
 /** The words of a building's share card. It leaves the page, so it says itself what is not proven. */
 export function cardOf(building:CityBuilding,counted:Counted|null,language:CityLanguage):{name:string;lines:string[]}{
   return {name:nameOf(building,language),lines:[countLine(building,counted,language),building.level==='contract'?words(language).contract:null].filter(line=>line!==null)};
+}
+
+/** "3 transactions in the last 24 hours", with the time that was really counted, rounded down; null while the record tells nothing. */
+export function houseLine({count,counted}:Pick<CityHome,'count'|'counted'>,language:CityLanguage):string|null{
+  if(count===null||!counted)return null;const w=words(language),turkish=language==='tr',minutes=Math.floor((counted.to-counted.from+10)/60),hours=Math.floor(minutes/60),n=hours||minutes,told=`${number(count,language)} ${count===1?w.one:w.transactions}`;
+  return turkish?`Son ${n>1||hours?`${n} `:''}${hours?'saatte':'dakikada'} ${told}`:`${told} in the last ${n>1?`${n} `:''}${hours?'hour':'minute'}${n>1?'s':''}`;
 }

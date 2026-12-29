@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type {CityBuilding,CityEvent,Counted} from '../contract';
+import {HOUSE,type CityBuilding,type CityEvent,type Counted} from '../contract';
 import {loadKit,type Kit} from './assets';
 import {createBridge} from './bridge';
 import {FONT,createBuildings} from './buildings';
@@ -16,12 +16,12 @@ export type CityScene={
   ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;/** Empties the streets, when the recording starts or ends. */clear():void;
   visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
   onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
-  inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;/** Roof names on the screen: left, top, right, bottom. */signs:{slot:number;box:readonly number[]|null;at:readonly number[]}[];/** The middle of each cloth on the screen. */flags:{slot:number;at:[number,number]}[];geometries:number;textures:number;calls:number;triangles:number};
+  inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;/** Roof names on the screen: left, top, right, bottom. */signs:{slot:number;box:readonly number[]|null;at:readonly number[]}[];/** The middle of each cloth on the screen. */flags:{slot:number;at:[number,number]}[];/** The middle of the reader's house on the screen; null while there is none. */house:[number,number]|null;geometries:number;textures:number;calls:number;triangles:number};
   /** For pictures and measurements. */
-  /** A building from its best side, without signs, flags and words: what the reader follows stays on the page. */photo(slot:number,width:number,height:number):HTMLCanvasElement|null;
-  draw():void;/** After the language was changed. */rename():void;/** Puts a flag on the buildings with these addresses, in small letters, and takes it off all others. */flag(followed:ReadonlySet<string>):void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
+  /** A building from its best side, without signs, flags, words and the reader's house: what is theirs stays on the page. */photo(slot:number,width:number,height:number):HTMLCanvasElement|null;
+  draw():void;/** After the language was changed. */rename():void;/** Puts a flag on the buildings with these addresses, in small letters, and takes it off all others. */flag(followed:ReadonlySet<string>):void;/** Puts the reader's own house on the coast road, or the ordinary block back in its place. */house(on:boolean):void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
 };
-type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What the reader follows when the city is built. */followed:ReadonlySet<string>;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;labels:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
+type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What the reader follows when the city is built. */followed:ReadonlySet<string>;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;/** The same above the reader's own payment. */ownOf(event:CityEvent):string|null;labels:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
 export {loadKit};
 export {shareCard} from './share';
 
@@ -37,7 +37,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   const {phone,calm}=options,stage=createStage(canvas,{phone,calm}),{renderer,scene,camera,U,trash}=stage;
   const [kit]=await Promise.all([options.kit.catch(reason=>{release(stage,[]);throw reason;}),document.fonts.load(`650 40px ${FONT}`,'Aığ').catch(()=>[])]);
   performance.mark('city:kit');const slots=new Map(options.buildings.map(b=>[b.address.toLowerCase(),b.slot]));
-  createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),labels=createLabels(stage,options.labels,options.amountOf),bridge=createBridge(stage,city,event=>{city.hit(1,1.4);labels.arrived(city.places.find(p=>p.slot===1),event);}),water=createWater(stage);
+  createGround(stage,kit);createRanges(stage);const city=createBuildings(stage,kit,options),labels=createLabels(stage,options.labels,options.amountOf,options.ownOf),bridge=createBridge(stage,city,event=>{city.hit(1,1.4);labels.arrived(city.places.find(p=>p.slot===1),event);if(event.own&&city.housed()){city.hit(HOUSE,1.4);labels.arrived(city.places.find(p=>p.slot===HOUSE),event);}}),water=createWater(stage);
   const traffic=createTraffic({phone,seed:1,arrive(car){if(car.slot===null)return;city.hit(car.slot,car.kind==='car'?.4:.9);labels.arrived(city.places.find(p=>p.slot===car.slot),car.event);}}),vehicles=createVehicles(stage,kit,traffic,city),view=createCamera(stage),picture=createPicture(stage);
   stage.reflections();stage.setHour(1,true);
 
@@ -69,7 +69,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   const ray=new THREE.Raycaster(),q=V();let down:[number,number]|null=null;
   const press=(e:PointerEvent)=>{down=[e.clientX,e.clientY];},lift=(e:PointerEvent)=>{
     if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
-    const hit=ray.intersectObjects(city.signs.filter(s=>s.visible&&s.material.opacity>.5))[0]??ray.intersectObjects([city.city,...city.props,...city.flags.values()])[0],reach=hit?hit.distance+3:1e9;let best:Car|null=null,near=phone?28:20;
+    const hit=ray.intersectObjects(city.signs.filter(s=>s.visible&&s.material.opacity>.5))[0]??ray.intersectObjects([city.city,...city.props,...city.flags.values(),...city.houseParts()])[0],reach=hit?hit.distance+3:1e9;let best:Car|null=null,near=phone?28:20;
     for(const car of traffic.vehicles()){q.set(car.x,car.y+.35,car.z);if(q.distanceTo(camera.position)>reach)continue;q.project(camera);if(q.z>1)continue;const d=Math.hypot((q.x*.5+.5)*innerWidth-e.clientX,(-q.y*.5+.5)*innerHeight-e.clientY);if(d<near){near=d;best=car;}}
     const slot=hit?city.slotOf(hit):null,picked:Picked=best?{event:best.event}:slot===null?null:{slot};if(picked)for(const listen of picks)listen(picked);
   };
@@ -84,19 +84,24 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   return {ready,detailed,level:()=>level,lower,draw,
     start(){if(running||closed)return;view.approach();last=performance.now();running=requestAnimationFrame(frame);void detail().catch(()=>{/* The city stays without the extra detail. */}).then(settle);},
     dispose(){if(closed)return;closed=true;settle();cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();labels.dispose();picture.dispose();release(stage,kit.textures);},
-    spawn:event=>traffic.spawn(event,event.to===null?null:slots.get(event.to.toLowerCase())??null),train:event=>bridge.call(event),
+    spawn(event){const slot=event.to===null?null:slots.get(event.to.toLowerCase())??null,own=city.housed()&&event.own;return own?own.way==='in'?traffic.spawn(event,HOUSE):traffic.spawn(event,slot,HOUSE):traffic.spawn(event,slot);},
+    house(on){
+      if(closed||on===city.housed())return;city.setHouse(on);view.lower(on);if(on)return;
+      labels.forget();for(const car of traffic.vehicles())if(car.event.own){const {own:_,...event}=car.event;car.event=event;}
+    },
+    train:event=>bridge.call(event),
     warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);labels.clear();},clear(){traffic.clear();bridge.clear();labels.clear();if(followed){followed=null;view.home();for(const listen of picks)listen(null);}},
     visit(slot){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place);},
     follow(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return;city.open(null);followed=car;view.follow(car);},
     home(){followed=null;city.open(null);view.home();},setHour(hour){stage.setHour(hour);},
     onPick(listener){picks.push(listener);},onFrame(listener){frames.push(listener);},
     photo(slot,width,height){
-      const p=city.places.find(item=>item.slot===slot);if(!p||closed)return null;const copy=document.createElement('canvas');copy.width=width;copy.height=height;const back=view.keep(),fov=camera.fov,signs=city.signs.map(s=>s.visible);
-      camera.fov=30;picture.resize(width,height,1);const d=Math.max(34,p.h*1.95+16),az=.56;view.place(V(p.x-Math.cos(az)*d*.19,p.h*.5,p.z+Math.sin(az)*d*.19),az,.24,d);camera.updateMatrixWorld();for(const s of city.signs)s.visible=false;for(const f of city.flags.values())f.visible=false;vehicles.draw(0,level,0,null);renderer.shadowMap.needsUpdate=true;picture.draw(0);
-      copy.getContext('2d')!.drawImage(canvas,0,0,width,height);camera.fov=fov;picture.resize();back();city.signs.forEach((s,k)=>{s.visible=signs[k];});for(const f of city.flags.values())f.visible=true;draw();return copy;
+      const p=slot===HOUSE?undefined:city.places.find(item=>item.slot===slot);if(!p||closed)return null;const copy=document.createElement('canvas');copy.width=width;copy.height=height;const back=view.keep(),fov=camera.fov,signs=city.signs.map(s=>s.visible);
+      camera.fov=30;picture.resize(width,height,1);const d=Math.max(34,p.h*1.95+16),az=.56;view.place(V(p.x-Math.cos(az)*d*.19,p.h*.5,p.z+Math.sin(az)*d*.19),az,.24,d);camera.updateMatrixWorld();for(const s of city.signs)s.visible=false;for(const f of city.flags.values())f.visible=false;city.showHouse(false);vehicles.draw(0,level,0,null);renderer.shadowMap.needsUpdate=true;water.fresh();picture.draw(0);
+      copy.getContext('2d')!.drawImage(canvas,0,0,width,height);camera.fov=fov;picture.resize();back();city.signs.forEach((s,k)=>{s.visible=signs[k];});for(const f of city.flags.values())f.visible=true;city.showHouse(city.housed());renderer.shadowMap.needsUpdate=true;water.fresh();draw();return copy;
     },
     rename:()=>{if(!closed)city.writeSigns();},flag(followed){if(!closed)city.flag(followed);},
     screenOf(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return null;q.set(car.x,car.y+.35,car.z).project(camera);return q.z<1?[(q.x*.5+.5)*innerWidth,(.5-q.y*.5)*innerHeight]:null;},
     look(u,v,y,az,el,distance){const [x,z]=warp(u,v);view.hold([V(x,y,z),az+heading(u,v),el,distance]);},
-    inspect(){const {memory,render}=renderer.info;return {camera:camera.position.toArray(),vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),signs:city.signs.map(s=>({slot:s.userData.slot as number,box:s.userData.box as number[]|null,at:s.userData.seen as number[]})),flags:[...city.flags].map(([slot,f])=>{f.children[1].localToWorld(q.set(1.5,0,0)).project(camera);return {slot,at:[(q.x*.5+.5)*innerWidth,(.5-q.y*.5)*innerHeight]};}),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
+    inspect(){const {memory,render}=renderer.info;return {camera:camera.position.toArray(),vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),signs:city.signs.map(s=>({slot:s.userData.slot as number,box:s.userData.box as number[]|null,at:s.userData.seen as number[]})),flags:[...city.flags].map(([slot,f])=>{f.children[1].localToWorld(q.set(1.5,0,0)).project(camera);return {slot,at:[(q.x*.5+.5)*innerWidth,(.5-q.y*.5)*innerHeight]};}),house:(()=>{const p=city.places.find(item=>item.slot===HOUSE)!;if(!city.housed())return null;q.set(p.x,2,p.z).project(camera);return [(q.x*.5+.5)*innerWidth,(.5-q.y*.5)*innerHeight];})(),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
 }

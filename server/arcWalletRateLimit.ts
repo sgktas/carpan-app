@@ -5,7 +5,7 @@ const paidResearchRoute=/^\/(?:arc\/(?:wallets\/0x[0-9a-f]{40}(?:\/(?:research|t
 // The neighbours of a block and the balances of the wallet page come from the node and cost no credit, so they do not use up the paid reads.
 const nodeRoute=/\/(?:around|balances)$/i;
 // Keyless reads behind the live screens. [\s\S] also covers an escaped slash inside the network ID.
-const publicLiveRoute=/^\/(?:onchain\/(?:networks\/[\s\S]+\/live|bridge\/live)|arc\/(?:deployments|city(?:\/following)?)|ecosystem)$/i;
+const publicLiveRoute=/^\/(?:onchain\/(?:networks\/[\s\S]+\/live|bridge\/live)|arc\/(?:deployments|city(?:\/(?:following|home))?)|ecosystem)$/i;
 export const crawler=/\b(?:ahrefsbot|gptbot|googlebot|bingbot|petalbot|bytespider|semrushbot|claudebot|claude-web|ccbot|anthropic-ai|facebookexternalhit|meta-externalagent|amazonbot|applebot|yandexbot|duckduckbot|dotbot|mj12bot|sogou|baiduspider)\b|(?:bot\b|crawler|spider)/i;
 // Express decodes route parameters after middleware; normalize the same spelling
 // here so escaped paths cannot skip their read guard.

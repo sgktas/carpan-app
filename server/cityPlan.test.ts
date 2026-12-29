@@ -1,13 +1,13 @@
 import {expect,test} from 'bun:test';
 import recording from '../src/city/assets/recording.json';
 import type {CityEvent} from '../src/city/contract';
-import {createTraffic,heightOf,towerOf,type Vehicle} from '../src/city/scene/plan';
+import {HOUSE,HOUSES,cellOf,createTraffic,heightOf,towerOf,warp,type Vehicle} from '../src/city/scene/plan';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:0,say:'moved',coin:'USDC',units:1_000_000,to:`0x${'b'.repeat(40)}`};
 const event=(n:number,part:Partial<CityEvent>={}):CityEvent=>({...BASE,hash:`0x${n.toString(16).padStart(64,'0')}`,...part});
 /** One vehicle alone on the road, step by step until it is gone. */
-function alone(part:Partial<CityEvent>,slot:number|null,n=1){
-  const traffic=createTraffic({phone:false,seed:1}),seen:Vehicle[]=[];expect(traffic.spawn(event(n,part),slot)).toBe(true);
+function alone(part:Partial<CityEvent>,slot:number|null,n=1,from:number|null=null){
+  const traffic=createTraffic({phone:false,seed:1}),seen:Vehicle[]=[];expect(traffic.spawn(event(n,part),slot,from)).toBe(true);
   for(let k=0;k<6000&&traffic.vehicles().length;k++){traffic.step(.05);const [car]=traffic.vehicles();if(car)seen.push({...car});}
   expect(traffic.vehicles().length).toBe(0);return {seen,states:[...new Set(seen.map(car=>car.state))]};
 }
@@ -54,4 +54,23 @@ test('money that leaves Arc drives out over the water, whatever its building is'
 test('the same transactions always drive the same way',()=>{
   const run=()=>{const traffic=createTraffic({phone:false,seed:3});for(let n=1;n<30;n++){traffic.spawn(event(n*977),n%21);for(let k=0;k<20;k++)traffic.step(.05);}return traffic.vehicles().map(({x,z})=>[x,z]);};
   expect(run()).toEqual(run());
+});
+
+/* The reader's own house. */
+const far=(car:Vehicle,slot:number)=>{const c=cellOf(slot),[x,z]=warp(c.u,c.v);return Math.hypot(car.x-x,car.z-z);};
+test('the house stands where an ordinary block would, away from every building',()=>{
+  expect(HOUSES).toContain(cellOf(HOUSE));for(let slot=0;slot<21;slot++)expect(cellOf(slot)).not.toBe(cellOf(HOUSE));
+});
+test('money for the reader parks at the house',()=>{
+  for(let n=1;n<12;n++){const {seen,states}=alone({say:'sent',units:n*30_000_000},HOUSE,n);expect(states).toEqual(['moving','parked','leaving']);expect(far(seen.at(-1)!,HOUSE)).toBeLessThan(8);expect(far(seen[0],HOUSE)).toBeGreaterThan(30);}
+});
+test('what the reader sends starts at the house and drives to its building or out of the city',()=>{
+  for(const units of [1_000_000,20_000_000_000])for(let slot=0;slot<21;slot++)for(let n=1;n<5;n++){
+    const {seen,states}=alone({say:'sent',units},slot,n*31+slot,HOUSE);expect(states).toEqual(['moving','parked','leaving']);expect(far(seen[0],HOUSE)).toBeLessThan(9);expect([slot,far(seen.at(-1)!,slot)<14]).toEqual([slot,true]);
+    for(let k=1;k<seen.length;k++)expect(Math.hypot(seen[k].x-seen[k-1].x,seen[k].z-seen[k-1].z)).toBeLessThan(.6);
+  }
+  for(let n=1;n<12;n++){const {seen,states}=alone({say:'sent'},null,n,HOUSE);expect(states).toEqual(['moving','leaving']);expect(far(seen[0],HOUSE)).toBeLessThan(9);expect(far(seen.at(-1)!,HOUSE)).toBeGreaterThan(60);}
+  expect(alone({say:'failed',units:0,coin:null},null,3,HOUSE).states).toEqual(['moving','stopped','leaving']);
+  // Over the bridge there is one road, whoever sends.
+  expect(Math.max(...alone({say:'out',units:50_000_000_000},1,1,HOUSE).seen.map(car=>car.y))).toBeGreaterThan(5);
 });

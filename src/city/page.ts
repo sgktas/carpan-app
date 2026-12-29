@@ -1,9 +1,9 @@
-import type {CityBuilding,CityEvent} from './contract';
+import {HOUSE,type CityBuilding,type CityEvent,type CityHome} from './contract';
 import type {FeedState} from './feed';
 import type {CityLanguage} from './language';
 import {credits} from './credits';
 import {counters,type Counters} from './traffic';
-import {awayLine,cardOf,changeRows,countLine,dayOf,grownLine,nameOf,number,period,place,sentence,timeOf,words} from './words';
+import {awayLine,cardOf,changeRows,countLine,dayOf,grownLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
 type Actions={/** A building was chosen from the list. */visit(slot:number):void;home():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
@@ -14,8 +14,8 @@ const big=(event:CityEvent)=>event.units>=1e9||['in','out','bridge'].includes(ev
 
 /** All words on the page. It works the same with and without the 3D view. */
 export function createPage(start:CityLanguage,act:Actions){
-  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set();
-  const root=document.documentElement,list=$('buildings'),mine=$('mine'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null;
+  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set(),/** Null until it is known whose house it is. */home:CityHome|null=null;
+  const root=document.documentElement,list=$('buildings'),mine=$('mine'),own=$('own'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null;
 
   const follows=(building:CityBuilding)=>followed.has(building.address.toLowerCase());
   function caption(title:string,rows:(string|null)[],actions:HTMLElement[]){
@@ -25,7 +25,8 @@ export function createPage(start:CityLanguage,act:Actions){
   function write(){
     const w=W();
     if(choice&&'slot' in choice){
-      const {slot}=choice,building=buildings().find(item=>item.slot===slot);if(!building)return leave();
+      const {slot}=choice;if(slot===HOUSE){if(!home?.address)return leave();return caption(w.house,[short(home.address),state?.mode==='recording'?null:houseLine(home,language),w.houseOnly],[link(w.open,`/arc/addresses/${home.address}`),back()]);}
+      const building=buildings().find(item=>item.slot===slot);if(!building)return leave();
       caption(nameOf(building,language),[follows(building)?w.mine:null,countLine(building,state!.counted,language),grownLine(building,changedNow(),language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
     }else if(choice)caption(sentence(choice.event,language),[place(choice.event,buildings(),language),w.follow],[link(w.open,`/arc/tx/${choice.event.hash}`),back()]);
     else if(latest)caption(sentence(latest,language),[place(latest,buildings(),language)],[]);
@@ -46,12 +47,19 @@ export function createPage(start:CityLanguage,act:Actions){
   function unfold(open:boolean){list.hidden=!open;all.setAttribute('aria-expanded',String(open));}
   function writeList(){
     // The numbers never stand without the time they cover.
-    list.querySelector('p')!.textContent=state?.counted?`${W().counts}, ${period(state.counted,language)}`:'';
+    list.querySelector(':scope>p')!.textContent=state?.counted?`${W().counts}, ${period(state.counted,language)}`:'';
     const sorted=[...buildings()].sort((a,b)=>(b.count??0)-(a.count??0)||a.slot-b.slot),own=sorted.filter(follows),row=(building:CityBuilding)=>{
       const item=make('li'),button=make('button','',{type:'button',onclick:()=>visit(building.slot,'list')});
       button.append(make('b',nameOf(building,language)),' ',make('span',building.count===null?'':number(building.count,language)));item.append(button);return item;};
     list.querySelector(':scope>ol')!.replaceChildren(...sorted.filter(building=>!follows(building)).map(row));mine.querySelector('ol')!.replaceChildren(...own.map(row));
     const more=mine.querySelector('a')!,line=awayLine(followed.size-own.length,language);more.hidden=!line;more.textContent=line;mine.hidden=!followed.size||!sorted.length;
+  }
+  /** The reader's house leads the list; without a wallet an invitation stands there. */
+  function writeHouse(){
+    const w=W(),held=own.contains(document.activeElement);own.hidden=!home;own.classList.toggle('invite',!!home&&!home.address);if(!home)return own.replaceChildren();
+    if(home.address){const button=make('button','',{type:'button',onclick:()=>visit(HOUSE,'list')});button.append(make('b',w.house),' ',make('span',short(home.address)));own.replaceChildren(button);}
+    else own.replaceChildren(make('h2',w.invite),make('small',w.inviteText),link(w.link,'/settings?tab=security#account'));
+    if(held)own.querySelector<HTMLElement>('button,a')!.focus();
   }
   /** Stands where the latest sentence would, until it is closed. */
   function writeChanges(){
@@ -79,7 +87,7 @@ export function createPage(start:CityLanguage,act:Actions){
     for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
     time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const small=matchMedia('(max-width:759px)').matches;
     $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',small?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
-    writeCounts();writeStatus();writeList();writeChanges();writeNewest();write();
+    writeCounts();writeStatus();writeHouse();writeList();writeChanges();writeNewest();write();
   }
 
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.onclick=()=>{language=button.dataset.language as CityLanguage;act.language(language);writeAll();};
@@ -101,11 +109,16 @@ export function createPage(start:CityLanguage,act:Actions){
     state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();writeChanges();if(choice)write();}},
     /** The addresses that the reader follows. */
     follows(next:ReadonlySet<string>){followed=next;writeList();if(choice)write();},
-    /** The words follow the traffic: a large payment after three seconds, anything else after eight. */
+    /** The reader's house, or that they have none. What was theirs is not told to the next reader. */
+    house(next:CityHome){
+      const other=home?.address!==next.address;home=next;if(other){newest=newest.map(({own:_,...event})=>event);if(latest?.own)latest=null;if(choice&&('slot' in choice?choice.slot===HOUSE:choice.event.own))leave();writeNewest();}
+      if(other)writeHouse();if(!choice||'slot' in choice&&choice.slot===HOUSE)write();
+    },
+    /** The words follow the traffic: an own transaction at once, a large payment after three seconds, anything else after eight. */
     news(events:readonly CityEvent[],now:number){
       if(!events.length)return;newest=[...events.slice(-NEWEST).reverse(),...newest].slice(0,NEWEST);
       if(root.classList.contains('still')&&now-listed>3000&&!$('latest').matches(':hover,:focus-within')){listed=now;writeNewest();}
-      const star=[...events].reverse().find(big);if(now-told<=(star?3000:8000))return;told=now;latest=star??events[events.length-1];if(choice)return;
+      const yours=[...events].reverse().find(event=>event.own),star=yours??[...events].reverse().find(big);if(!yours&&now-told<=(star&&!latest?.own?3000:8000))return;told=now;latest=star??events[events.length-1];if(choice)return;
       write();const say=$('say');say.classList.remove('in');void say.offsetWidth;say.classList.add('in');
     },
     /** The recording started or ended: what was said before belongs to the other time. */

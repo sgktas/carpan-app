@@ -82,6 +82,21 @@ Giriş yapmış kişi, Terminal'de "İzle" dediği adreslerin binasını şehird
 
 Testler: `server/cityRoutes.test.ts`, `server/arcWalletApi.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`.
 
+## Okurun kendi evi
+
+Hesabına cüzdanını bağlayıp doğrulamış kişi, sahil yolunda kendi evini görür. Ona gelen para eve bir araçla gelir, onun gönderdiği para evden bir araçla çıkar. Başka hiç kimse bu evi görmez.
+
+- **Bilgi ayrı bir istekle gelir:** `GET /arc/city/home` okurun kendi adresini, kaydın kapsadığı süredeki işlem sayısını ve son 60 saniyedeki kendi işlemlerini döner; `private, no-store`. Giriş yoksa ya da cüzdan doğrulanmamışsa hata değil, `address: null` verir. Herkese giden `/arc/city` cevabı aynı kalır.
+- **Ücretli okuma yoktur.** İşlemler sunucunun kendi kaydından, şehir için zaten okunan son dakikadan ayıklanır; işlem sayısı adres başına en çok 5 saniyede bir sayılır.
+- **Tutar okurun kendi payıdır.** Çok kişiye yapılan ödemede yalnız ona gelen ya da ondan çıkan USDC ve EURC söylenir. Takas, onay ve başarısız işlem "Senin işlemin" diye yazılır, para geldi ya da gitti denmez.
+- **Ne zaman sorulur:** sayfa açılınca, sekmeye dönülünce ve ev varken 10 saniyede bir. Oturum kapandıysa ev, kartı, etiketi ve sözleri kalkar; şehir yeniden kurulmaz. Cevap gelmezse şehir olduğu gibi kalır.
+- **Kart gerçek süreyi yazar:** "Son 24 saatte 3 işlem"; kayıt daha kısaysa o süre, kayıt yoksa hiç sayı yazmaz.
+- **Cüzdanı olmayan** kişi "Binalar" listesinin başında bir davet görür; bağlantı hesap ayarlarına gider.
+- **Paylaşım kartında ev yoktur** ve evin kendi kartı yoktur. Kart, evi olan ve olmayan kişide aynı çıkar. Bunun için resim çekilirken sudaki yansıma ve yakın blokların ayrıntısı her seferinde yenilenir.
+- **Kendi adresi şehirdeki binalardan biriyse** bina da ev de durur; ona gelen para eve gider.
+
+Kanıt: `server/cityEvents.test.ts`, `server/cityRoutes.test.ts`, `server/cityPlan.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`. Gerçek bir hesapla ve gerçek bir telefonda henüz denenmedi.
+
 ## Denenmedi
 
 - Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.

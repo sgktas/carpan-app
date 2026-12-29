@@ -1,6 +1,7 @@
 import {expect,test} from 'bun:test';
-import type {CityBuilding,CityChange,CityEvent} from '../src/city/contract';
-import {awayLine,cardOf,changeRows,grownLine,nameOf,period,place,sentence,signOf,words} from '../src/city/words';
+import {HOUSE,type CityBuilding,type CityChange,type CityEvent,type CityOwn} from '../src/city/contract';
+import {markOwn} from '../src/city/traffic';
+import {awayLine,cardOf,changeRows,grownLine,houseLine,nameOf,ownLabel,period,place,sentence,signOf,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
@@ -78,4 +79,24 @@ test('a followed building says so on its roof, before everything else, and never
 test('followed addresses without a building are counted, one or many',()=>{
   expect([awayLine(0,'tr'),awayLine(1,'tr'),awayLine(2,'tr')]).toEqual([null,'Takip ettiğin 1 adresin şehirde binası yok. Terminal’de gör','Takip ettiğin 2 adresin şehirde binası yok. Terminal’de gör']);
   expect([awayLine(0,'en'),awayLine(1,'en'),awayLine(2,'en')]).toEqual([null,'1 address you follow has no building here. See it in the Terminal','2 addresses you follow have no building here. See them in the Terminal']);
+});
+
+const FAR=`0x${'c3'.repeat(20)}`,own=(event:Partial<CityEvent>,part:Partial<CityOwn>)=>markOwn({...BASE,...event},{hash:BASE.hash,way:'act',coin:null,units:0,other:null,...part});
+const told=(event:CityEvent)=>(['tr','en'] as const).map(language=>[sentence(event,language),place(event,FIXED.map(b=>({...b,count:null})),language,'UTC'),ownLabel(event,language)]);
+test('an own payment is told to its reader, with the other side',()=>{
+  expect(told(own({say:'moved',coin:'USDC',units:9_000_000_000},{way:'in',coin:'USDC',units:250_000_000,other:FAR}))).toEqual([['Sana 250 USDC geldi','Gönderen 0xc3c3…c3c3, 14.32.05','Sana 250 USDC'],['You received 250 USDC','From 0xc3c3…c3c3, 14:32:05','To you: 250 USDC']]);
+  expect(told(own({say:'sent',coin:'EURC',units:5_000_000},{way:'out',coin:'EURC',units:5_000_000,other:FAR}))).toEqual([['Cüzdanından 5 EURC çıktı','Alan 0xc3c3…c3c3, 14.32.05','Senden 5 EURC'],['5 EURC left your wallet','To 0xc3c3…c3c3, 14:32:05','From you: 5 EURC']]);
+  expect(told(own({say:'in',coin:'USDC',units:50_000_000},{way:'in',coin:'USDC',units:50_000_000}))[0]).toEqual(['Sana 50 USDC geldi','Circle Gateway, 14.32.05','Sana 50 USDC']);
+});
+test('anything else that the reader did keeps its sentence and says whose it is',()=>{
+  expect(told(own({say:'swap',coin:'USDC',units:9_000_000},{}))).toEqual([['Bir takas yapıldı','Senin işlemin, Circle Gateway, 14.32.05',null],['A swap went through','Your transaction, Circle Gateway, 14:32:05',null]]);
+  expect(told(own({say:'failed'},{}))[0]).toEqual(['Bu işlem başarısız oldu','Senin işlemin, Circle Gateway, 14.32.05',null]);
+  const plain={...BASE};expect(markOwn(plain,undefined)).toBe(plain);
+});
+test('the house is named in both languages and tells the time that was really counted',()=>{
+  const sign={slot:HOUSE,address:'',name:null,level:'address',source:null,count:null} as const;expect([signOf(sign,'tr'),signOf(sign,'en')]).toEqual([{name:'Evin',note:null},{name:'Your house',note:null}]);
+  const line=(count:number|null,seconds:number)=>(['tr','en'] as const).map(language=>houseLine({count,counted:{from:1000,to:1000+seconds}},language));
+  expect(line(3,86_395)).toEqual(['Son 24 saatte 3 işlem','3 transactions in the last 24 hours']);expect(line(1,86_400)[1]).toBe('1 transaction in the last 24 hours');expect(line(0,86_400)[0]).toBe('Son 24 saatte 0 işlem');
+  expect(line(1200,5*3600+1800)).toEqual(['Son 5 saatte 1.200 işlem','1,200 transactions in the last 5 hours']);expect(line(2,3700)[1]).toBe('2 transactions in the last hour');expect(line(2,600)).toEqual(['Son 10 dakikada 2 işlem','2 transactions in the last 10 minutes']);expect(line(2,20)).toEqual(['Son dakikada 2 işlem','2 transactions in the last minute']);
+  expect(line(null,86_400)).toEqual([null,null]);expect(houseLine({count:3,counted:null},'tr')).toBeNull();
 });

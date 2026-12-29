@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
-import type {CityAnswer,CityBuilding,CityChange,CityEvent} from '../src/city/contract';
+import {HOUSE,type CityAnswer,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CityOwn} from '../src/city/contract';
 import {place,sentence} from '../src/city/words';
 import {mockApi,openAs,Refusal} from './support/api';
 import {laterFiles} from './support/built';
@@ -9,16 +9,17 @@ import {laterFiles} from './support/built';
 test.setTimeout(120_000);
 const RECORDED=JSON.parse(readFileSync(new URL('../src/city/assets/recording.json',import.meta.url),'utf8')) as CityAnswer,T=RECORDED.events[0].at,known=new Map(RECORDED.events.map(event=>[event.hash,event]));
 type Seen={hash:string;state:string;slot:number|null;y:number;event:CityEvent};
-type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number;signs:{slot:number;box:number[]|null}[];flags:{slot:number;at:[number,number]}[]};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
+type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number;signs:{slot:number;box:number[]|null}[];flags:{slot:number;at:[number,number]}[];house:[number,number]|null};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
 type Hook={__city:{city:Scene|null};__cityTest:object};
 /** The recorded minutes told as if they happened now. */
 const live=(more:Partial<CityAnswer>={})=>{const began=Date.now();return ():CityAnswer=>{const at=T+100+Math.floor((Date.now()-began)/1000);return {buildings:RECORDED.buildings,counted:RECORDED.counted,head:{block:1,at},age:1,events:RECORDED.events.filter(event=>event.at<=at&&event.at>at-60),...more};};};
 const moving=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000}),links=(page:Page,part:string)=>page.locator(`#acts a[href*="${part}"]`);
 const zone=(page:Page)=>page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
-async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false,followed=()=>({addresses:[]})}:{language?:'tr'|'en';flat?:boolean;/** What the reader follows. */followed?:()=>unknown}={}){
+const NO_HOUSE:CityHome={address:null,count:null,counted:null,events:[]};
+async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false,followed=()=>({addresses:[]}),house=()=>NO_HOUSE}:{language?:'tr'|'en';flat?:boolean;/** What the reader follows. */followed?:()=>unknown;/** The house of the reader. */house?:()=>unknown}={}){
   const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));
   await page.addInitScript(off=>{(window as unknown as Hook).__cityTest={level:3,frame:1/60};if(off)HTMLCanvasElement.prototype.getContext=()=>null;},flat);
-  await mockApi(page,{'/arc/city':answer,'/arc/city/following':followed});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
+  await mockApi(page,{'/arc/city':answer,'/arc/city/following':followed,'/arc/city/home':house});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
 }
 
 test('a vehicle opens its own transaction in the Terminal',async({page})=>{
@@ -83,8 +84,9 @@ test('the keyboard reaches every building and Escape goes back',async({page})=>{
   await openCity(page,live(),{flat:true});const all=page.getByRole('button',{name:'Buildings'}),names=page.locator('#buildings button');
   await all.click();await expect(page.locator('#buildings p')).toHaveText('Transactions, December 28, 2026, 15:12–15:21 UTC');await expect(page.getByRole('button',{name:'Circle Gateway 28'})).toBeVisible();await all.click();
   await all.focus();await page.keyboard.press('Enter');await expect(all).toHaveAttribute('aria-expanded','true');await expect(names).toHaveCount(21);
-  const reached:string[]=[];for(let k=0;k<30&&reached.length<21;k++){await page.keyboard.press('Tab');const text=await page.evaluate(()=>document.activeElement?.closest('#buildings')?document.activeElement.textContent:null);if(text)reached.push(text);}
-  expect(new Set(reached).size).toBe(21);await page.keyboard.press('Enter');await expect(page.locator('#caption')).toBeFocused();await expect(page.locator('html')).toHaveClass(/held/);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:/Open in Terminal|Source of the name/}).first()).toBeFocused();
+  // The invitation to a house comes first.
+  const reached:string[]=[];for(let k=0;k<30&&reached.length<22;k++){await page.keyboard.press('Tab');const text=await page.evaluate(()=>document.activeElement?.closest('#buildings')?document.activeElement.textContent:null);if(text)reached.push(text);}
+  expect(new Set(reached).size).toBe(22);expect(reached[0]).toBe('Link your wallet');await page.keyboard.press('Enter');await expect(page.locator('#caption')).toBeFocused();await expect(page.locator('html')).toHaveClass(/held/);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:/Open in Terminal|Source of the name/}).first()).toBeFocused();
   await page.keyboard.press('Escape');await expect(page.locator('html')).not.toHaveClass(/held/);await expect(all).toBeFocused();
   await page.keyboard.press('Enter');await page.keyboard.press('Escape');await expect(page.locator('#buildings')).toBeHidden();await expect(all).toBeFocused();
 });
@@ -227,8 +229,94 @@ for(const [width,height] of [[1440,860],[390,844]] as const)test(`the flag and i
   await page.locator('#all').click();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);const box=(await page.locator('#buildings').boundingBox())!;expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);
 });
 
-test('only the question about followed buildings says who asks',async({page,context,baseURL})=>{
+test('only the private questions say who asks',async({page,context,baseURL})=>{
   await context.addCookies([{name:'who',value:'reader',url:baseURL!,httpOnly:true,sameSite:'Lax'}]);const told=new Map<string,Promise<string|null>>();
   page.on('request',request=>{const {pathname}=new URL(request.url());if(pathname.startsWith('/api/arc/city')&&!told.has(pathname))told.set(pathname,request.headerValue('cookie'));});
-  await openCity(page,live(),{flat:true});await expect.poll(()=>told.size).toBe(2);expect(await told.get('/api/arc/city/following')).toContain('who=reader');expect(await told.get('/api/arc/city')).toBeNull();
+  await openCity(page,live(),{flat:true});await expect.poll(()=>told.size).toBe(3);for(const path of ['following','home'])expect(await told.get(`/api/arc/city/${path}`)).toContain('who=reader');expect(await told.get('/api/arc/city')).toBeNull();
+});
+
+/* The reader's own house. */
+const WALLET=`0x${'c4'.repeat(20)}`,PAYER=`0x${'d5'.repeat(20)}`,own=(page:Page)=>page.locator('#own'),houseAt=(page:Page)=>page.evaluate(()=>(window as unknown as Hook).__city.city!.inspect().house);
+const HOME:CityHome={address:WALLET,count:3,counted:{from:T-86_400,to:T},events:[]};
+const comeBack=(page:Page)=>page.evaluate(()=>{for(const hidden of [true,false]){Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});document.dispatchEvent(new Event('visibilitychange'));}});
+/** One payment of the reader among nothing else, told by both answers. */
+function payment(way:'in'|'out',to:string){
+  const hash=`0x${'7'.repeat(64)}`,event:CityEvent={hash,block:1,at:T-19,say:'moved',coin:'USDC',units:9e9,to},mark:CityOwn={hash,way,coin:'USDC',units:250e6,other:PAYER};
+  return {hash,answer:():CityAnswer=>({buildings:RECORDED.buildings,counted:null,head:{block:1,at:T},age:0,events:[event]}),house:():CityHome=>({...HOME,events:[mark]})};
+}
+
+test('the reader finds the own house in the city, first in the list, and only the reader is told',async({page})=>{
+  const errors=await openCity(page,live(),{language:'tr',house:()=>HOME});await expect.poll(()=>houseAt(page)).not.toBeNull();
+  await expect.poll(()=>page.evaluate(slot=>!!(window as unknown as Hook).__city.city!.inspect().signs.find(sign=>sign.slot===slot)?.box,HOUSE)).toBe(true);
+  await page.getByRole('button',{name:'Binalar'}).click();await expect(own(page).getByRole('button')).toHaveText('Evin 0xc4c4…c4c4');await expect(page.locator('#buildings li')).toHaveCount(21);await own(page).getByRole('button').click();
+  await expect(page.locator('#say')).toHaveText('Evin');await expect(page.locator('#rows p')).toHaveText(['0xc4c4…c4c4','Son 24 saatte 3 işlem','Bu evi yalnız sen görüyorsun.']);
+  await expect(links(page,'/arc/addresses/')).toHaveAttribute('href',`/arc/addresses/${WALLET}`);await expect(page.getByRole('button',{name:'Paylaşım kartı'})).toHaveCount(0);
+  await page.getByRole('button',{name:'EN',exact:true}).click();await expect(page.locator('#rows p')).toHaveText(['0xc4c4…c4c4','3 transactions in the last 24 hours','Only you can see this house.']);
+  await page.keyboard.press('Escape');await expect(page.locator('html')).not.toHaveClass(/held/);
+  // A tap on the house itself opens it too, unless a vehicle passes right there.
+  await page.waitForTimeout(2500);await expect.poll(async()=>{await page.keyboard.press('Escape');const [x,y]=(await houseAt(page))!;await page.mouse.click(x,y);return page.locator('#say').textContent();},{timeout:30_000}).toBe('Your house');expect(errors).toEqual([]);
+});
+
+test('money for the reader comes to the house and says so',async({page})=>{
+  const {hash,answer,house}=payment('in',RECORDED.buildings[0].address);await openCity(page,answer,{language:'tr',house});
+  await expect(page.locator('#labels .own')).toHaveText('Sana 250 USDC');await expect(page.locator('#labels .own')).toBeVisible();await expect(page.locator('#say')).toHaveText('Sana 250 USDC geldi');await expect(page.locator('#rows p')).toHaveText(/^Gönderen 0xd5d5…d5d5, /);
+  const near=await page.evaluate(id=>{const {city}=(window as unknown as Hook).__city;for(let k=0;k<300;k++){const car=city!.inspect().vehicles.find(one=>one.event.hash===id);if(!car)return null;if(car.state==='parked')return car.slot;city!.warm(.5);}return null;},hash);expect(near).toBe(HOUSE);
+});
+
+test('what the reader sends leaves from the house',async({page})=>{
+  const {hash,answer,house}=payment('out',RECORDED.buildings[0].address);await openCity(page,answer,{house});
+  await expect(page.locator('#say')).toHaveText('250 USDC left your wallet');await expect(page.locator('#rows p')).toHaveText(/^To 0xd5d5…d5d5, /);await expect(page.locator('#labels .own')).toHaveText('From you: 250 USDC');
+  const slot=await page.evaluate(id=>(window as unknown as Hook).__city.city!.inspect().vehicles.find(car=>car.event.hash===id)?.slot,hash);expect(slot).toBe(RECORDED.buildings[0].slot);
+});
+
+test('whoever has no wallet is invited, and an answer that fails says nothing',async({page,context})=>{
+  await openCity(page,live(),{language:'tr'});expect(await houseAt(page)).toBeNull();await page.getByRole('button',{name:'Binalar'}).click();
+  await expect(own(page).getByRole('heading')).toHaveText('Şehirde senin de evin olsun');await expect(own(page).getByRole('link',{name:'Cüzdanını bağla'})).toHaveAttribute('href','/settings?tab=security#account');
+  const tab=await context.newPage(),errors=await openCity(tab,live(),{house:()=>new Refusal(503,'closed')});await tab.getByRole('button',{name:'Buildings'}).click();await expect(tab.locator('#buildings>ol li')).toHaveCount(21);await expect(own(tab)).toBeHidden();expect(errors).toEqual([]);
+});
+
+test('signing out takes the house, its card and its words away, and signing in brings it without a new city',async({page})=>{
+  const paid=payment('in',RECORDED.buildings[0].address);let now:CityHome=paid.house();const errors=await openCity(page,paid.answer,{language:'tr',house:()=>now});
+  await page.evaluate(()=>{(window as unknown as {first:unknown}).first=(window as unknown as Hook).__city.city;});await expect(page.locator('#labels .own')).toBeVisible();
+  await page.getByRole('button',{name:'Binalar'}).click();await own(page).getByRole('button').click();await expect(page.locator('#say')).toHaveText('Evin');
+  now=NO_HOUSE;await comeBack(page);await expect.poll(()=>houseAt(page)).toBeNull();await expect(page.locator('html')).not.toHaveClass(/held/);await expect(page.locator('#labels .own')).toHaveCount(0);
+  expect(await page.locator('body').innerText()).not.toMatch(/Evin\b|Sana 250|0xc4c4|0xd5d5/);expect(await page.evaluate(()=>(window as unknown as Hook).__city.city!.inspect().vehicles.some(car=>!!car.event.own))).toBe(false);
+  now=HOME;await comeBack(page);await expect.poll(()=>houseAt(page)).not.toBeNull();expect(await page.evaluate(()=>(window as unknown as {first:unknown}).first===(window as unknown as Hook).__city.city)).toBe(true);expect(errors).toEqual([]);
+});
+
+test('without the 3D view the house leads the list and opens its card',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,house:()=>HOME});await page.getByRole('button',{name:'Binalar'}).click();await own(page).getByRole('button').click();await expect(page.locator('#say')).toHaveText('Evin');
+  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Binalar'})).toBeFocused();
+});
+
+test('no picture for a share card shows the house',async({page})=>{
+  await openCity(page,()=>({...live()(),events:[]}),{house:()=>HOME});await expect.poll(()=>houseAt(page)).not.toBeNull();await page.waitForTimeout(1500);
+  // The same moment, with and without a house: only rounding may differ, a few of 756,000 values.
+  const differ=await page.evaluate(({slots,house})=>{
+    type Studio={photo(slot:number,w:number,h:number):HTMLCanvasElement|null;house(on:boolean):void};const city=(window as unknown as {__city:{city:Studio}}).__city.city,shot=(slot:number)=>city.photo(slot,600,315)!.getContext('2d')!.getImageData(0,0,600,315).data;
+    if(city.photo(house,600,315))return ['the house has a picture'];const withHouse=slots.map(shot);city.house(false);return slots.map((slot,n)=>{const plain=shot(slot);return withHouse[n].reduce((sum,value,k)=>sum+Number(Math.abs(value-plain[k])>2),0);});
+  },{slots:[0,2,3,4,6,10,12],house:HOUSE});expect(differ.filter(n=>typeof n!=='number'||n>60)).toEqual([]);
+});
+
+for(const [width,height] of [[1440,860],[390,844],[375,660]] as const)test(`the house and its name stand clear of the words, ${width} by ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});await openCity(page,live(),{language:'tr',house:()=>HOME});
+  await expect.poll(()=>page.evaluate(slot=>{
+    const seen=(window as unknown as Hook).__city.city!.inspect(),box=seen.signs.find(sign=>sign.slot===slot)?.box,at=seen.house;if(!box||!at||at[0]<0||at[0]>innerWidth)return false;
+    return [...document.querySelectorAll('#caption,aside,header')].map(item=>item.getBoundingClientRect()).every(r=>at[0]<r.left||at[0]>r.right||at[1]<r.top||at[1]>r.bottom);
+  },HOUSE),{timeout:25_000}).toBe(true);
+  await page.locator('#all').click();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await own(page).getByRole('button').click();await page.waitForTimeout(500);
+  const [caption,aside]=[(await page.locator('#caption').boundingBox())!,(await page.locator('aside').boundingBox())!];if(width<760)expect(caption.y+caption.height).toBeLessThanOrEqual(aside.y);
+});
+
+test('on a phone the label of an own payment is never cut by the edge',async({page})=>{
+  await page.setViewportSize({width:390,height:844});const {answer,house}=payment('in',RECORDED.buildings[0].address);await openCity(page,answer,{language:'tr',house});await expect(page.locator('#labels .own')).toBeVisible();
+  // The whole way, looked at every frame while the label shows.
+  const cut=await page.evaluate(async()=>{const bad:number[]=[];let seen=0;for(let k=0;k<400;k++){await new Promise(done=>requestAnimationFrame(done));const item=document.querySelector<HTMLElement>('#labels .own');if(!item||item.style.visibility==='hidden')continue;const r=item.getBoundingClientRect();if(!r.width)continue;seen++;if(r.left<0||r.right>innerWidth)bad.push(Math.round(r.left));}return {seen:seen>20,bad:bad.slice(0,5)};});
+  expect(cut).toEqual({seen:true,bad:[]});
+});
+
+test('a reader whose address is one of the buildings has both, and the money goes to the house',async({page})=>{
+  const mine=RECORDED.buildings[0],{hash,answer,house}=payment('in',mine.address);await openCity(page,answer,{language:'tr',house:()=>({...house(),address:mine.address.toLowerCase()})});await expect.poll(()=>houseAt(page)).not.toBeNull();
+  expect(await page.evaluate(id=>(window as unknown as Hook).__city.city!.inspect().vehicles.find(car=>car.event.hash===id)?.slot,hash)).toBe(HOUSE);
+  await page.getByRole('button',{name:'Binalar'}).click();await expect(own(page).getByRole('button')).toContainText('Evin');await expect(page.locator('#buildings>ol li')).toHaveCount(21);
 });

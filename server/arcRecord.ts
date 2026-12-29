@@ -264,5 +264,7 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
     const rows=db.query(`${ROW} WHERE t.id>=? AND t.id<? ORDER BY t.id`).all(span.low*SPACE,(span.high+1)*SPACE) as Row[],addressOf=addressBook(db),known=methods(rows.flatMap(row=>row.sel||[]));
     return rows.map(row=>liveOf(row,addressOf,known,()=>undefined));
   })();
-  return {page,targets,largest,recent,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
+  /** How many transactions of the covered time name an address. */
+  const countOf=(address:string):number=>{const covered=coverageOf(db),who=covered&&db.query('SELECT id FROM who WHERE address=?').get(bytes(address)) as {id:number}|null;return covered&&who?(db.query('SELECT COUNT(*) AS n FROM marks WHERE who=? AND role=? AND id>=?').get(who.id,PARTY,covered.from*SPACE) as {n:number}).n:0;};
+  return {page,targets,largest,recent,countOf,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
 }

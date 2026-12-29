@@ -7,7 +7,7 @@ import type {LiveTx,TxMovement} from '../src/chain-explorer';
 import type {CityAnswer} from '../src/city/contract';
 import recording from '../src/city/assets/recording.json';
 import {openRecord,openRecordReader} from './arcRecord';
-import {cityEvent} from './cityEvents';
+import {cityEvent,cityOwn} from './cityEvents';
 import live from './fixtures/arc-live-20261222.json';
 
 const ZERO='0x'+'0'.repeat(40),A='0x'+'a1'.repeat(20),B='0x'+'b2'.repeat(20),POOL='0x'+'c3'.repeat(20),FOREIGN='0x'+'d4'.repeat(20),OTHER='0x'+'d5'.repeat(20);
@@ -90,4 +90,30 @@ test('the recording is real and whole',()=>{
   for(const [i,event] of events.entries()){expect(new Date(event.at*1000).toISOString().slice(0,10)).toBe('2026-12-28');expect(SAYS).toContain(event.say);if(i)expect(event.at).toBeGreaterThanOrEqual(events[i-1].at);}
   expect(counted).toEqual({from:events[0].at,to:events.at(-1)!.at});expect(head).toEqual({block:events.at(-1)!.block,at:events.at(-1)!.at});
   for(const item of buildings)expect(item.count).toBe(events.filter(event=>event.to===item.address&&event.say!=='create').length);
+});
+
+/* What one transaction was for the owner of an address. */
+const own=(address:string,extra:Partial<LiveTx>)=>{const said=cityOwn(tx(extra),address);return said&&[said.way,said.coin,said.units,said.other];};
+
+test('a payment comes to its receiver and leaves its sender, sent plainly or through the token',()=>{
+  const plain={selector:null,to:B,value:usdc(250_000_000)},token={to:USDC,selector:'0xa9059cbb',movements:[move(A,B,USDC,usdc(250_000_000))]};
+  for(const paid of [plain,token]){expect(own(B,paid)).toEqual(['in','USDC',250_000_000,A]);expect(own(A,paid)).toEqual(['out','USDC',250_000_000,B]);expect(own(OTHER,paid)).toBeNull();}
+  expect(own(B,{to:EURC,movements:[move(A,B,EURC,7_000_000)]})).toEqual(['in','EURC',7_000_000,A]);
+  expect(cityOwn(tx(plain),B)!.hash).toBe(tx().hash);
+});
+
+test('the owner is told only the own part of a payment to many',()=>{
+  const many={movements:[move(A,B,USDC,usdc(5)),move(A,OTHER,USDC,usdc(900)),move(POOL,B,USDC,usdc(2))]};
+  expect(own(B,many)).toEqual(['in','USDC',7,null]);expect(own(A,many)).toEqual(['out','USDC',905,null]);expect(own(OTHER,many)).toEqual(['in','USDC',900,A]);
+});
+
+test('money from the bridge has no sender',()=>{expect(own(A,{from:OTHER,to:BRIDGE,movements:[move(ZERO,A,USDC,usdc(50))]})).toEqual(['in','USDC',50,null]);});
+
+test('without a payment only the own transactions of the address are told',()=>{
+  const nothing=['act',null,0,null];
+  expect(own(A,{ok:false,movements:[]})).toEqual(nothing);expect(own(A,{ok:null,movements:null})).toEqual(nothing);expect(own(A,{to:null,created:B})).toEqual(nothing);expect(own(A,{movements:[]})).toEqual(nothing);
+  expect(own(A,{movements:[move(A,POOL,USDC,usdc(5)),move(POOL,A,EURC,4)]})).toEqual(nothing);expect(own(A,{movements:[move(A,POOL,USDC,usdc(5)),move(POOL,A,FOREIGN,9)]})).toEqual(nothing);
+  expect(own(A,{selector:null,to:A,value:usdc(5)})).toEqual(nothing);
+  // Somebody else moved nothing in the name of the owner, or paid in a token that borrows a name.
+  expect(own(B,{movements:[move(B,OTHER,USDC,'0')]})).toBeNull();expect(own(B,{movements:[move(A,B,FOREIGN,'5000000','USDC')]})).toBeNull();expect(own(B,{selector:null,to:B,value:'5'})).toBeNull();expect(own(B,{selector:null,to:B,ok:false,value:usdc(5)})).toBeNull();
 });

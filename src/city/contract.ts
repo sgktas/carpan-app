@@ -1,6 +1,6 @@
 /** What the server tells the city page. Shared by both sides, so it brings nothing else along. */
 export type CitySay='failed'|'unread'|'in'|'out'|'bridge'|'swap'|'moved'|'sent'|'approve'|'pool'|'create'|'app';
-export type CityEvent={hash:string;block:number;/** Unix seconds. */at:number;say:CitySay;coin:'USDC'|'EURC'|null;/** Millionths of the coin. */units:number;to:string|null};
+export type CityEvent={hash:string;block:number;/** Unix seconds. */at:number;say:CitySay;coin:'USDC'|'EURC'|null;/** Millionths of the coin. */units:number;to:string|null;/** Added by the page of a signed-in reader and never part of an answer: this transaction is their own. */own?:Pick<CityOwn,'way'|'other'>};
 export type CityBuilding={slot:number;address:string;name:string|null;level:'verified'|'contract'|'address';source:string|null;/** Null until the first count. */count:number|null};
 /** Unix seconds; `to` is not part of the span when it is a midnight. */
 export type Counted={from:number;to:number};
@@ -9,4 +9,8 @@ export type CityChange={/** Unix seconds of the midnight at which the day began.
 export type CityAnswer={buildings:CityBuilding[];counted:Counted|null;/** Null until two whole days are known; a recording has none. */changed?:CityChange|null;head:{block:number;at:number}|null;/** Seconds since the newest block, by the server's clock. */age:number|null;events:CityEvent[]};
 /** The addresses that the signed-in reader follows, newest first; empty for everybody else. */
 export type CityFollowing={addresses:string[]};
-export const SLOTS=21,LIVE_S=60,LATE_S=120,DELAY_S=20,/** While the record is written in groups of blocks. */LONG_DELAY_S=35,WINDOW_S=60,POLL_MS=10_000,RETRY_MS=30_000,BUILD_MS=5_000;
+/** What a transaction was for the owner of the house: money that came or left, or something else that the owner did. `coin` and `units` are the owner's own part. */
+export type CityOwn=Pick<CityEvent,'hash'|'coin'|'units'>&{way:'in'|'out'|'act';/** The other side of the payment, when there is only one. */other:string|null};
+/** The house of the signed-in reader; without a proven wallet there is none. `count` and `counted` are null while the record tells nothing. */
+export type CityHome={address:string|null;count:number|null;counted:Counted|null;/** The last minute, oldest first. */events:CityOwn[]};
+export const SLOTS=21,/** Where the reader's own house stands among the slots. */HOUSE=40,LIVE_S=60,LATE_S=120,DELAY_S=20,/** While the record is written in groups of blocks. */LONG_DELAY_S=35,WINDOW_S=60,POLL_MS=10_000,RETRY_MS=30_000,BUILD_MS=5_000;

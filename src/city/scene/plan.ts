@@ -1,6 +1,6 @@
 import {kindOf,type VehicleKind} from '../traffic';
 import {CatmullRomCurve3,Vector3} from 'three';
-import type {CityEvent,Counted} from '../contract';
+import {HOUSE,type CityEvent,type Counted} from '../contract';
 
 /** The street plan and everything that drives on it. No WebGL here, so the tests can drive the whole city. */
 export const TAU=Math.PI*2,V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
@@ -41,7 +41,9 @@ export const TOWERS=cells.filter(c=>!c.taken&&!c.kind&&c.j<=3&&c.i>=1&&c.i<=8).s
 export const HOUSES=cells.filter(c=>!c.taken&&!c.kind);
 /** Slots 3–20 to tower places 0–17: the busiest address takes the centre and the known names stand between the busy ones. */
 export const towerOf=(slot:number)=>slot<10?(slot-3)*2+1:slot<18?(slot-10)*2:slot-3;
-export const cellOf=(slot:number)=>slot<3?LANDMARKS[slot]:TOWERS[towerOf(slot)];
+/** The place of the reader's own house: an ordinary block on the coast road, seen first on a phone and on a computer. */
+const HOME_CELL=cell(3,5);
+export const cellOf=(slot:number)=>slot===HOUSE?HOME_CELL:slot<3?LANDMARKS[slot]:TOWERS[towerOf(slot)];
 /** The look was drawn for a count of 562 seconds; the rate keeps a whole day just as tall. */
 export function heightOf(count:number|null,counted:Counted|null):number{
   const span=counted?counted.to-counted.from:0,rate=count&&span>0?count/span*562:0;return rate>1?9+4.9*Math.log(rate):9;
@@ -62,7 +64,7 @@ export const outRoad:Vector3[]=(()=>{
   const curve=new CatmullRomCurve3(p,false,'centripetal'),n=Math.round(curve.getLength());return curve.getSpacedPoints(n);
 })();
 
-export {kindOf,type VehicleKind};
+export {HOUSE,kindOf,type VehicleKind};
 export type Vehicle={event:CityEvent;kind:VehicleKind;slot:number|null;x:number;z:number;/** Height of the road under it. */y:number;angle:number;state:'moving'|'stopped'|'parked'|'leaving'};
 type Route={points:number[][];len:number[];total:number;stops:[number,0|1,number,number][];space:string|null;through:boolean};
 /** What the drawing needs besides the public fields. */
@@ -110,6 +112,18 @@ function routeThrough(random:Random):Route{
   else{let b;do b=Math.floor(random()*UL.length);while(b===a);way=[[UL[a],VEND],[UL[a],VL[m]],[UL[b],VL[m]],[UL[b],VEND]];}
   const last=way[way.length-1];return trace(way,random,off=>[[last[0]+off[0],last[1]+off[1]]],null,true);
 }
+/** From the kerb of one building to another building, or out of the city. */
+function routeFrom(random:Random,a:Cell,b:Cell|null,kind:VehicleKind,used:ReadonlySet<string>):Route{
+  // On the near side of a block the traffic drives along u, on the side of the sea against it.
+  const side=(c:Cell,near:boolean)=>({j:near?c.j:c.j+1,dir:near?1:-1,ue:lerp(c.u0,c.u1,.2+random()*.6)}),start=side(a,random()<.5),x=start.dir>0?a.i+1:a.i,kerb=VW[start.j]-.55,rows=(...not:number[])=>pick(VL.map((_,j)=>j).filter(j=>!not.includes(j)),random);
+  const lead=(route:Route)=>{const points=[[...warp(start.ue-start.dir*1.2,VL[start.j]+start.dir*kerb),0],...route.points],len=lengths(points),more=len[1];return {...route,points,len,total:len[len.length-1],stops:route.stops.map(([s,...rest]):Route['stops'][number]=>[s+more,...rest])};};
+  const way=[[start.ue+start.dir*1.6,VL[start.j]],[UL[x],VL[start.j]]];
+  if(!b){const up=start.j>0&&random()<.6;if(up)way.push([UL[x],VEND]);else{const j=rows(start.j);way.push([UL[x],VL[j]],[UEND,VL[j]]);}const last=way[way.length-1];return lead(trace(way,random,off=>[[last[0]+off[0],last[1]+off[1]]],null,true));}
+  let end=side(b,random()<.5),k=end.dir>0?b.i:b.i+1;if(k===x&&end.j===start.j){end=side(b,end.dir<0);k=end.dir>0?b.i:b.i+1;}
+  if(k!==x){const j=rows(start.j,end.j);way.push([UL[x],VL[j]],[UL[k],VL[j]]);}way.push([UL[k],VL[end.j]],[end.ue,VL[end.j]]);
+  let space:string|null=null;if(kind!=='truck')for(let q=0;q<4&&!space;q++){const id=`${b.i}|${b.j}|${end.dir>0}|${q}`;if(!used.has(id)){space=id;end.ue=lerp(b.u0+.4,b.u1-.4,(q+.5)/4);way[way.length-1][0]=end.ue;}}
+  const {ue,dir,j}=end,edge=space?VW[j]-.3:VW[j]-.55;return lead(trace(way,random,off=>[[ue-dir*4.2,VL[j]+off[1]],[ue-dir*1.7,VL[j]+dir*edge],[ue,VL[j]+dir*edge]],space,false));
+}
 function routeOut():Route{
   const city=measure([[OUT_U,VEND],[OUT_U,OUT_V]],null,true),points=[...city.points,...outRoad.slice(1).map(p=>[p.x,p.z,p.y])],len=lengths(points);
   return {...city,points,len,total:len[len.length-1]};
@@ -117,13 +131,13 @@ function routeOut():Route{
 
 /** Longer than any wait at a red light: whoever stands this long is stuck, not queueing. */
 const JAM=12,LOOK=3.2;
-export type Traffic={spawn(event:CityEvent,slot:number|null):boolean;step(dt:number):void;/** Takes every vehicle off the road. */clear():void;vehicles():readonly Car[];red(along:0|1,i:number,j:number):boolean;length(kind:VehicleKind):number};
+export type Traffic={/** `from` is the building it starts at; otherwise it comes from outside. */spawn(event:CityEvent,slot:number|null,from?:number|null):boolean;step(dt:number):void;/** Takes every vehicle off the road. */clear():void;vehicles():readonly Car[];red(along:0|1,i:number,j:number):boolean;length(kind:VehicleKind):number};
 export function createTraffic(options:{phone:boolean;seed:number;/** A vehicle reached its building. */arrive?(car:Car):void}):Traffic{
   const cars:Car[]=[],used=new Set<string>(),scale=carScale(options.phone),half:Record<VehicleKind,number>={car:.75*scale,van:.98*scale,truck:1.72*scale};let time=0;
-  function spawn(event:CityEvent,slot:number|null):boolean{
+  function spawn(event:CityEvent,slot:number|null,from:number|null=null):boolean{
     const kind=kindOf(event);if(cars.filter(car=>car.kind===kind).length>=CAP[kind])return false;
     const seed=hash(event.hash+options.seed),out=event.say==='out';let route:Route|null=null;
-    for(let k=0;k<5&&!route;k++){const random=rng(seed+k*7919),next=out?routeOut():slot===null?routeThrough(random):routeTo(random,cellOf(slot),kind,used),[x,z]=next.points[0];
+    for(let k=0;k<5&&!route;k++){const random=rng(seed+k*7919),next=out?routeOut():from!==null?routeFrom(random,cellOf(from),slot===null?null:cellOf(slot),kind,used):slot===null?routeThrough(random):routeTo(random,cellOf(slot),kind,used),[x,z]=next.points[0];
       if(!cars.some(q=>q.s<6&&!q.gone&&(q.x-x)**2+(q.z-z)**2<(half[q.kind]+half[kind]+.6)**2))route=next;}
     if(!route)return false;if(route.space)used.add(route.space);
     const [a,b]=route.points;

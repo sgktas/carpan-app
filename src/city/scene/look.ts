@@ -171,7 +171,7 @@ export function createWater({scene,lite,hourly,trash}:Stage){
   const g=new THREE.PlaneGeometry(3600,3600),place=(m:THREE.Mesh)=>{m.rotation.x=-Math.PI/2;m.position.y=-1.5;scene.add(m);};
   if(lite){
     const m=new THREE.MeshStandardMaterial({roughness:.22,metalness:.45,normalMap:t,normalScale:new THREE.Vector2(.16,.16)});t.repeat.setScalar(150);place(new THREE.Mesh(g,m));hourly.push(now=>{m.color.copy(now.water).lerp(now.fog,.2);});
-    return {step(dt:number){t.offset.x+=dt*.012;},every(_frames:number){}};
+    return {step(dt:number){t.offset.x+=dt*.012;},every(_frames:number){},fresh(){}};
   }
   const water=new Water(g,{textureWidth:1024,textureHeight:1024,waterNormals:t,sunDirection:V(0,1,0),sunColor:0xffffff,waterColor:0x17324f,distortionScale:.7,fog:true}),u=(water.material as THREE.ShaderMaterial).uniforms;u.size.value=13;place(water);
   hourly.push(now=>{u.waterColor.value.copy(now.water);u.sunColor.value.copy(now.sunC).multiplyScalar(now.night>1?.35:.75);u.sunDirection.value.copy(now.sun);});
@@ -179,5 +179,5 @@ export function createWater({scene,lite,hourly,trash}:Stage){
   const mirror=water.onBeforeRender;let every=1,n=0;
   water.onBeforeRender=(...a)=>{if(n++%every)return;const hide=scene.children.filter(k=>(k as THREE.InstancedMesh).isInstancedMesh&&k.visible&&!k.userData.mirror);hide.forEach(k=>{k.visible=false;});mirror.apply(water,a);hide.forEach(k=>{k.visible=true;});};
   trash.push({dispose(){(u.mirrorSampler.value as THREE.Texture&{renderTarget?:THREE.WebGLRenderTarget}).renderTarget?.dispose();}});
-  return {step(dt:number){u.time.value+=dt*.4;},every(frames:number){every=frames;}};
+  return {step(dt:number){u.time.value+=dt*.4;},every(frames:number){every=frames;},/** The next picture gets a new reflection, also where it is drawn less often: the view has jumped. */fresh(){n=0;}};
 }

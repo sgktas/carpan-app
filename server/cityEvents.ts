@@ -1,18 +1,20 @@
 import {ARC_BRIDGES} from '../src/arc-bridges';
-import type {LiveTx} from '../src/chain-explorer';
-import type {CityEvent} from '../src/city/contract';
+import type {LiveTx,TxMovement} from '../src/chain-explorer';
+import type {CityEvent,CityOwn} from '../src/city/contract';
 import {COINS,toldAmounts} from '../src/tx-filter';
-import {describeTransaction} from '../src/tx-sentence';
+import {describeTransaction,netResult} from '../src/tx-sentence';
 
 type Money=Pick<CityEvent,'coin'|'units'>;
 const ZERO=`0x${'0'.repeat(40)}`,BRIDGES=new Set<string>(ARC_BRIDGES.map(item=>item.address)),MONEY=COINS.filter(coin=>coin.key!=='btc'),NONE:Money={coin:null,units:0};
 const larger=(usdc:number,eurc:number):Money=>!usdc&&!eurc?NONE:eurc>usdc?{coin:'EURC',units:eurc}:{coin:'USDC',units:usdc};
 
+const unitsOf=(item:TxMovement,coin:typeof MONEY[number])=>{const units=BigInt(item.raw||0)/10n**BigInt(coin.raw-coin.places);return Number(units>BigInt(Number.MAX_SAFE_INTEGER)?Number.MAX_SAFE_INTEGER:units);};
+
 /** The largest single movement of USDC and EURC that `side` lets through. */
 function largest(tx:LiveTx,side:'from'|'to'):Money{
   const [usdc,eurc]=MONEY.map(coin=>(tx.movements||[]).reduce((most,item)=>{
     if(item.token!==coin.address||item[side]!==ZERO||item.nftId!==null||!item.raw)return most;
-    const units=BigInt(item.raw)/10n**BigInt(coin.raw-coin.places);return Math.max(most,Number(units>BigInt(Number.MAX_SAFE_INTEGER)?Number.MAX_SAFE_INTEGER:units));
+    return Math.max(most,unitsOf(item,coin));
   },0));
   return larger(usdc,eurc);
 }
@@ -31,4 +33,17 @@ export function cityEvent(tx:LiveTx):CityEvent{
   if(sentence.kind==='swap'||sentence.kind==='approve'||sentence.kind==='create')return tell(sentence.kind,told);
   if(sentence.kind==='deposit'||sentence.kind==='liquidity')return tell('pool',told);
   return told.units?tell(sentence.kind==='send'?'sent':'moved',told):tell('app');
+}
+
+/** The same transaction for the owner of an address, in small letters; null when it is not about them. Whoever only names an address, without moving USDC or EURC of it, tells its owner nothing. */
+export function cityOwn(tx:LiveTx,address:string):CityOwn|null{
+  const tell=(way:CityOwn['way'],{coin,units}:Money=NONE,other:string|null=null):CityOwn=>({hash:tx.hash,way,coin,units,other});
+  const plain=!tx.selector&&!tx.method,[usdcCoin]=MONEY,moves:TxMovement[]=!tx.ok||!tx.to?[]:plain?[{from:tx.from,to:tx.to,token:usdcCoin.address,symbol:usdcCoin.key,decimals:usdcCoin.raw,raw:tx.value,nftId:null,trusted:true}]:tx.movements||[];
+  const line=netResult(moves,address).lines.find(item=>item.address===address),gave=line?.gave??[],got=line?.got??[];
+  // Something was exchanged when both sides hold something, whatever it is worth.
+  if(!gave.length!==!got.length){
+    const way=got.length?'in':'out',side=way==='in'?'to':'from',far=way==='in'?'from':'to',money=larger(...MONEY.map(coin=>Math.max(0,...(way==='in'?got:gave).filter(item=>item.token===coin.address).map(item=>unitsOf(item,coin)))) as [number,number]);
+    if(money.units){const others=new Set(moves.filter(item=>item[side]===address&&MONEY.some(coin=>coin.address===item.token)).map(item=>item[far]));others.delete(address);const [other]=others;return tell(way,money,others.size===1&&other!==ZERO?other:null);}
+  }
+  return tx.from===address?tell('act'):null;
 }

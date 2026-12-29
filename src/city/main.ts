@@ -1,12 +1,12 @@
 import recordingUrl from './assets/recording.json?url';
-import type {CityAnswer,CityBuilding,CityEvent,CityFollowing} from './contract';
+import {POLL_MS,type CityAnswer,type CityBuilding,type CityEvent,type CityFollowing,type CityHome,type CityOwn} from './contract';
 import {createFeed,type FeedState} from './feed';
 import {cityLanguage} from './language';
 import {createPage} from './page';
 import {createGovernor} from './quality';
 import type {CityScene} from './scene';
-import {catchUp,createDispatcher} from './traffic';
-import {amount,signOf} from './words';
+import {catchUp,createDispatcher,markOwn} from './traffic';
+import {amount,ownLabel,signOf} from './words';
 
 const STORED='carpan-language',root=document.documentElement,mark=(name:string)=>performance.mark(`city:${name}`);
 // An address with a # belongs to the Terminal; a server never sees that part.
@@ -43,11 +43,25 @@ async function askFollowed(){
   }catch{/* Asked for again when the page is seen again. */}
 }
 
+/* ---------- The reader's own house ---------- */
+let address:string|null=null,look=0;const owns=new Map<string,CityOwn>();
+/** Private like the list above. It comes well before its transactions drive, because the city runs behind the network. */
+async function askHouse(){
+  const mine=++look;
+  try{
+    const reply=await fetch('/api/arc/city/home',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;const next=await reply.json() as CityHome;if(mine!==look)return;
+    if(next.address!==address){owns.clear();early=early.map(({event:{own:_,...event},moment})=>({event,moment}));city?.house(false);dispatcher?.forget();address=next.address;}
+    for(const item of next.events){owns.delete(item.hash);owns.set(item.hash,item);}for(const hash of owns.keys()){if(owns.size<=2000)break;owns.delete(hash);}
+    city?.house(!!address);page.house(next);
+  }catch{/* Asked for again soon, or when the page is seen again. */}
+}
+setInterval(()=>{if(address&&!document.hidden)void askHouse();},POLL_MS);
+
 /* ---------- Transactions become words, numbers and vehicles ---------- */
 /** What came while there was no city to drive in. */
 let early:{event:CityEvent;moment:number}[]=[],counted=-Infinity;
 function tick(dt:number){
-  const now=performance.now(),taken=feed.take();page.news(taken.map(item=>item.event),now);if(now-counted>500){counted=now;page.count(feed.recent());}
+  const now=performance.now(),taken=feed.take().map(({event,late})=>({event:markOwn(event,owns.get(event.hash)),late}));page.news(taken.map(item=>item.event),now);if(now-counted>500){counted=now;page.count(feed.recent());}
   if(!city||!dispatcher){for(const {event,late} of taken)early.push({event,moment:now-late*1000});if(early.length)early=early.filter(item=>now-item.moment<40_000);return;}
   if((taken[0]?.late??0)>3)catchUp(city,dispatcher,taken);else dispatcher.add(taken.map(item=>item.event));dispatcher.step(dt);
 }
@@ -72,8 +86,8 @@ let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state.changed]);
 async function build({buildings,counted,changed}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
-  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
-  if(lost)return next.dispose();city=next;next.flag(followed);dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
   let clock=0,first=()=>{};const drawn=new Promise<void>(done=>{first=done;});
@@ -96,7 +110,7 @@ feed.onChange(state=>{
   if(lost)shown=key(state);
 });
 // Whoever comes back may have followed something in the Terminal, or signed out.
-document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(!document.hidden)void askFollowed();});void feed.start();void askFollowed();
+document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(!document.hidden){void askFollowed();void askHouse();}});void feed.start();void askFollowed();void askHouse();
 // A page opened in a background tab is never told that it is hidden.
 feed.hidden(document.hidden);
 

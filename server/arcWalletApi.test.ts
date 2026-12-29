@@ -51,6 +51,7 @@ test('label endpoints require a session and keep user labels private in profiles
   expect((await request('/arc/following',bob,'POST',{contractAddress:address})).status).toBe(200);
   const inCity=async(cookie='')=>{const response=await request('/arc/city/following',cookie);return [response.status,await response.json()];};
   expect(await inCity(alice)).toEqual([200,{addresses:[address]}]);expect(await inCity()).toEqual([200,{addresses:[]}]);expect(await inCity('refbridge_session=unknown')).toEqual([200,{addresses:[]}]);expect(await inCity(admin)).toEqual([200,{addresses:[]}]);
+  const house=async(cookie='')=>(await (await request('/arc/city/home',cookie)).json()).address;expect([await house(),await house('refbridge_session=unknown')]).toEqual([null,null]);
   const a=await (await request('/arc/following',alice)).json();
   const b=await (await request('/arc/following',bob)).json();
   expect(a[0].privateLabel).toBe('Alice treasury');expect(b[0].privateLabel).toBe('');
@@ -142,7 +143,7 @@ test('finance API requires a session and never exposes another account notes',as
 test('collection HTTP endpoints protect account records and expose only shareable payment details',async()=>{
   expect((await request('/finance/requests')).status).toBe(401);
   expect((await request('/finance/requests','','POST',{})).status).toBe(401);
-  db.run('UPDATE users SET wallet_address=?,wallet_verified_at=? WHERE id=?',['0x'+'7'.repeat(40),'2026-01-01','user_demo']);
+  db.run('UPDATE users SET wallet_address=?,wallet_verified_at=? WHERE id=?',['0x'+'7'.repeat(40),'2026-01-01','user_demo']);expect((await (await request('/arc/city/home',alice)).json()).address).toBe('0x'+'7'.repeat(40));
   const created=await request('/finance/requests',alice,'POST',{customer:'PRIVATE CUSTOMER',invoice:'PRIVATE INVOICE',amount:'1.25',payer:'',due:''});
   expect(created.status).toBe(201);const row=await created.json();
   const publicResponse=await request('/finance/pay/'+row.shareToken);expect(publicResponse.status).toBe(200);expect(publicResponse.headers.get('cache-control')).toContain('no-store');
