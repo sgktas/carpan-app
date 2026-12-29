@@ -1,6 +1,6 @@
 # Karşılama sayfası: ilk kez gelene şehir
 
-Tarih: 29 Aralık 2026. Durum: taslak görüntüleri üzerinden onaylandı.
+Tarih: 29 Aralık 2026. Durum: yapıldı, 29 Aralık 2026'da ana sayfadan kaldırıldı. Aşağıdaki kurallar ilk sürümü anlatır.
 
 ## Amaç
 

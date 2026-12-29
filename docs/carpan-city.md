@@ -1,6 +1,6 @@
 # Carpan City: ne yapıldı, nasıl denendi
 
-`/city` sayfası Arc ağını yaşayan bir 3B şehir olarak gösterir. Her araç gerçek bir Arc işlemidir. Sayfa 29 Aralık 2026'da yayınlandı ([sıra ve geri dönüş](release.md)). Karşılama sayfası aynı gün ikinci bir sürümle yayınlandı.
+`/city` sayfası Arc ağını yaşayan bir 3B şehir olarak gösterir. Her araç gerçek bir Arc işlemidir. Sayfa 29 Aralık 2026'da yayınlandı ([sıra ve geri dönüş](release.md)). Karşılama sayfası kapalıdır.
 
 Tasarım: [2026-12-28-carpan-city-design.md](superpowers/specs/2026-12-28-carpan-city-design.md). Aşağıdaki ölçümler 29 Aralık 2026 tarihlidir.
 
@@ -62,9 +62,9 @@ Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitlili�
 
 ## Karşılama sayfası
 
-`carpan.app` adresini ilk kez açan kişi şehri, başlığı ve "Terminal'i aç" düğmesini görür. Tasarım: [2026-12-29-carpan-welcome-design.md](superpowers/specs/2026-12-29-carpan-welcome-design.md).
+**Kapalı.** 29 Aralık 2026'da kısa süre yayında kaldı, aynı gün ana sayfadan kaldırıldı; `/` herkese Terminal'i açar. Sayfa şehri, başlığı ve "Terminal'i aç" düğmesini gösterir. Tasarım: [2026-12-29-carpan-welcome-design.md](superpowers/specs/2026-12-29-carpan-welcome-design.md).
 
-- Hangi sayfanın açılacağını nginx seçer: sorgu, `carpan_seen` işareti ve oturum yoksa `welcome.html`, yoksa Terminal. Kurallar `server/releaseNginx.test.ts` içinde denetlenir; 29 Aralık 2026'da canlıda da denendi: ilk ziyaret, geri gelen, oturumu olan ve giriş bağlantısı doğru sayfayı açtı.
+- Açık olduğunda hangi sayfanın geleceğini nginx seçer; bugünkü ayar yalnız Terminal'i verir (`server/releaseNginx.test.ts`).
 - `welcome.html` gövdesi `city.html` ile aynı kalmalıdır; `server/cityPage.test.ts` bunu denetler.
 - **Telefonda açılış:** 3B kodu ve modeller sayfanın başında haber verilir (`vite.config.ts`, `announceCity`). iPhone 15 boyutunda, saniyede 15 megabit ve yarı hızda işlemciyle altışar açılışta ortanca değer yaklaşık 3,4 saniyeden 3,3 saniyeye indi. Kazanç küçüktür: dosyalar 1,3 saniyede iner, kalan süre şehrin telefonda kurulmasıdır. Bu yüzden HTTP/2 açılmadı.
 

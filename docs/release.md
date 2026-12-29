@@ -108,18 +108,9 @@ nginx dosyası yüklenene kadar Terminal'deki "Şehir olarak izle" bağlantısı
 
 **Geri dönüş ters sıradadır:** önce nginx yedeğini geri koy ve yeniden yükle, sonra eski sürüme dön. Şehrin tabloları (`city_list`, `city_opens`) yalnız ekleme olduğu için kalabilir.
 
-### Karşılama sayfası (`/`)
+### Karşılama sayfası
 
-nginx, `/` adresini ilk kez açan kişiye `welcome.html` dosyasını verir. Sorgu, `carpan_seen` işareti ya da oturum varsa Terminal açılır. Sıra yine önce sürüm, sonra nginx dosyasıdır; sürüm eskiyse `welcome.html` bulunmaz ve Terminal açılır.
-
-```bash
-curl -s https://carpan.app/ | grep -o '<html[^>]*>'                          # class="welcome"
-curl -s -H 'Cookie: carpan_seen=1' https://carpan.app/ | grep -o '<html[^>]*>' # welcome yok
-curl -s 'https://carpan.app/?login=1' | grep -o '<html[^>]*>'                 # welcome yok
-curl -sI https://carpan.app/ | grep -i set-cookie                             # carpan_seen=1
-```
-
-**Geri dönüş:** karşılamayı kapatmak için nginx yedeğini geri koymak yeter; sürümü geri almak gerekmez.
+`welcome.html` pakette durur ama nginx onu vermez; `/` herkese Terminal'i açar. Yeniden açmak ayrı bir karar ve ayrı bir nginx değişikliğidir.
 
 ## 3. İzleme ve uyarı e-postası
 

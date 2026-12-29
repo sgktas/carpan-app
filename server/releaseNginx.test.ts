@@ -2,7 +2,6 @@ import {expect,test} from 'bun:test';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {SESSION_COOKIE} from './auth';
 import {bridgeWalletChains} from '../src/bridge-networks';
 
 const root=join(import.meta.dir,'..'),read=(file:string)=>readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n');
@@ -64,19 +63,8 @@ test('the city opens its own page, uncached, with the shared headers',()=>{
   expect(location(app(https),'= /city')).toContain(REPORT);
 });
 
-test('a first visit to the plain address opens the welcome page, every other one the Terminal',()=>{
-  for(const source of [https,http]){
-    const map=blocks(source,'map').find(item=>item.name.endsWith('$carpan_home'))!,parts=['$cookie_carpan_seen',`$cookie_${SESSION_COOKIE}`,'$args'];
-    expect(map.name).toBe(`"${parts.join('')}" $carpan_home`);expect(map.body).toMatch(/""\s+\/welcome\.html;/);expect(map.body).toMatch(/default\s+\/index\.html;/);
-    // An older release has no welcome page: the address then opens the Terminal instead of an error.
-    const home=location(app(source),'= /');expect(home).toContain('try_files $carpan_home /index.html;');expect(home).toContain('add_header Cache-Control "no-cache";');expect(home).toContain(HEADERS);
-    // The mark is set by the server, because Safari forgets one that a script sets after seven days.
-    const mark=blocks(source,'map').find(item=>item.name==='$cookie_carpan_seen $carpan_mark')!.body;expect(mark).toMatch(/default\s+"";/);const cookie=/""\s+"(carpan_seen=1;[^"]+)"/.exec(mark)![1];
-    for(const part of ['Path=/','Max-Age=31536000','HttpOnly','SameSite=Lax'])expect(cookie).toContain(part);
-    for(const name of ['= /','= /index.html'])expect(location(app(source),name)).toContain('add_header Set-Cookie $carpan_mark;');
-    for(const name of ['= /city','/assets/','/api/'])expect(location(app(source),name)).not.toContain('carpan_mark');
-  }
-  expect(blocks(https,'map').find(item=>item.name.endsWith('$carpan_mark'))!.body).toContain('Secure');expect(location(app(https),'= /')).toContain(REPORT);
+test('the plain address opens the Terminal: the welcome page is ready but switched off',()=>{
+  for(const source of [https,http])for(const word of ['welcome.html','Set-Cookie'])expect([word,source.includes(word)]).toEqual([word,false]);
 });
 
 test('only sign-in requests share the per-address limit, whatever their letter case',()=>{
