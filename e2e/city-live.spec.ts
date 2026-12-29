@@ -320,3 +320,15 @@ test('a reader whose address is one of the buildings has both, and the money goe
   expect(await page.evaluate(id=>(window as unknown as Hook).__city.city!.inspect().vehicles.find(car=>car.event.hash===id)?.slot,hash)).toBe(HOUSE);
   await page.getByRole('button',{name:'Binalar'}).click();await expect(own(page).getByRole('button')).toContainText('Evin');await expect(page.locator('#buildings>ol li')).toHaveCount(21);
 });
+
+test('a payment that comes while the city is open finds the house',async({page})=>{
+  const {hash,answer,house}=payment('in',RECORDED.buildings[0].address);let opened=0;const later=()=>opened>0&&Date.now()-opened>4000;
+  // Both answers learn of it after the page was opened, eight seconds before it is due to drive.
+  await openCity(page,()=>later()?{...answer(),head:{block:2,at:T+10},events:[{...answer().events[0],block:2,at:T}]}:{...answer(),events:[]},{language:'tr',house:()=>later()?house():HOME});opened=Date.now();
+  await expect(page.locator('#labels .own')).toHaveText('Sana 250 USDC',{timeout:35_000});await expect(page.locator('#say')).toHaveText('Sana 250 USDC geldi');expect(await page.evaluate(id=>(window as unknown as Hook).__city.city!.inspect().vehicles.find(car=>car.event.hash===id)?.slot,hash)).toBe(HOUSE);
+});
+
+test('the invitation leads a guest to a page that offers to sign in',async({page,context})=>{
+  await openCity(page,live(),{language:'tr',flat:true});await page.getByRole('button',{name:'Binalar'}).click();const href=await own(page).getByRole('link',{name:'Cüzdanını bağla'}).getAttribute('href'),tab=await context.newPage();
+  await mockApi(tab);await openAs(tab,href!,{language:'tr'});await expect(tab.getByText('Hesap ayarlarını görmek için giriş yap.')).toBeVisible();await expect(tab.locator('.carpan-settings-card').getByRole('button',{name:'Giriş yap'})).toBeVisible();
+});

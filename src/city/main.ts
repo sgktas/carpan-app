@@ -1,5 +1,5 @@
 import recordingUrl from './assets/recording.json?url';
-import {POLL_MS,type CityAnswer,type CityBuilding,type CityEvent,type CityFollowing,type CityHome,type CityOwn} from './contract';
+import {BUILD_MS,type CityAnswer,type CityBuilding,type CityEvent,type CityFollowing,type CityHome,type CityOwn} from './contract';
 import {createFeed,type FeedState} from './feed';
 import {cityLanguage} from './language';
 import {createPage} from './page';
@@ -55,7 +55,8 @@ async function askHouse(){
     city?.house(!!address);page.house(next);
   }catch{/* Asked for again soon, or when the page is seen again. */}
 }
-setInterval(()=>{if(address&&!document.hidden)void askHouse();},POLL_MS);
+// As often as the server has something new: a payment that is told after its vehicle left would not find the house.
+setInterval(()=>{if(address&&!document.hidden)void askHouse();},BUILD_MS);
 
 /* ---------- Transactions become words, numbers and vehicles ---------- */
 /** What came while there was no city to drive in. */
