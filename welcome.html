@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" class="welcome">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2533" />
+    <title>Carpan — Arc Finance, Terminal & Ecosystem</title>
+    <meta name="description" content="Manage Arc USDC collections, research onchain activity and discover Arc projects. Finance, Terminal and Ecosystem in one Carpan workspace." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Carpan — Finance, Terminal and Ecosystem on Arc" />
+    <meta property="og:description" content="USDC collections and onchain evidence in one workspace. Built on Arc." />
+    <meta property="og:image" content="https://carpan.app/images/carpan-social-card-v1.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="CARPAN — Finance, Terminal and Ecosystem" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://carpan.app/images/carpan-social-card-v1.png" />
+    <meta name="twitter:image:alt" content="CARPAN — Finance, Terminal and Ecosystem" />
+    <link rel="canonical" href="https://carpan.app/" />
+    <link rel="icon" href="/favicon.ico?v=20261010-01" sizes="16x16 32x32 48x48 64x64 256x256" />
+    <link rel="icon" type="image/png" href="/carpan-favicon-32.png?v=20261010-01" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/carpan-favicon.svg?v=20261010-01" sizes="any" />
+    <link rel="apple-touch-icon" href="/carpan-apple-touch-icon.png?v=20261010-01" sizes="180x180" />
+    <link rel="manifest" href="/site.webmanifest?v=20261010-01" />
+    <link rel="stylesheet" href="/src/city/city.css" />
+  </head>
+  <body>
+    <picture id="still">
+      <source media="(max-width: 759px)" srcset="/src/city/assets/still-phone.webp" />
+      <img src="/src/city/assets/still-wide.webp" alt="" width="1600" height="750" fetchpriority="high" />
+    </picture>
+    <canvas id="city" aria-hidden="true"></canvas>
+    <div class="shade up"></div>
+    <div class="shade low"></div>
+    <div id="labels" aria-hidden="true"></div>
+    <nav id="site" aria-label="Carpan">
+      <a class="logo" href="/arc"><img src="/src/city/assets/emblem.webp" alt="" width="30" height="30" />CARPAN</a>
+      <a href="/arc">Terminal</a>
+      <a href="/finance" data-word="finance">Finance</a>
+      <a href="/ecosystem">Ecosystem</a>
+      <a href="/bridge" data-word="bridge">Bridge</a>
+    </nav>
+    <header>
+      <h1>Carpan City</h1>
+      <p data-word="tagline">The Arc network, live as a city</p>
+      <p id="status" role="status"></p>
+      <div class="views">
+        <div class="dial"><span data-word="day">Day</span><input id="time" type="range" min="0" max="2" step="0.01" value="1" /><span data-word="night">Night</span></div>
+        <button id="all" type="button" aria-expanded="false" aria-controls="buildings" data-word="buildings">Buildings</button>
+      </div>
+    </header>
+    <div class="tools">
+      <div class="langs">
+        <button type="button" data-language="tr" lang="tr" title="Türkçe">TR</button>
+        <button type="button" data-language="en" lang="en" title="English">EN</button>
+      </div>
+      <a id="enter" href="/?login=1" data-word="signIn">Sign in</a>
+    </div>
+    <nav id="buildings" hidden><p></p><ol></ol></nav>
+    <main>
+      <section id="hero">
+        <h1 data-word="ask">What is happening on Arc right now?</h1>
+        <p data-word="about">Every vehicle in this city is a real transaction. Search transactions, addresses and contracts in the Terminal and open their details. No account needed to look.</p>
+        <div><a id="terminal" href="/arc" data-word="enter">Open the Terminal</a><a id="explore" href="/city" data-word="explore">Explore the city</a></div>
+      </section>
+      <section id="caption" tabindex="-1">
+        <p id="say">Every vehicle is a real Arc transaction</p>
+        <div id="rows"></div>
+        <div id="acts"></div>
+        <p id="pace"></p>
+      </section>
+      <section id="latest"><h2 data-word="latest">Latest transactions</h2><ol></ol></section>
+      <aside>
+        <ul id="legend"></ul>
+        <p id="notes"><span data-word="every">Every vehicle is a real Arc transaction</span>. <span data-word="independent">An independent project by Carpan. Not an official Arc or Circle product.</span> <span id="credits"></span></p>
+      </aside>
+    </main>
+    <dialog id="share"><img alt="" width="1200" height="630" /><div><a data-word="save">Download the picture</a><button type="button" data-word="close">Close</button></div></dialog>
+    <script type="module" src="/src/city/main.ts"></script>
+  </body>
+</html>

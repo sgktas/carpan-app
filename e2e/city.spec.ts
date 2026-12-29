@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
 import {mockApi,openAs} from './support/api';
 import {laterFiles,staticFiles} from './support/built';
@@ -30,6 +31,12 @@ test('the address opens the city, in the language of the link, and asks nobody e
 test('the first code of the city stays small',()=>{
   const files=staticFiles('city.html');expect(sum(files,'.js')).toBeGreaterThan(0);expect(sum(files,'.js')).toBeLessThanOrEqual(40*1024);
   for(const [name,{text}] of files)expect([name,/react\.element|__reactFiber|Buffer\.from|WebGLRenderer/.exec(text)?.[0]??null]).toEqual([name,null]);
+});
+
+test('both city pages announce the 3D code and the models, the Terminal does not',()=>{
+  const told=(page:string)=>[...readFileSync(new URL(`../.local/e2e-dist/${page}`,import.meta.url),'utf8').matchAll(/<link[^>]*data-later[^>]*href="\/(assets\/[^"]+)"[^>]*>/g)].map(match=>match[1]);
+  for(const page of ['city.html','welcome.html']){const [code,models,...more]=told(page);expect(laterFiles(page)).toContain(code);expect(models).toMatch(/^assets\/models-[\w-]+\.bin$/);expect(more).toEqual([]);}
+  expect(told('index.html')).toEqual([]);
 });
 
 test('the Terminal does not carry the city',()=>{

@@ -53,6 +53,8 @@ export function createFeed({ask,recording,now}:Options){
 
   return {
     start(){running=true;return poll();},
+    /** The visitor opened the city later than the page: told at once. */
+    open(){if(!running)return;first=true;void poll();},
     stop(){running=false;round++;clearTimeout(timer);},
     /** A tab that nobody sees asks nothing. */
     hidden(value:boolean){

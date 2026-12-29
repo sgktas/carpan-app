@@ -31,7 +31,7 @@ function project(options:{verify?:number;buildFile?:string;pages?:string[];bundl
     calls.push({program,args,cwd:opts.cwd,env:opts.env});const done=(status:number|null)=>({status,stdout:Buffer.alloc(0)});
     if(/ss?h|scp/.test(program)&&program!=='node')return done(sshResults.length?sshResults.shift()!:0);
     if(args.includes('verify')){options.duringVerify?.(root);return done(options.verify??0);}
-    if(args.includes('--outDir')&&program==='node'){const out=join(root,args[args.indexOf('--outDir')+1]);for(const page of options.pages??['index.html','city.html'])put(out,page,'<html></html>');put(out,options.buildFile??'assets/index-a1.js',`console.log("${opts.env?.VITE_RELEASE_COMMIT}")`);return done(0);}
+    if(args.includes('--outDir')&&program==='node'){const out=join(root,args[args.indexOf('--outDir')+1]);for(const page of options.pages??['index.html','city.html','welcome.html'])put(out,page,'<html></html>');put(out,options.buildFile??'assets/index-a1.js',`console.log("${opts.env?.VITE_RELEASE_COMMIT}")`);return done(0);}
     return done(options.bundle??0);
   };
   const context:ReleaseContext={root,run,npm:['node','npm-cli.js'],bun:'bun',nodeVersion:'v22.23.2',platform:'win32',env:{PATH:'x',VITE_PRIVATE:'leak'},now:()=>new Date('2026-12-22T10:05:09.000Z'),token:()=>'0a1b2c3d',log:line=>log.push(line)};
@@ -42,7 +42,7 @@ const packageFiles=(archive:string)=>Bun.spawnSync(['tar','-tzf','-'],{stdin:rea
 test('a clean verified commit becomes one package with its checksum list and release record',()=>{
   const p=project(),manifest=p.check(),commit=git(p.root,'rev-parse','HEAD'),folder=join(p.root,'.local/releases',commit.slice(0,7)),archive=readFileSync(join(folder,'package.tar.gz'));
   expect(manifest).toMatchObject({commit,shortCommit:commit.slice(0,7),builtAt:'2026-12-22T10:05:09.000Z',release:`20261222-100509-${commit.slice(0,7)}`,branch:'main',sha256:createHash('sha256').update(archive).digest('hex')});
-  expect(packageFiles(join(folder,'package.tar.gz')).sort()).toEqual(['config/public-build.json','deploy/activate-release.sh','dist/assets/index-a1.js','dist/city.html','dist/index.html','package-lock.json','package.json','release.json','server/index.ts','src/a.ts']);
+  expect(packageFiles(join(folder,'package.tar.gz')).sort()).toEqual(['config/public-build.json','deploy/activate-release.sh','dist/assets/index-a1.js','dist/city.html','dist/index.html','dist/welcome.html','package-lock.json','package.json','release.json','server/index.ts','src/a.ts']);
   const record=Bun.spawnSync(['tar','-xzOf','-','release.json'],{stdin:archive});expect(JSON.parse(record.stdout.toString())).toEqual({commit,shortCommit:commit.slice(0,7),builtAt:'2026-12-22T10:05:09.000Z'});
   expect(manifest.files['server/index.ts']).toBe(createHash('sha256').update('export {};\n').digest('hex'));expect(readFileSync(join(folder,'activate-release.sh'),'utf8')).toBe('#!/usr/bin/env bash\necho hi\n');
   const build=p.calls.find(call=>call.args.includes('--outDir'))!;expect(build.env).toMatchObject({VITE_A:'true',VITE_RELEASE_COMMIT:commit,VITE_RELEASE_BUILT_AT:'2026-12-22T10:05:09.000Z'});expect(build.env).not.toHaveProperty('VITE_PRIVATE');
@@ -58,7 +58,7 @@ test('nothing is verified or packaged from a dirty tree, an unexpected branch or
 });
 
 test('a failed verification, a changed tree, stale packages or a private file stops the release without a package',()=>{
-  const cases=[[project({verify:1}),'verify'],[project({duringVerify:root=>writeFileSync(join(root,'src/a.ts'),'edited')}),'Kaydedilmemiş'],[project({files:{'server/live.db':'x'}}),'server/live.db'],[project({files:{'server/k.ts':`const k="AKIA${'ABCDEFGHIJKLMNOP'}"`}}),'server/k.ts'],[project({buildFile:'.env.local'}),'.env.local'],[project({pages:['index.html']}),'city.html'],[project({pages:['city.html']}),'index.html'],[project({bundle:1}),'eksik'],[project({files:{'src/a.ts':'import.meta.env.VITE_NEW'}}),'VITE_NEW'],[project({files:{'release.json':'{}'}}),'release.json']] as const;
+  const cases=[[project({verify:1}),'verify'],[project({duringVerify:root=>writeFileSync(join(root,'src/a.ts'),'edited')}),'Kaydedilmemiş'],[project({files:{'server/live.db':'x'}}),'server/live.db'],[project({files:{'server/k.ts':`const k="AKIA${'ABCDEFGHIJKLMNOP'}"`}}),'server/k.ts'],[project({buildFile:'.env.local'}),'.env.local'],[project({pages:['index.html','welcome.html']}),'city.html'],[project({pages:['city.html','welcome.html']}),'index.html'],[project({pages:['index.html','city.html']}),'welcome.html'],[project({bundle:1}),'eksik'],[project({files:{'src/a.ts':'import.meta.env.VITE_NEW'}}),'VITE_NEW'],[project({files:{'release.json':'{}'}}),'release.json']] as const;
   for(const [p,message] of cases){expect(()=>p.check()).toThrow(message);expect(existsSync(join(p.root,'.local/releases',git(p.root,'rev-parse','HEAD').slice(0,7),'package.tar.gz'))).toBe(false);}
   const stale=project();put(stale.root,'node_modules/.package-lock.json','{"packages":{}}');expect(()=>stale.check()).toThrow('node_modules/a');
 });

@@ -108,6 +108,19 @@ nginx dosyası yüklenene kadar Terminal'deki "Şehir olarak izle" bağlantısı
 
 **Geri dönüş ters sıradadır:** önce nginx yedeğini geri koy ve yeniden yükle, sonra eski sürüme dön. Şehrin tabloları (`city_list`, `city_opens`) yalnız ekleme olduğu için kalabilir.
 
+### Karşılama sayfası (`/`)
+
+nginx, `/` adresini ilk kez açan kişiye `welcome.html` dosyasını verir. Sorgu, `carpan_seen` işareti ya da oturum varsa Terminal açılır. Sıra yine önce sürüm, sonra nginx dosyasıdır; sürüm eskiyse `welcome.html` bulunmaz ve Terminal açılır.
+
+```bash
+curl -s https://carpan.app/ | grep -o '<html[^>]*>'                          # class="welcome"
+curl -s -H 'Cookie: carpan_seen=1' https://carpan.app/ | grep -o '<html[^>]*>' # welcome yok
+curl -s 'https://carpan.app/?login=1' | grep -o '<html[^>]*>'                 # welcome yok
+curl -sI https://carpan.app/ | grep -i set-cookie                             # carpan_seen=1
+```
+
+**Geri dönüş:** karşılamayı kapatmak için nginx yedeğini geri koymak yeter; sürümü geri almak gerekmez.
+
 ## 3. İzleme ve uyarı e-postası
 
 `carpan-monitor.timer` beş dakikada bir çalışır ve sonucu `/opt/carpan/shared/operations-status.json` dosyasına yazar. `OPERATIONS_ALERT_EMAIL` doluysa yalnız durum değişince bir e-posta gider: sorun başlayınca, sorun listesi değişince ve düzelince. Gönderim başarısız olursa sonraki çalışmada yeniden denenir. Yanıtı kaybolan bir e-postadan sonra durum yeniden değişirse, eski duruma dönülse bile yeni e-posta gider. Veritabanı ya da disk okunamazsa önceki sorunlar "düzeldi" sayılmaz, "şu an ölçülemiyor" diye bildirilir. E-postada yalnız sorunun adı bulunur.

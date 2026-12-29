@@ -7,7 +7,8 @@ export function staticFiles(page:string){
     if(found.has(name))return;const text=readFileSync(file(name),'utf8');found.set(name,{bytes:statSync(file(name)).size,text});
     if(name.endsWith('.js'))for(const match of text.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([\w.-]+\.js)["']/g))add(`assets/${match[1]}`);
   };
-  for(const match of readFileSync(file(page),'utf8').matchAll(/(?:src|href)="\/(assets\/[\w.-]+\.(?:js|css))"/g))add(match[1]);
+  // A file that is only announced (data-later) is not part of the first code.
+  for(const match of readFileSync(file(page),'utf8').replace(/<link[^>]*data-later[^>]*>/g,'').matchAll(/(?:src|href)="\/(assets\/[\w.-]+\.(?:js|css))"/g))add(match[1]);
   return found;
 }
 /** Files that the code of a page asks for later. */

@@ -53,11 +53,13 @@ export function createPage(start:CityLanguage,act:Actions){
   }
   function writeStatus(){
     const w=W(),text=!state?'':state.mode==='live'?w.live.replace('{n}',String(state.behind)):state.mode==='late'?`${w.late} ${timeOf(state.at!,language)}`:state.at===null?w.none:`${w.none} ${w.replay.replace('{day}',dayOf(state.at,language))}`;
-    if($('status').textContent!==text)$('status').textContent=text;
+    for(const id of ['status','pace'])if($(id).textContent!==text)$(id).textContent=text;
   }
   function writeCounts(){if(counts)for(const kind of KINDS)numbers.get(kind)!.textContent=number(counts[kind],language);}
+  /** The welcome page keeps the title of the home address. */
+  function writeTitle(){document.title=W()[root.classList.contains('welcome')?'home':'title'];}
   function writeAll(){
-    const w=W();root.lang=language;document.title=w.title;for(const item of document.querySelectorAll<HTMLElement>('[data-word]'))item.textContent=w[item.dataset.word as keyof typeof w];
+    const w=W();root.lang=language;writeTitle();for(const item of document.querySelectorAll<HTMLElement>('[data-word]'))item.textContent=w[item.dataset.word as keyof typeof w];
     for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
     time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const small=matchMedia('(max-width:759px)').matches;
     $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',small?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
@@ -72,6 +74,11 @@ export function createPage(start:CityLanguage,act:Actions){
 
   return {
     language:()=>language,hour:()=>+time.value,
+    /** The welcome gives way to the city, or comes back. */
+    welcome(on:boolean){root.classList.toggle('welcome',on);unfold(false);writeTitle();
+      if(!on){$($('caption').getClientRects().length?'caption':'all').focus();return;}
+      if(dialog.open)dialog.close();if(choice)choose(null);fromList=false;act.home();$('explore').focus();
+    },
     /** Something was chosen in the 3D view, or left it. */
     choose(next:Choice){fromList=false;choose(next);},
     state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted]),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();if(choice)write();}},

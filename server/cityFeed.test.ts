@@ -25,6 +25,10 @@ test('59 s is live, 60 s and 120 s are late, 121 s plays the recording',()=>{
   expect([0,59,60,120,121].map(age=>modeOf(answer(age)))).toEqual(['live','live','late','late','recording']);
   expect(modeOf(null)).toBe('recording');expect(modeOf(answer(null))).toBe('recording');
 });
+test('an opening told later is asked for at once, and once',async()=>{
+  const w=world(()=>answer(3));await w.start();await w.pass(2);w.feed.open();await w.settle();expect(w.asked.map(a=>a.open)).toEqual([true,true]);expect(w.asked[1].at).toBe(2);
+  await w.pass(12);expect(w.asked.map(a=>a.open)).toEqual([true,true,false]);w.feed.stop();w.feed.open();await w.settle();expect(w.asked).toHaveLength(3);
+});
 test('a quiet minute stays live',async()=>{
   const w=world(()=>answer(3));await w.start();expect(w.states).toEqual(['live']);expect(w.now()).toEqual([]);expect(w.feed.recent()).toEqual([]);
 });

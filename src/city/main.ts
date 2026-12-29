@@ -9,6 +9,8 @@ import {catchUp,createDispatcher} from './traffic';
 import {amount,signOf} from './words';
 
 const STORED='carpan-language',root=document.documentElement,mark=(name:string)=>performance.mark(`city:${name}`);
+// An address with a # belongs to the Terminal; a server never sees that part.
+if(root.classList.contains('welcome')&&location.hash)location.replace(`/arc${location.hash}`);
 let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Private browsing */}
 /** `frame` replaces the time between frames, so the speed of a test computer decides nothing. */
 type Test={level?:number;frame?:number};
@@ -25,7 +27,9 @@ const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lan
 void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>{}).then(()=>requestAnimationFrame(()=>mark('picture')));
 
 const read=async(url:string)=>{const reply=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(8000)});if(!reply.ok)throw Object.assign(Error(String(reply.status)),{status:reply.status});return await reply.json() as CityAnswer;};
-const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open?'?open=1':''}`),recording:()=>read(recordingUrl)});
+/** The welcome page is not an opening of the city; exploring from there is, once. */
+let opened=!root.classList.contains('welcome');
+const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open&&opened?'?open=1':''}`),recording:()=>read(recordingUrl)});
 
 /* ---------- Transactions become words, numbers and vehicles ---------- */
 /** What came while there was no city to drive in. */
@@ -38,6 +42,11 @@ function tick(dt:number){
 function driveEarly(){const now=performance.now(),list=early;early=[];if(city&&dispatcher)catchUp(city,dispatcher,list.map(({event,moment})=>({event,late:(now-moment)/1000})));}
 // Without a moving city the words go on by themselves.
 let moving=false;setInterval(()=>{if(!moving&&!document.hidden)tick(.25);},250);
+
+/* ---------- The welcome in front of the city ---------- */
+function explore(){if(!root.classList.contains('welcome'))return;history.pushState(null,'','/city');page.welcome(false);if(!opened){opened=true;feed.open();}}
+document.getElementById('explore')!.addEventListener('click',event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();explore();});
+addEventListener('popstate',()=>{const home=!location.pathname.startsWith('/city');if(home!==root.classList.contains('welcome'))page.welcome(home);});
 
 /* ---------- The 3D view ---------- */
 function close(){const old=city;city=null;dispatcher=null;moving=false;root.classList.remove('moving');old?.dispose();return old;}
@@ -53,7 +62,7 @@ async function build({buildings,counted}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
   const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language()),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
   if(lost)return next.dispose();city=next;dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
-  next.onPick(picked=>{page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
+  next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
   let clock=0,first=()=>{};const drawn=new Promise<void>(done=>{first=done;});
   next.onFrame(raw=>{

@@ -1,6 +1,6 @@
 # Carpan City: ne yapıldı, nasıl denendi
 
-`/city` sayfası Arc ağını yaşayan bir 3B şehir olarak gösterir. Her araç gerçek bir Arc işlemidir. Sayfa henüz yayınlanmadı; yayın ve nginx değişikliği ayrı onay ister ([sıra ve geri dönüş](release.md)).
+`/city` sayfası Arc ağını yaşayan bir 3B şehir olarak gösterir. Her araç gerçek bir Arc işlemidir. Sayfa 29 Aralık 2026'da yayınlandı ([sıra ve geri dönüş](release.md)). Aşağıdaki "Karşılama sayfası" bölümü ayrı bir sürümdür.
 
 Tasarım: [2026-12-28-carpan-city-design.md](superpowers/specs/2026-12-28-carpan-city-design.md). Aşağıdaki ölçümler 29 Aralık 2026 tarihlidir.
 
@@ -12,7 +12,7 @@ Tasarım: [2026-12-28-carpan-city-design.md](superpowers/specs/2026-12-28-carpan
 | 2 | Kayıt kapalıyken "canlı" yazmaz, kendiliğinden canlıya döner | Tuttu | `e2e/city-live.spec.ts`: "an outage says so and live returns by itself"; `server/cityFeed.test.ts` |
 | 3 | Saniyede 100 istek altında Terminal yavaşlamaz, özet 5 saniyede birden sık hazırlanmaz | Tuttu, bu bilgisayarda | `bun scripts/city-load.ts`, aşağıdaki tablo |
 | 4 | Resim ve yazı 3B'yi beklemez, açılış hedefi tutar | Tuttu | `e2e/city.spec.ts`: "the picture and the words come before the 3D code"; `node scripts/city-open.mjs`, aşağıdaki tablo |
-| 5 | Tümleşik ekran kartı ve bir gerçek telefon | **Yarısı.** Tümleşik kart denendi, gerçek telefon denenmedi | Aşağıdaki "Tümleşik ekran kartı" bölümü |
+| 5 | Tümleşik ekran kartı ve bir gerçek telefon | **Kısmen.** Tümleşik kart denendi. Canlı sayfa bir iPhone 15'te 4–5 saniyede hareket etti, hedef 4 saniye; parmakla gezinme ayrıca sorulmadı | Aşağıdaki "Tümleşik ekran kartı" bölümü |
 | 6 | Klavye, hareketi azalt, Türkçe ve İngilizce, 390 piksel | Tuttu | `e2e/city-live.spec.ts`: "the keyboard reaches every building and Escape goes back", "390 px: no sideways scroll, nothing covers the caption" (iki dil); `e2e/city.spec.ts`: "with reduced motion the camera stays still" |
 | 7 | Terminal'in indirme boyutu artmaz, bütün testler geçer | Tuttu: 3B kodu girmez, 2.075.798 bayttan 2.075.898 bayta çıktı (+100 bayt, şehir bağlantısı). 956 birim ve 274 tarayıcı testi geçti | `e2e/city.spec.ts`: "the Terminal does not carry the city"; `npm run verify`, `npm run e2e` |
 
@@ -53,14 +53,20 @@ Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitlili�
 ## Gecikme
 
 - Şehir ağın yaklaşık 20 saniye gerisinden gider. Çarpan'da bir kontrat takip edildiğinde blokları okuyan program 32 bloğu birlikte okur, yani kayıt yaklaşık 16 saniyelik parçalar halinde gelir. Sayfa bunu fark edince 35 saniye geriden gider ve ekranda da öyle yazar; böylece araçlar ileri sıçramaz (`server/cityFeed.test.ts`).
-- Kayıt sürekli 28 saniyeden fazla geride kalırsa sıçrama yine olur. Canlı kayıttaki gerçek gecikme ölçülmedi. **Yayından önce, bir kontrat takip edilirken `/api/arc/city` yanıtındaki `age` değeri izlenmeli.**
+- Kayıt sürekli 28 saniyeden fazla geride kalırsa sıçrama yine olur. Canlı kayıtta 80 saniye boyunca ölçülen gecikme: ortanca 0,6 saniye, en çok 3,1 saniye. **Bir kontrat takip edilirken ölçülmedi.**
 
 ## Denenmedi
 
-- Gerçek bir telefon (iPhone ya da Android).
-- Safari ve Firefox. Bütün denemeler Chrome ile yapıldı.
-- Canlı sunucu, canlı kayıt ve nginx üzerinden açılış. Ayar dosyası yalnız test edildi, sunucuda çalıştırılmadı.
+- Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.
 - Paylaşım resminin X'teki görünümü. Bu ancak sayfa yayındayken görülebilir.
+
+## Karşılama sayfası
+
+`carpan.app` adresini ilk kez açan kişi şehri, başlığı ve "Terminal'i aç" düğmesini görür. Tasarım: [2026-12-29-carpan-welcome-design.md](superpowers/specs/2026-12-29-carpan-welcome-design.md).
+
+- Hangi sayfanın açılacağını nginx seçer: sorgu, `carpan_seen` işareti ve oturum yoksa `welcome.html`, yoksa Terminal. Kurallar `server/releaseNginx.test.ts` içinde denetlenir; ayar gerçek bir nginx ile henüz çalıştırılmadı.
+- `welcome.html` gövdesi `city.html` ile aynı kalmalıdır; `server/cityPage.test.ts` bunu denetler.
+- **Telefonda açılış:** 3B kodu ve modeller sayfanın başında haber verilir (`vite.config.ts`, `announceCity`). iPhone 15 boyutunda, saniyede 15 megabit ve yarı hızda işlemciyle altışar açılışta ortanca değer yaklaşık 3,4 saniyeden 3,3 saniyeye indi. Kazanç küçüktür: dosyalar 1,3 saniyede iner, kalan süre şehrin telefonda kurulmasıdır. Bu yüzden HTTP/2 açılmadı.
 
 ## Bakım
 

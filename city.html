@@ -32,6 +32,13 @@
     <div class="shade up"></div>
     <div class="shade low"></div>
     <div id="labels" aria-hidden="true"></div>
+    <nav id="site" aria-label="Carpan">
+      <a class="logo" href="/arc"><img src="/src/city/assets/emblem.webp" alt="" width="30" height="30" />CARPAN</a>
+      <a href="/arc">Terminal</a>
+      <a href="/finance" data-word="finance">Finance</a>
+      <a href="/ecosystem">Ecosystem</a>
+      <a href="/bridge" data-word="bridge">Bridge</a>
+    </nav>
     <header>
       <h1>Carpan City</h1>
       <p data-word="tagline">The Arc network, live as a city</p>
@@ -46,13 +53,20 @@
         <button type="button" data-language="tr" lang="tr" title="Türkçe">TR</button>
         <button type="button" data-language="en" lang="en" title="English">EN</button>
       </div>
+      <a id="enter" href="/?login=1" data-word="signIn">Sign in</a>
     </div>
     <nav id="buildings" hidden><p></p><ol></ol></nav>
     <main>
+      <section id="hero">
+        <h1 data-word="ask">What is happening on Arc right now?</h1>
+        <p data-word="about">Every vehicle in this city is a real transaction. Search transactions, addresses and contracts in the Terminal and open their details. No account needed to look.</p>
+        <div><a id="terminal" href="/arc" data-word="enter">Open the Terminal</a><a id="explore" href="/city" data-word="explore">Explore the city</a></div>
+      </section>
       <section id="caption" tabindex="-1">
         <p id="say">Every vehicle is a real Arc transaction</p>
         <div id="rows"></div>
         <div id="acts"></div>
+        <p id="pace"></p>
       </section>
       <section id="latest"><h2 data-word="latest">Latest transactions</h2><ol></ol></section>
       <aside>
