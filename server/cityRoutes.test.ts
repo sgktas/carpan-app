@@ -150,4 +150,29 @@ test('without a record, or with one that stopped, the house stands without a num
   }finally{quiet.mockRestore();}
 });
 
-test('the live guard covers the house',async()=>{const one=await city({limit:1});expect((await one.home()).status).toBe(200);expect((await one.home()).status).toBe(429);});
+test('the live guard covers the house, also when it is asked about a time',async()=>{for(const query of ['','?since=1']){const one=await city({limit:1});expect((await one.home('',query)).status).toBe(200);expect((await one.home('',query)).status).toBe(429);}});
+
+const EMPTY={count:0,usdc:0,eurc:0};
+test('whoever comes back is told what came since the last look, without the minute that the city still shows',async()=>{
+  const one=await city(),store=recorded(one.file);owner(one,'alice',B);owner(one,'bob',A);
+  [[7200,1],[3600,2],[3000,3],[61,4],[59,5]].forEach(([ago,n],i)=>store.add({number:10+i,at:START-ago,txs:[sent(n)]},{}));store.add({number:15,at:START,txs:[]},{});
+  const away=async(user:string,since:number)=>(await one.home(user,`?since=${since}`)).body.away;
+  // Twenty seconds before the last look the city had not shown yet.
+  expect(await away('alice',START-3580)).toEqual({since:START-3580,in:{count:2,usdc:7_000_000,eurc:0},out:EMPTY,newest:[{hash:hash(4),coin:'USDC',units:4_000_000,other:A,at:START-61},{hash:hash(3),coin:'USDC',units:3_000_000,other:A,at:START-3000}]});
+  expect((await away('alice',START-3581))!.in.count).toBe(3);expect(await away('bob',START-3580)).toMatchObject({in:EMPTY,out:{count:2,usdc:7_000_000},newest:[]});
+  // A look before the record began, or none at all: everything that is known, and no word about when.
+  for(const since of [0,START-7200])expect(await away('alice',since)).toMatchObject({since:null,in:{count:4,usdc:10_000_000},newest:[{hash:hash(4)},{hash:hash(3)},{hash:hash(2)}]});
+  for(const since of [START,START+9999])expect((await away('alice',since))!.in).toEqual(EMPTY);
+  // Nobody else's answer has it, and the usual question does not either.
+  expect((await one.home('alice')).body).not.toHaveProperty('away');expect((await one.home('',`?since=${START-3580}`)).body).toEqual(NOBODY);
+  for(const query of ['?since=','?since=-1','?since=1.5','?since=x','?since=1&since=2','?since=12345678901','?since=1&open=1'])expect([query,(await one.home('alice',query)).status]).toEqual([query,400]);
+});
+
+test('what came is not added up for a program with a thousand transactions, nor without a record',async()=>{
+  const busy=await city(),store=recorded(busy.file);owner(busy,'alice',B);const many=(n:number,from:number)=>Array.from({length:n},(_,i)=>sent(from+i));
+  store.add({number:10,at:START-600,txs:many(1000,1)},{});store.add({number:11,at:START,txs:[]},{});const began=performance.now();expect((await busy.home('alice','?since=0')).body.away!.in.count).toBe(1000);expect(performance.now()-began).toBeLessThan(1500);
+  store.add({number:12,at:START+60,txs:many(1,2000)},{});store.add({number:13,at:START+200,txs:[]},{});busy.pass(5000);expect((await busy.home('alice','?since=0')).body).toMatchObject({address:B,count:1001,away:null});
+  const empty=await city();owner(empty,'alice',B);expect((await empty.home('alice','?since=0')).body).toEqual({...NOBODY,address:B,away:null});
+  const quiet=spyOn(console,'error').mockImplementation(()=>{});
+  try{const broken=await city({break:reader=>({...reader,ownOf:()=>{throw new Error('disk');}})}),other=recorded(broken.file);other.add({number:10,at:START,txs:[sent(1)]},{});owner(broken,'alice',B);const {status,body}=await broken.home('alice','?since=0');expect([status,body.count,body.away]).toEqual([200,1,null]);}finally{quiet.mockRestore();}
+});

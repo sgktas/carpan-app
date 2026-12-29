@@ -7,7 +7,7 @@ import type {LiveTx,TxMovement} from '../src/chain-explorer';
 import type {CityAnswer} from '../src/city/contract';
 import recording from '../src/city/assets/recording.json';
 import {openRecord,openRecordReader} from './arcRecord';
-import {cityEvent,cityOwn} from './cityEvents';
+import {cityAway,cityEvent,cityOwn} from './cityEvents';
 import live from './fixtures/arc-live-20261222.json';
 
 const ZERO='0x'+'0'.repeat(40),A='0x'+'a1'.repeat(20),B='0x'+'b2'.repeat(20),POOL='0x'+'c3'.repeat(20),FOREIGN='0x'+'d4'.repeat(20),OTHER='0x'+'d5'.repeat(20);
@@ -116,4 +116,10 @@ test('without a payment only the own transactions of the address are told',()=>{
   expect(own(A,{selector:null,to:A,value:usdc(5)})).toEqual(nothing);
   // Somebody else moved nothing in the name of the owner, or paid in a token that borrows a name.
   expect(own(B,{movements:[move(B,OTHER,USDC,'0')]})).toBeNull();expect(own(B,{movements:[move(A,B,FOREIGN,'5000000','USDC')]})).toBeNull();expect(own(B,{selector:null,to:B,value:'5'})).toBeNull();expect(own(B,{selector:null,to:B,ok:false,value:usdc(5)})).toBeNull();
+});
+
+test('what came and what left are added up apart, each coin for itself',()=>{
+  const at=(second:number,extra:Partial<LiveTx>)=>tx({hash:'0x'+String(second).padStart(64,'0'),timestamp:new Date(second*1000).toISOString(),...extra}),paid=(second:number,units:number,token=USDC,from=A,to=B)=>at(second,{to:token,selector:'0xa9059cbb',movements:[move(from,to,token,token===USDC?usdc(units):units)]});
+  const list=[paid(9,5),paid(8,7,EURC),paid(7,3,USDC,B,A),at(6,{from:B,movements:[]}),paid(5,11),paid(4,13),at(3,{from:B,ok:false,movements:[]}),paid(2,900,USDC,A,OTHER)];
+  const {since,newest,...sums}=cityAway(list,B,1);expect([since,sums]).toEqual([1,{in:{count:4,usdc:29,eurc:7},out:{count:1,usdc:3,eurc:0}}]);expect(newest.map(item=>[item.at,item.coin,item.units,item.other])).toEqual([[9,'USDC',5,A],[8,'EURC',7,A],[5,'USDC',11,A]]);
 });

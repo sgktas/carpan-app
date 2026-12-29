@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
-import {HOUSE,type CityBuilding,type CityChange,type CityEvent,type CityOwn} from '../src/city/contract';
+import {HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityOwn} from '../src/city/contract';
 import {markOwn} from '../src/city/traffic';
-import {awayLine,cardOf,changeRows,grownLine,houseLine,nameOf,ownLabel,period,place,sentence,signOf,words} from '../src/city/words';
+import {awayLine,awayWords,cardOf,changeRows,grownLine,houseLine,nameOf,ownLabel,period,place,sentence,signOf,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
@@ -99,4 +99,17 @@ test('the house is named in both languages and tells the time that was really co
   expect(line(3,86_395)).toEqual(['Son 24 saatte 3 işlem','3 transactions in the last 24 hours']);expect(line(1,86_400)[1]).toBe('1 transaction in the last 24 hours');expect(line(0,86_400)[0]).toBe('Son 24 saatte 0 işlem');
   expect(line(1200,5*3600+1800)).toEqual(['Son 5 saatte 1.200 işlem','1,200 transactions in the last 5 hours']);expect(line(2,3700)[1]).toBe('2 transactions in the last hour');expect(line(2,600)).toEqual(['Son 10 dakikada 2 işlem','2 transactions in the last 10 minutes']);expect(line(2,20)).toEqual(['Son dakikada 2 işlem','2 transactions in the last minute']);
   expect(line(null,86_400)).toEqual([null,null]);expect(houseLine({count:3,counted:null},'tr')).toBeNull();
+});
+
+test('the house tells whoever comes back what came, and never adds two coins up',()=>{
+  const NOW=Date.UTC(2026,11,29,18)/1000,HASH=(n:number)=>`0x${String(n).repeat(64)}`,PAYER='0x9b2f0000000000000000000000000000000000c4',row=(n:number,ago:number,units:number,other:string|null=PAYER)=>({hash:HASH(n),coin:'USDC' as const,units,other,at:NOW-ago});
+  const counted={from:NOW-86_400,to:NOW},none={count:0,usdc:0,eurc:0},away=(more:Partial<CityAway>):CityAway=>({since:NOW-8*3600-2880,in:{count:3,usdc:480e6,eurc:0},out:none,newest:[row(1,4740,250e6),row(2,17_700,180e6),row(3,20*3600,50e6,null)],...more}),both=(item:CityAway)=>(['tr','en'] as const).map(language=>awayWords(item,counted,language,'UTC')!);
+  const [tr,en]=both(away({out:{count:1,usdc:60e6,eurc:0}}));
+  expect(tr).toEqual({head:'Sen yokken 3 ödeme geldi',sum:'Toplam 480 USDC',when:'Son bakışın bugün 09.12',rows:[{hash:HASH(1),sum:'250 USDC',text:'Gönderen 0x9b2f…00c4, 16.41'},{hash:HASH(2),sum:'180 USDC',text:'Gönderen 0x9b2f…00c4, 13.05'},{hash:HASH(3),sum:'50 USDC',text:'dün 22.00'}],more:null,out:'1 ödeme de cüzdanından çıktı: 60 USDC'});
+  expect(en).toEqual({head:'3 payments came while you were away',sum:'480 USDC in total',when:'You last looked today at 09:12',rows:[{hash:HASH(1),sum:'250 USDC',text:'From 0x9b2f…00c4, 16:41'},{hash:HASH(2),sum:'180 USDC',text:'From 0x9b2f…00c4, 13:05'},{hash:HASH(3),sum:'50 USDC',text:'yesterday 22:00'}],more:null,out:'1 payment left your wallet: 60 USDC'});
+  const long=both(away({since:null,in:{count:5,usdc:480e6,eurc:120e6},out:{count:2,usdc:60e6,eurc:5e6}}));
+  expect(long.map(item=>[item.head,item.sum,item.when,item.more,item.out])).toEqual([['Son 24 saatte 5 ödeme geldi','Toplam 480 USDC ve 120 EURC','Kayıtta daha eskisi yok.','2 ödeme daha, Terminal’de gör','2 ödeme de cüzdanından çıktı: 60 USDC ve 5 EURC'],['5 payments came in the last 24 hours','480 USDC and 120 EURC in total','The record does not go back further.','2 more, see them in the Terminal','2 payments left your wallet: 60 USDC and 5 EURC']]);
+  const one=both(away({since:NOW-20*3600,in:{count:1,usdc:0,eurc:2.5e6},newest:[row(1,60,2.5e6)]}));expect(one.map(item=>[item.head,item.sum,item.when])).toEqual([['Sen yokken 1 ödeme geldi','2,5 EURC','Son bakışın dün 22.00'],['1 payment came while you were away','2.5 EURC','You last looked yesterday at 22:00']]);
+  // Money that only left, or nothing at all, is no reason to speak.
+  expect(awayWords(away({in:none,out:{count:1,usdc:1e6,eurc:0},newest:[]}),counted,'tr')).toBeNull();for(const nothing of [null,undefined])expect(awayWords(nothing,counted,'tr')).toBeNull();expect(awayWords(away({}),null,'tr')).toBeNull();
 });

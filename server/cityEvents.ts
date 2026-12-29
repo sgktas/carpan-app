@@ -1,6 +1,6 @@
 import {ARC_BRIDGES} from '../src/arc-bridges';
 import type {LiveTx,TxMovement} from '../src/chain-explorer';
-import type {CityEvent,CityOwn} from '../src/city/contract';
+import {AWAY_ROWS,type CityAway,type CityEvent,type CityOwn,type CitySum} from '../src/city/contract';
 import {COINS,toldAmounts} from '../src/tx-filter';
 import {describeTransaction,netResult} from '../src/tx-sentence';
 
@@ -46,4 +46,14 @@ export function cityOwn(tx:LiveTx,address:string):CityOwn|null{
     if(money.units){const others=new Set(moves.filter(item=>item[side]===address&&MONEY.some(coin=>coin.address===item.token)).map(item=>item[far]));others.delete(address);const [other]=others;return tell(way,money,others.size===1&&other!==ZERO?other:null);}
   }
   return tx.from===address?tell('act'):null;
+}
+
+/** What came and what left while the owner was away, from their transactions, newest first. */
+export function cityAway(txs:readonly LiveTx[],address:string,since:number|null):CityAway{
+  const none=():CitySum=>({count:0,usdc:0,eurc:0}),away:CityAway={since,in:none(),out:none(),newest:[]};
+  for(const tx of txs){
+    const own=cityOwn(tx,address);if(!own||own.way==='act')continue;const {way,...told}=own,sum=away[way];
+    sum.count++;sum[own.coin==='EURC'?'eurc':'usdc']+=own.units;if(way==='in'&&away.newest.length<AWAY_ROWS)away.newest.push({...told,at:Math.floor(Date.parse(tx.timestamp!)/1000)});
+  }
+  return away;
 }

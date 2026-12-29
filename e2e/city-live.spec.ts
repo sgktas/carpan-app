@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
-import {HOUSE,type CityAnswer,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CityOwn} from '../src/city/contract';
+import {HOUSE,type CityAnswer,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CityOwn} from '../src/city/contract';
 import {place,sentence} from '../src/city/words';
 import {mockApi,openAs,Refusal} from './support/api';
 import {laterFiles} from './support/built';
@@ -16,7 +16,7 @@ const live=(more:Partial<CityAnswer>={})=>{const began=Date.now();return ():City
 const moving=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000}),links=(page:Page,part:string)=>page.locator(`#acts a[href*="${part}"]`);
 const zone=(page:Page)=>page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
 const NO_HOUSE:CityHome={address:null,count:null,counted:null,events:[]};
-async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false,followed=()=>({addresses:[]}),house=()=>NO_HOUSE}:{language?:'tr'|'en';flat?:boolean;/** What the reader follows. */followed?:()=>unknown;/** The house of the reader. */house?:()=>unknown}={}){
+async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false,followed=()=>({addresses:[]}),house=()=>NO_HOUSE}:{language?:'tr'|'en';flat?:boolean;/** What the reader follows. */followed?:()=>unknown;/** The house of the reader. */house?:(call?:unknown)=>unknown}={}){
   const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));
   await page.addInitScript(off=>{(window as unknown as Hook).__cityTest={level:3,frame:1/60};if(off)HTMLCanvasElement.prototype.getContext=()=>null;},flat);
   await mockApi(page,{'/arc/city':answer,'/arc/city/following':followed,'/arc/city/home':house});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
@@ -331,4 +331,50 @@ test('a payment that comes while the city is open finds the house',async({page})
 test('the invitation leads a guest to a page that offers to sign in',async({page,context})=>{
   await openCity(page,live(),{language:'tr',flat:true});await page.getByRole('button',{name:'Binalar'}).click();const href=await own(page).getByRole('link',{name:'Cüzdanını bağla'}).getAttribute('href'),tab=await context.newPage();
   await mockApi(tab);await openAs(tab,href!,{language:'tr'});await expect(tab.getByText('Hesap ayarlarını görmek için giriş yap.')).toBeVisible();await expect(tab.locator('.carpan-settings-card').getByRole('button',{name:'Giriş yap'})).toBeVisible();
+});
+
+/* What came to the house while the reader was away. */
+const balloon=(page:Page)=>page.locator('#away'),CAME:CityAway={since:T-8*3600,in:{count:4,usdc:480e6,eurc:0},out:{count:1,usdc:60e6,eurc:0},newest:[250e6,180e6,30e6].map((units,n)=>({hash:`0x${String(n+1).repeat(64)}`,coin:'USDC',units,other:PAYER,at:T-(n+1)*600}))};
+/** Answers like the server: what came is told only to a reader who says when they last looked. */
+const visitor=(away:CityAway|null=CAME)=>{const asked:(string|null)[]=[];return {asked,house:(call?:unknown)=>{const since=new URL((call as {path:string}).path,'http://x').searchParams.get('since');asked.push(since);return since===null?HOME:{...HOME,away};}};};
+const look=(page:Page)=>page.evaluate(()=>localStorage.getItem('carpan-city-look'));
+
+for(const [width,height] of [[1440,860],[390,844],[375,660]] as const)test(`the house tells what came while the reader was away, ${width} by ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});const errors=await openCity(page,live({changed:CHANGED}),{language:'tr',house:visitor().house}),phone=width<760;
+  await expect(balloon(page)).toBeVisible({timeout:30_000});await expect(balloon(page)).toHaveText('Sen yokken 4 ödeme geldi Toplam 480 USDC');await page.waitForTimeout(2500);
+  // On a phone what changed in the city would hide the house, so it waits.
+  if(phone)await expect(changes(page)).toBeHidden();else await expect(changes(page)).toBeVisible();
+  const [box,at]=[(await balloon(page).boundingBox())!,(await houseAt(page))!];expect(box.x).toBeGreaterThanOrEqual(8);expect(box.x+box.width).toBeLessThanOrEqual(width-8);expect(box.y+box.height).toBeLessThan(at[1]);expect(at[0]).toBeGreaterThan(box.x);expect(at[0]).toBeLessThan(box.x+box.width);
+  const meets=await page.evaluate(()=>{const b=document.getElementById('away')!.getBoundingClientRect(),hits=(l:number,t:number,r:number,d:number)=>b.left<r&&b.right>l&&b.top<d&&b.bottom>t;return {words:[...document.querySelectorAll('header>*,.views,.tools,#caption,#changes li>*,aside')].map(item=>item.getBoundingClientRect()).filter(r=>r.width&&hits(r.left,r.top,r.right,r.bottom)).length,signs:(window as unknown as Hook).__city.city!.inspect().signs.filter(s=>s.box&&hits(s.box[0],s.box[1],s.box[2],s.box[3])).length};});expect(meets).toEqual({words:0,signs:0});
+  await balloon(page).click();await expect(page.locator('#say')).toHaveText('Sen yokken 4 ödeme geldi');await expect(balloon(page)).toBeHidden();await expect(page.locator('#rows li')).toHaveCount(3);await expect(page.locator('#rows li').first()).toHaveText(/^250 USDC Gönderen 0xd5d5…d5d5, \d\d\.\d\d$/);
+  await expect(page.locator('#rows li a').first()).toHaveAttribute('href',`/arc/tx/${CAME.newest[0].hash}`);await expect(page.locator('#rows')).toContainText('1 ödeme daha, Terminal’de gör');await expect(page.locator('#rows')).toContainText('1 ödeme de cüzdanından çıktı: 60 USDC.');
+  await page.waitForTimeout(3000);const [caption,aside,house]=[(await page.locator('#caption').boundingBox())!,(await page.locator('aside').boundingBox())!,(await houseAt(page))!];
+  if(phone){expect(caption.y+caption.height).toBeLessThanOrEqual(aside.y);expect(house[1]).toBeLessThan(caption.y);expect(caption.y).toBeGreaterThan(150);}else expect(caption.x+caption.width).toBeLessThan(aside.x);
+  // The house is asked again every five seconds; that takes the keyboard from nothing.
+  await page.locator('#rows li a').first().focus();await page.waitForTimeout(6000);await expect(page.locator('#rows li a').first()).toBeFocused();
+  await page.getByRole('button',{name:'EN',exact:true}).click();await expect(page.locator('#say')).toHaveText('4 payments came while you were away');
+  await page.keyboard.press('Escape');await expect(balloon(page)).toBeHidden();await expect(changes(page)).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);expect(errors).toEqual([]);
+});
+
+test('the last look is kept on the device and asked about at the next visit',async({page})=>{
+  const {asked,house}=visitor(null);await openCity(page,live(),{language:'tr',house});expect(asked[0]).toBe('0');await expect(balloon(page)).toBeHidden();
+  await expect.poll(()=>look(page),{timeout:30_000}).toMatch(/^\d{10}\.c4c4$/);const kept=Number((await look(page))!.split('.')[0]);expect(kept).toBeGreaterThanOrEqual(T);expect(kept).toBeLessThan(T+120);expect(asked.slice(1).every(since=>since===null)).toBe(true);
+  asked.length=0;await page.reload();await expect.poll(()=>Number(asked.find(since=>since!==null)??0),{timeout:30_000}).toBeGreaterThanOrEqual(T);
+});
+
+test('a look of somebody else on this device counts for nothing',async({page})=>{
+  await page.addInitScript(at=>{localStorage.setItem('carpan-city-look',`${at}.ffff`);},T-500);const {asked,house}=visitor();await openCity(page,live(),{language:'tr',flat:true,house});
+  await expect(balloon(page)).toBeVisible();expect(asked.slice(0,2)).toEqual([String(T-500),'0']);
+});
+
+test('a balloon that was hardly seen is told again, and one that was read is not',async({page})=>{
+  const {asked,house}=visitor();await page.setViewportSize({width:390,height:660});await openCity(page,live(),{language:'tr',flat:true,house});await expect(balloon(page)).toBeVisible();
+  await expect(page.locator('#latest li:visible')).toHaveCount(7);const [box,title]=[(await balloon(page).boundingBox())!,(await page.locator('#latest h2').boundingBox())!];expect(box.y+box.height).toBeLessThanOrEqual(title.y);await comeBack(page);await expect.poll(()=>asked.filter(since=>since!==null)).toEqual(['0','0']);expect(await look(page)).toBeNull();
+  await balloon(page).click();await expect(page.locator('#say')).toHaveText('Sen yokken 4 ödeme geldi');await page.keyboard.press('Escape');await comeBack(page);await expect.poll(()=>look(page)).not.toBeNull();await expect.poll(()=>asked.filter(since=>since!==null).length).toBe(3);expect(Number(asked.filter(since=>since!==null)[2])).toBeGreaterThanOrEqual(T);
+});
+
+test('signing out takes the balloon away, and without a payment there is none',async({page,context})=>{
+  let gone=false;const {house}=visitor(),errors=await openCity(page,live(),{language:'tr',house:call=>gone?NO_HOUSE:house(call)});await expect(balloon(page)).toBeVisible({timeout:30_000});gone=true;await comeBack(page);await expect(balloon(page)).toBeHidden();expect(await page.locator('#away').textContent()).toBe(' ');
+  const tab=await context.newPage();await openCity(tab,live(),{language:'tr',flat:true,house:visitor({...CAME,in:{count:0,usdc:0,eurc:0},newest:[]}).house});await tab.getByRole('button',{name:'Binalar'}).click();await expect(own(tab)).toBeVisible();await expect(balloon(tab)).toBeHidden();
+  await own(tab).getByRole('button').click();await expect(tab.locator('#say')).toHaveText('Evin');expect(errors).toEqual([]);
 });

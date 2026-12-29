@@ -1,5 +1,5 @@
 import recordingUrl from './assets/recording.json?url';
-import {BUILD_MS,type CityAnswer,type CityBuilding,type CityEvent,type CityFollowing,type CityHome,type CityOwn} from './contract';
+import {BUILD_MS,HOUSE,type CityAnswer,type CityBuilding,type CityEvent,type CityFollowing,type CityHome,type CityOwn} from './contract';
 import {createFeed,type FeedState} from './feed';
 import {cityLanguage} from './language';
 import {createPage} from './page';
@@ -15,14 +15,15 @@ let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Privat
 /** `frame` replaces the time between frames, so the speed of a test computer decides nothing. */
 type Test={level?:number;frame?:number};
 const local=['127.0.0.1','localhost'].includes(location.hostname),test:Test=local?(window as unknown as {__cityTest?:Test}).__cityTest??{}:{};
-const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!;
+const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!,balloon=document.getElementById('away')!;
 let city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,lost=false,level=test.level??0;
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
-  visit:slot=>city?.visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
+  visit:slot=>visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
   async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
 });
+function visit(slot:number){city?.visit(slot,slot===HOUSE&&page.tall());}
 // The picture and the words stand on their own: a city that cannot be drawn leaves them in place.
 void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>{}).then(()=>requestAnimationFrame(()=>mark('picture')));
 
@@ -43,20 +44,38 @@ async function askFollowed(){
   }catch{/* Asked for again when the page is seen again. */}
 }
 
+/* ---------- When the reader last looked ---------- */
+/** A second of the record, not of the visitor's calendar, and the end of the address that it belongs to. It stays on this device. */
+type Look={at:number;who:string};
+const LOOK='carpan-city-look',NEVER:Look={at:0,who:''},HEARD=3;
+let looked=NEVER,/** Asked about with the next question. */owed:Look|null=lastLook(),/** What the balloon counts from. */told=NEVER,/** Looks at the balloon, one with every question. */glances=0,record:{at:number;clock:number}|null=null;
+function lastLook():Look{
+  let text:string|null=null;try{text=localStorage.getItem(LOOK);}catch{/* Private browsing */}
+  const [,at,who]=/^(\d{1,10})\.([0-9a-f]{4})$/.exec(text??'')??[];return at?{at:+at,who}:looked;
+}
+/** Not while the house has something to say that was hardly seen: the next visit tells it again. */
+function keepLook(){
+  if(!address||!record||page.balloon()!=='none'&&glances<HEARD)return;
+  looked={at:Math.floor(record.at+(performance.now()-record.clock)/1000),who:address.slice(-4)};try{localStorage.setItem(LOOK,`${looked.at}.${looked.who}`);}catch{/* Private browsing */}
+}
+
 /* ---------- The reader's own house ---------- */
 let address:string|null=null,look=0;const owns=new Map<string,CityOwn>();
 /** Private like the list above. It comes well before its transactions drive, because the city runs behind the network. */
 async function askHouse(){
-  const mine=++look;
+  const mine=++look,asked=owed;
   try{
-    const reply=await fetch('/api/arc/city/home',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;const next=await reply.json() as CityHome;if(mine!==look)return;
+    const reply=await fetch(`/api/arc/city/home${asked?`?since=${asked.at}`:''}`,{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;const next=await reply.json() as CityHome;if(mine!==look)return;
+    // Somebody else looked last on this device.
+    if(asked?.who&&next.address&&!next.address.endsWith(asked.who)){owed=NEVER;return void askHouse();}
     if(next.address!==address){owns.clear();early=early.map(({event:{own:_,...event},moment})=>({event,moment}));city?.house(false);dispatcher?.forget();address=next.address;}
     for(const item of next.events){owns.delete(item.hash);owns.set(item.hash,item);}for(const hash of owns.keys()){if(owns.size<=2000)break;owns.delete(hash);}
+    if(next.counted){record={at:next.counted.to,clock:performance.now()};owed=null;}if(asked&&next.away?.in.count){told=asked;glances=0;}
     city?.house(!!address);page.house(next);
   }catch{/* Asked for again soon, or when the page is seen again. */}
 }
 // As often as the server has something new: a payment that is told after its vehicle left would not find the house.
-setInterval(()=>{if(address&&!document.hidden)void askHouse();},BUILD_MS);
+setInterval(()=>{if(!address||document.hidden)return;if(page.balloon()==='seen')glances++;keepLook();void askHouse();},BUILD_MS);
 
 /* ---------- Transactions become words, numbers and vehicles ---------- */
 /** What came while there was no city to drive in. */
@@ -87,9 +106,9 @@ let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state.changed]);
 async function build({buildings,counted,changed}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
-  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,balloon,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
   if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
-  next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
+  next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
   let clock=0,first=()=>{};const drawn=new Promise<void>(done=>{first=done;});
   next.onFrame(raw=>{
@@ -111,7 +130,7 @@ feed.onChange(state=>{
   if(lost)shown=key(state);
 });
 // Whoever comes back may have followed something in the Terminal, or signed out.
-document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(!document.hidden){void askFollowed();void askHouse();}});void feed.start();void askFollowed();void askHouse();
+document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(document.hidden)return keepLook();owed=page.balloon()==='none'?lastLook():told;void askFollowed();void askHouse();});void feed.start();void askFollowed();void askHouse();
 // A page opened in a background tab is never told that it is hidden.
 feed.hidden(document.hidden);
 

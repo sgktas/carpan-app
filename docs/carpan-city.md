@@ -97,6 +97,21 @@ Hesabına cüzdanını bağlayıp doğrulamış kişi, sahil yolunda kendi evini
 
 Kanıt: `server/cityEvents.test.ts`, `server/cityRoutes.test.ts`, `server/cityPlan.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`. Gerçek bir hesapla ve gerçek bir telefonda henüz denenmedi.
 
+## Sen yokken
+
+Evi olan kişi şehre dönünce evin üstünde mavi bir balon çıkar: "Sen yokken 3 ödeme geldi, Toplam 480 USDC". Balona ya da eve dokununca kamera eve gider ve son üç ödeme tek tek yazar; her biri Terminal'deki işleme bağlanır. Cüzdandan çıkan ödemeler ayrı satırda durur.
+
+- **Bilgi:** `GET /arc/city/home?since=SANİYE` cevabındaki `away`. Yalnız cüzdanı doğrulanmış kişiye kendi ödemeleri gider; `private, no-store`. Ücretli okuma yoktur, ödemeler sunucunun 24 saatlik kaydından okunur.
+- **Son bakış** kişinin cihazında durur (`localStorage`, `carpan-city-look`): kaydın saati ve adresin son dört hanesi. Sunucu saklamaz. Bu yüzden telefonda görülen özet bilgisayarda bir kez daha görünür. Aynı cihazda başka bir hesap açılırsa önceki kişinin zamanı kullanılmaz.
+- **"Sen yokken" ne zaman denir:** kayıt son bakışa kadar kesintisiz uzanıyorsa. Uzanmıyorsa ya da son bakış bilinmiyorsa kaydın gerçek süresi yazar: "Son 24 saatte 4 ödeme geldi".
+- **USDC ve EURC toplanmaz,** yan yana yazılır. Gelen ödeme yoksa balon çıkmaz.
+- **Son 60 saniye sayılmaz;** onu zaten araçlar gösterir, aynı ödeme iki kez söylenmesin.
+- **Balon açılmadan kapanan sayfa:** balon 10-15 saniyeden az göründüyse aynı özet sonraki açılışta yine gelir.
+- **Telefonda** "Dünden beri ne değişti" evi örterdi; balon açılana kadar bekler.
+- **Görünmediği yerler:** kesinti kaydı, paylaşım kartı ve kayıtta 1.000'den fazla işlemi olan adres (bu bir programdır, ödemeleri toplanmaz). 3B açılmayan cihazda balon başlığın altında durur.
+
+Kanıt: `server/cityRoutes.test.ts`, `server/cityEvents.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`. Gerçek bir hesapla ve gerçek bir telefonda henüz denenmedi.
+
 ## Denenmedi
 
 - Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.

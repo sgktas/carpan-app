@@ -153,7 +153,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   function addSign(b:CityBuilding){
     const p=places.find(item=>item.slot===b.slot);if(!p)return;
     const m=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}),k=new THREE.Mesh(new THREE.PlaneGeometry(),m);
-    k.position.set(p.x,p.h+.35,p.z);k.renderOrder=9;k.userData={slot:b.slot,building:b,/** The point over the roof, and where that is on the screen. */roof:k.position.clone(),low:k.position.y,seen:[0,0],box:null,/** How far a marked name stands from its roof, in pixels, and how far it is drawn now. */shift:[0,0],drawn:[0,0],told:'',w:0,h:0,/** The height of the name alone. */line:b.slot===0||b.slot===2?1.7:1.9,o:1};scene.add(k);signs.push(k);signMaterials.push(m);return k;
+    k.position.set(p.x,p.h+.35,p.z);k.renderOrder=9;k.userData={slot:b.slot,building:b,/** The point over the roof, and where that is on the screen. */roof:k.position.clone(),low:k.position.y,seen:[0,0],/** Where the name ends above when nothing pushes it aside; null behind the camera. */top:null,box:null,/** How far a marked name stands from its roof, in pixels, and how far it is drawn now. */shift:[0,0],drawn:[0,0],told:'',w:0,h:0,/** The height of the name alone. */line:b.slot===0||b.slot===2?1.7:1.9,o:1};scene.add(k);signs.push(k);signMaterials.push(m);return k;
   }
   /** Writes the signs whose words have changed, also after the language was changed. A building that has nothing to say has none. */
   function writeSigns(){
@@ -181,11 +181,11 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
       q.copy(f.position).project(camera);if(q.z<1){const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,h=POLE*u*k;boxes.push([x-5,y-h+1,x+3.2*u*k,y-h*.52]);}
     }
     for(const s of signs){
-      if(!s.userData.told){s.userData.box=null;s.userData.o=0;s.visible=false;continue;}
+      if(!s.userData.told){s.userData.box=s.userData.top=null;s.userData.o=0;s.visible=false;continue;}
       s.userData.roof.y=tops.get(s.userData.slot)??s.userData.low;
       const d=s.userData as {slot:number;w:number;h:number;line:number;o:number;roof:THREE.Vector3;seen:number[];box:number[]|null;shift:number[];drawn:number[]},p=d.roof,distance=camera.position.distanceTo(p),u=height/(2*Math.tan(camera.fov*Math.PI/360)*distance),k=clamp(d.line*u,phone?19:24,40)/(d.line*u);
       s.rotation.y=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);s.scale.setScalar(k);q.copy(p).project(camera);
-      const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,hw=d.w*u*k/2+4,tall=d.h*u*k,boxAt=([dx,dy]:readonly number[])=>[x-hw+dx,y-tall-3+dy,x+hw+dx,y+3+dy];d.seen=[x,y];
+      const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,hw=d.w*u*k/2+4,tall=d.h*u*k,boxAt=([dx,dy]:readonly number[])=>[x-hw+dx,y-tall-3+dy,x+hw+dx,y+3+dy];d.seen=[x,y];s.userData.top=q.z<1?y-tall-3:null;
       let shift=[0,0],ok=q.z<1&&free(boxAt(shift));
       if(!ok&&q.z<1&&marked(d.slot)&&x>0&&x<width&&y>0&&y<height){
         const within=(dx:number)=>clamp(x+dx,hw+16,width-hw-16)-x,steps=[0,-1,-2,1,-3,2,-4,3,-5,4,-6,5],at=(list:readonly number[],sides:readonly number[])=>list.flatMap(n=>sides.map(side=>[within(side*hw),n*tall*.5])),found=[d.shift,...at(steps,[0,-.7,.7]),/* Two marked towers side by side need more room. */...at(steps,[-1,1]),...at([6,7,8],[0,-.7,.7])].find(one=>free(boxAt(one)));if(found){shift=found;ok=true;}

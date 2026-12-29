@@ -1,15 +1,15 @@
 import type {Database} from 'bun:sqlite';
 import {Router,type Request,type Response} from 'express';
 import type {LiveTx} from '../src/chain-explorer';
-import {BUILD_MS,WINDOW_S,type CityAnswer,type CityFollowing,type CityHome,type Counted} from '../src/city/contract';
+import {BUILD_MS,DELAY_S,WINDOW_S,type CityAnswer,type CityAway,type CityFollowing,type CityHome,type Counted} from '../src/city/contract';
 import {methodNames} from './arcMethodNames';
 import {openRecordReader,recordPath,type RecordReader} from './arcRecord';
 import {crawler} from './arcWalletRateLimit';
-import {cityEvent,cityOwn} from './cityEvents';
+import {cityAway,cityEvent,cityOwn} from './cityEvents';
 import {createCityPlaces} from './cityPlaces';
 import {safeError} from './safeLog';
 
-const STALE_MS=600_000,REOPEN_MS=5000,DAY_MS=86_400_000,KEPT_DAYS=90;
+const STALE_MS=600_000,REOPEN_MS=5000,DAY_MS=86_400_000,KEPT_DAYS=90,/** An address with more transactions than this in a day is a program; what came to it is not added up. */MOST_OWN=1000;
 const dayOf=(at:number)=>new Date(at).toISOString().slice(0,10);
 /** How often the page was opened on a day: a number, and nothing about who opened it. */
 const initOpens=(db:Database)=>{db.run('CREATE TABLE IF NOT EXISTS city_opens(day TEXT PRIMARY KEY,opens INTEGER NOT NULL)');};
@@ -40,6 +40,11 @@ export function createCityRoutes(db:Database,{userOf=()=>null,file=recordPath(db
     return {made:clock(),at:head&&head.at,head:JSON.stringify({buildings,counted,changed,head}).slice(0,-1),rest:`,"events":${JSON.stringify(events)}}`,txs:span?txs:[],covered:span,counts:new Map<string,number>()};
   };
   const fresh=()=>{const now=clock();if(!summary||now-summary.made>=BUILD_MS||now<summary.made)summary=build();return summary;};
+  /** From what the city still had to show at the last look, up to the minute that it shows now. */
+  const awayOf=(address:string,since:number,{from,to}:Counted):CityAway|null=>{
+    const after=since-DELAY_S,whole=after>=from;
+    try{const txs=open()?.ownOf(address,whole?after:from-1,to-WINDOW_S,MOST_OWN);return txs?cityAway(txs,address,whole?since:null):null;}catch(error){failed(error);return null;}
+  };
   const count=()=>{
     try{
       const now=clock();db.run('INSERT INTO city_opens(day,opens) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET opens=opens+1',[dayOf(now)]);
@@ -63,15 +68,16 @@ export function createCityRoutes(db:Database,{userOf=()=>null,file=recordPath(db
     const user=userOf(req),rows=user?db.query('SELECT contract_address AS address FROM arc_contract_watches WHERE user_id=? AND chain_id=5042 ORDER BY followed_at DESC').all(user) as {address:string}[]:[];
     res.json({addresses:rows.map(row=>row.address.toLowerCase())} satisfies CityFollowing);
   });
-  /** The reader's own house: private like the list above. The minute was already read for everybody, so many houses cost no more than one. */
+  /** The reader's own house: private like the list above. The minute was already read for everybody, so many houses cost no more than one. With `since`, the second of the last look, it also tells what came in the meantime. */
   router.get('/home',(req:Request,res:Response)=>{
     res.set('Cache-Control','private, no-store');res.set('X-Robots-Tag','noindex, nofollow');
-    if(Object.keys(req.query).length)return void res.status(400).json({error:'Şehir isteği okunamadı.',code:'invalid_query'});
+    const asked=Object.keys(req.query),{since}=req.query;
+    if(asked.length>1||asked.length===1&&!(typeof since==='string'&&/^\d{1,10}$/.test(since)))return void res.status(400).json({error:'Şehir isteği okunamadı.',code:'invalid_query'});
     const user=userOf(req),wallet=user?db.query('SELECT wallet_address AS address,wallet_verified_at AS proven FROM users WHERE id=?').get(user) as {address:string|null;proven:string|null}|null:null,address=wallet?.proven&&/^0x[0-9a-f]{40}$/i.test(wallet.address||'')?wallet.address!.toLowerCase():null;
     if(!address)return void res.json({address:null,count:null,counted:null,events:[]} satisfies CityHome);
     const {txs,covered,counts}=fresh();let count=covered?counts.get(address)??null:null;
     if(covered&&count===null)try{count=open()?.countOf(address)??null;if(count!==null)counts.set(address,count);}catch(error){failed(error);}
-    res.json({address,count,counted:count===null?null:covered,events:txs.flatMap(tx=>cityOwn(tx,address)??[])} satisfies CityHome);
+    res.json({address,count,counted:count===null?null:covered,events:txs.flatMap(tx=>cityOwn(tx,address)??[]),...(since===undefined?{}:{away:covered&&count!==null?awayOf(address,Number(since),covered):null})} satisfies CityHome);
   });
   return {router,refresh:()=>places.refresh().catch(error=>{failed(error);return false;})};
 }

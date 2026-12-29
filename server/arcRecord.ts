@@ -266,5 +266,12 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
   })();
   /** How many transactions of the covered time name an address. */
   const countOf=(address:string):number=>{const covered=coverageOf(db),who=covered&&db.query('SELECT id FROM who WHERE address=?').get(bytes(address)) as {id:number}|null;return covered&&who?(db.query('SELECT COUNT(*) AS n FROM marks WHERE who=? AND role=? AND id>=?').get(who.id,PARTY,covered.from*SPACE) as {n:number}).n:0;};
-  return {page,targets,largest,recent,countOf,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
+  /** The transactions that name an address, after one moment and up to another, newest first; null when there are more than `most`. */
+  const ownOf=(address:string,afterAt:number,toAt:number,most:number):LiveTx[]|null=>db.transaction(()=>{
+    const covered=coverageOf(db),who=covered&&db.query('SELECT id FROM who WHERE address=?').get(bytes(address)) as {id:number}|null;if(!covered||!who)return [];
+    const span=db.query('SELECT MIN(number) AS low,MAX(number) AS high FROM blocks WHERE at>? AND at<=? AND number>=?').get(afterAt,toAt,covered.from) as {low:number|null;high:number|null};if(span.low===null||span.high===null)return [];
+    const ids=db.query('SELECT id FROM marks WHERE who=? AND role=? AND id>=? AND id<? ORDER BY id DESC LIMIT ?').all(who.id,PARTY,span.low*SPACE,(span.high+1)*SPACE,most+1) as {id:number}[];if(ids.length>most)return null;
+    const one=db.query(`${ROW} WHERE t.id=?`),addressOf=addressBook(db);return ids.flatMap(({id})=>{const row=one.get(id) as Row|null;return row?[liveOf(row,addressOf,{},()=>undefined)]:[];});
+  })();
+  return {page,targets,largest,recent,countOf,ownOf,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
 }

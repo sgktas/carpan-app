@@ -22,7 +22,8 @@ export function createCamera({camera,canvas,phone,calm,U}:Stage){
     home(seconds=1.8){drift=!calm;usual=true;flyTo(HOME[0],HOME[3],HOME[2],HOME[1],seconds);},
     /** On a phone the words cover the coast road, so the view moves down when the reader has a house there. */
     lower(on:boolean){if(!phone||lowered===on)return;lowered=on;HOME[0].y+=on?-5.5:5.5;if(usual&&!fly)flyTo(HOME[0],HOME[3],HOME[2],HOME[1]);},
-    visit(p:Place){drift=usual=false;if(p.slot===HOUSE)return flyTo(V(p.x,2.8,p.z),phone?46:25,.27,.3);flyTo(V(p.x,p.h*.52,p.z),phone?Math.max(60,p.h*2.6+24):Math.max(34,p.h*1.75+20),p.slot===2?.2:.36,null);},
+    /** `tall` words cover more of a phone, so the house stands higher there. */
+    visit(p:Place,tall=false){drift=usual=false;if(p.slot===HOUSE)return phone&&tall?flyTo(V(p.x+3,.5,p.z+9.5),41,.27,.3): flyTo(V(p.x,2.8,p.z),phone?46:25,.27,.3);flyTo(V(p.x,p.h*.52,p.z),phone?Math.max(60,p.h*2.6+24):Math.max(34,p.h*1.75+20),p.slot===2?.2:.36,null);},
     follow(car:Car){fly=null;drift=usual=false;chase=car;},release(){chase=null;},chasing:()=>chase,near:()=>near,hold(view:View){fly=null;chase=null;drift=usual=false;place(...view);controls.update();},
     step(dt:number){
       if(chase){const c=chase,s=c.kind==='truck'?1.5:1,back=V(c.x-Math.sin(c.angle)*7.5*s-Math.cos(c.angle)*1.6,c.y+3.1*s,c.z-Math.cos(c.angle)*7.5*s+Math.sin(c.angle)*1.6);camera.position.lerp(back,1-Math.exp(-dt*2.3));controls.target.lerp(V(c.x+Math.sin(c.angle)*3,c.y+.9,c.z+Math.cos(c.angle)*3),1-Math.exp(-dt*4));camera.lookAt(controls.target);}

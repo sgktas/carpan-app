@@ -14,14 +14,14 @@ import {createVehicles} from './vehicles';
 export type Picked={slot:number}|{event:CityEvent}|null;
 export type CityScene={
   ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;/** Empties the streets, when the recording starts or ends. */clear():void;
-  visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
+  /** `tall`: long words will stand below the building. */visit(slot:number,tall?:boolean):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
   onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
   inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;/** Roof names on the screen: left, top, right, bottom. */signs:{slot:number;box:readonly number[]|null;at:readonly number[]}[];/** The middle of each cloth on the screen. */flags:{slot:number;at:[number,number]}[];/** The middle of the reader's house on the screen; null while there is none. */house:[number,number]|null;geometries:number;textures:number;calls:number;triangles:number};
   /** For pictures and measurements. */
   /** A building from its best side, without signs, flags, words and the reader's house: what is theirs stays on the page. */photo(slot:number,width:number,height:number):HTMLCanvasElement|null;
   draw():void;/** After the language was changed. */rename():void;/** Puts a flag on the buildings with these addresses, in small letters, and takes it off all others. */flag(followed:ReadonlySet<string>):void;/** Puts the reader's own house on the coast road, or the ordinary block back in its place. */house(on:boolean):void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
 };
-type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What the reader follows when the city is built. */followed:ReadonlySet<string>;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;/** The same above the reader's own payment. */ownOf(event:CityEvent):string|null;labels:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
+type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What the reader follows when the city is built. */followed:ReadonlySet<string>;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;/** The same above the reader's own payment. */ownOf(event:CityEvent):string|null;labels:HTMLElement;/** What the reader's house says; it stands above the name of the house. */balloon:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
 export {loadKit};
 export {shareCard} from './share';
 
@@ -54,8 +54,19 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
     stage.moveHour(dt);simulate(dt);if(followed&&followed.gone>=1){followed=null;view.home();for(const listen of picks)listen(null);}
     view.step(dt);labels.step(dt,traffic.vehicles(),occupied);vehicles.draw(dt,level,view.near(),followed);city.step(dt,U.time.value,level>1?.55:1);trees?.step(dt,level);water.step(dt);
   }
+  /** Over the name of the house, whole and clear of the words; the other names keep away from it. */
+  let size=[0,0],over:number[]|null=null;const balloon=options.balloon;
+  function speak(){
+    const {seen,top}=(city.signs.find(s=>s.userData.slot===HOUSE)?.userData??{}) as {seen?:number[];top?:number|null},half=size[0]/2,was=over;over=null;
+    if(size[0]&&city.housed()&&seen&&typeof top==='number'&&seen[0]>0&&seen[0]<innerWidth){
+      // On a phone it steps aside, so the name of the next building stays.
+      const x=Math.min(Math.max(seen[0]-(phone?38:0),half+10),innerWidth-half-10),y=top-12,box=[x-half,y-size[1],x+half,y+8],near=was?0:6;
+      if(Math.abs(seen[0]-x)<half-16&&box[1]>4&&!taken.some(([a,b,c,d])=>box[2]+near>a+14&&box[0]-near<c-14&&box[3]+near>b+10&&box[1]-near<d-10)){over=box;balloon.style.transform=`translate(${(x-half).toFixed(1)}px,${(y-size[1]).toFixed(1)}px)`;balloon.style.setProperty('--tail',`${(seen[0]-x+half).toFixed(1)}px`);}
+    }
+    balloon.classList.toggle('up',!!over);
+  }
   let wait=0;
-  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header>:not(.views),.views,.tools,#caption,#changes>:not(ol),#changes li>*,aside,#site,#hero>*')].map(item=>item.getBoundingClientRect()).filter(r=>r.width>0).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);}occupied=city.layoutSigns(dt,innerWidth,innerHeight,taken);}
+  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header>:not(.views),.views,.tools,#caption,#changes>:not(ol),#changes li>*,aside,#site,#hero>*')].map(item=>item.getBoundingClientRect()).filter(r=>r.width>0).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);size=[balloon.offsetWidth,balloon.offsetHeight];}occupied=city.layoutSigns(dt,innerWidth,innerHeight,over?[over,...taken]:taken);speak();}
   function draw(){if(beat++%(level>1?4:3)===0)renderer.shadowMap.needsUpdate=true;picture.draw(view.near());}
   function frame(now:number){running=requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(Math.max(raw,0),.06);last=now;step(dt);signs(dt);draw();for(const listen of frames)listen(raw);}
   /** Leaves and corner shadow come once the city moves. */
@@ -83,7 +94,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
   let settle=()=>{};const detailed=new Promise<void>(done=>{settle=done;});
   return {ready,detailed,level:()=>level,lower,draw,
     start(){if(running||closed)return;view.approach();last=performance.now();running=requestAnimationFrame(frame);void detail().catch(()=>{/* The city stays without the extra detail. */}).then(settle);},
-    dispose(){if(closed)return;closed=true;settle();cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();labels.dispose();picture.dispose();release(stage,kit.textures);},
+    dispose(){if(closed)return;closed=true;settle();cancelAnimationFrame(running);canvas.removeEventListener('pointerdown',press);canvas.removeEventListener('pointerup',lift);removeEventListener('resize',resize);view.dispose();labels.dispose();balloon.classList.remove('up');picture.dispose();release(stage,kit.textures);},
     spawn(event){const slot=event.to===null?null:slots.get(event.to.toLowerCase())??null,own=city.housed()&&event.own;return own?own.way==='in'?traffic.spawn(event,HOUSE):traffic.spawn(event,slot,HOUSE):traffic.spawn(event,slot);},
     house(on){
       if(closed||on===city.housed())return;city.setHouse(on);view.lower(on);if(on)return;
@@ -91,7 +102,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
     },
     train:event=>bridge.call(event),
     warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);labels.clear();},clear(){traffic.clear();bridge.clear();labels.clear();if(followed){followed=null;view.home();for(const listen of picks)listen(null);}},
-    visit(slot){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place);},
+    visit(slot,tall){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place,tall);},
     follow(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return;city.open(null);followed=car;view.follow(car);},
     home(){followed=null;city.open(null);view.home();},setHour(hour){stage.setHour(hour);},
     onPick(listener){picks.push(listener);},onFrame(listener){frames.push(listener);},

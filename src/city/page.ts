@@ -1,9 +1,9 @@
-import {HOUSE,type CityBuilding,type CityEvent,type CityHome} from './contract';
+import {HOUSE,type CityAway,type CityBuilding,type CityEvent,type CityHome} from './contract';
 import type {FeedState} from './feed';
 import type {CityLanguage} from './language';
 import {credits} from './credits';
 import {counters,type Counters} from './traffic';
-import {awayLine,cardOf,changeRows,countLine,dayOf,grownLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
+import {awayLine,awayWords,cardOf,changeRows,countLine,dayOf,grownLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
 type Actions={/** A building was chosen from the list. */visit(slot:number):void;home():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
@@ -14,16 +14,24 @@ const big=(event:CityEvent)=>event.units>=1e9||['in','out','bridge'].includes(ev
 
 /** All words on the page. It works the same with and without the 3D view. */
 export function createPage(start:CityLanguage,act:Actions){
-  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set(),/** Null until it is known whose house it is. */home:CityHome|null=null;
-  const root=document.documentElement,list=$('buildings'),mine=$('mine'),own=$('own'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null;
+  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|'away'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set(),/** Null until it is known whose house it is. */home:CityHome|null=null,/** What came to the house before this look, with the time that the record covered then. */away:(CityAway&Pick<CityHome,'counted'>)|null=null,/** The house has told it. */heard=false,/** The words of the caption, as they stand. */written='';
+  const root=document.documentElement,list=$('buildings'),mine=$('mine'),own=$('own'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),balloon=$<HTMLButtonElement>('away'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null,awayNow=()=>state?.mode==='recording'?null:awayWords(away,away?.counted??null,language),small=()=>matchMedia('(max-width:759px)').matches;
 
   const follows=(building:CityBuilding)=>followed.has(building.address.toLowerCase());
-  function caption(title:string,rows:(string|null)[],actions:HTMLElement[]){
-    $('say').textContent=title;$('rows').replaceChildren(...rows.filter(row=>row!==null&&row!=='').map(row=>make('p',row!)));$('acts').replaceChildren(...actions);root.classList.toggle('held',!!choice);
+  function caption(title:string,rows:(string|HTMLElement|null)[],actions:HTMLElement[]){
+    // The house is asked every few seconds; words that stay the same keep the keyboard where it is.
+    const next=JSON.stringify([title,...[...rows,...actions].map(item=>item instanceof HTMLElement?item.outerHTML:item)]);if(next===written)return;written=next;
+    $('say').textContent=title;$('rows').replaceChildren(...rows.filter(row=>row!==null&&row!=='').map(row=>typeof row==='string'?make('p',row):row!));$('acts').replaceChildren(...actions);
   }
   const back=()=>make('button',W().back,{type:'button',onclick:leave});
+  /** The payments that came, one by one, in the place of the usual words about the house. */
+  function awayCard({head,sum,when,rows,more,out}:NonNullable<ReturnType<typeof awayWords>>){
+    const w=W(),list=make('ol'),address=`/arc/addresses/${home!.address}`,last=make('p'),only=make('p',w.houseOnly,{className:'only'});
+    list.append(...rows.map(row=>{const item=make('li');item.append(link(row.sum,`/arc/tx/${row.hash}`),' ',make('span',row.text));return item;}));if(more)last.append(link(more,address));
+    caption(head,[/[.]$/.test(when)?`${sum}. ${when}`:`${sum}. ${when}.`,list,more?last:null,out&&`${out}.`,only],[link(w.open,address),back()]);
+  }
   function write(){
-    const w=W();
+    const w=W(),told=choice&&'slot' in choice&&choice.slot===HOUSE&&home?.address?awayNow():null;root.classList.toggle('held',!!choice);root.classList.toggle('heard',!!told);if(told)return awayCard(told);
     if(choice&&'slot' in choice){
       const {slot}=choice;if(slot===HOUSE){if(!home?.address)return leave();return caption(w.house,[short(home.address),state?.mode==='recording'?null:houseLine(home,language),w.houseOnly],[link(w.open,`/arc/addresses/${home.address}`),back()]);}
       const building=buildings().find(item=>item.slot===slot);if(!building)return leave();
@@ -32,7 +40,7 @@ export function createPage(start:CityLanguage,act:Actions){
     else if(latest)caption(sentence(latest,language),[place(latest,buildings(),language)],[]);
     else caption(w.every,[],[]);
   }
-  function choose(next:Choice){choice=next;write();}
+  function choose(next:Choice){choice=next;if(next&&'slot' in next&&next.slot===HOUSE){heard=true;writeAway();}write();}
   async function share(building:CityBuilding){
     const picture=await act.share(building,language).catch(()=>null);if(!picture||dialog.open)return;const url=URL.createObjectURL(picture),image=dialog.querySelector('img')!,save=dialog.querySelector('a')!;
     image.src=url;const {name,lines}=cardOf(building,state?.counted??null,language);image.alt=[name,...lines].join(', ');save.href=url;save.download=`carpan-city-${(building.name?nameOf(building,'en'):building.address).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'')}.jpg`;
@@ -43,7 +51,7 @@ export function createPage(start:CityLanguage,act:Actions){
     if(!choice)return;const row='slot' in choice?changes.querySelector<HTMLElement>(`[data-slot="${choice.slot}"]`):null;choose(null);act.home();
     if(from)(from==='changes'&&row?.getClientRects().length?row:all).focus();from=null;
   }
-  function visit(slot:number,by:'list'|'changes'){unfold(false);from=by;choose({slot});act.visit(slot);$('caption').focus();}
+  function visit(slot:number,by:'list'|'changes'|'away'){unfold(false);from=by;choose({slot});act.visit(slot);$('caption').focus();}
   function unfold(open:boolean){list.hidden=!open;all.setAttribute('aria-expanded',String(open));}
   function writeList(){
     // The numbers never stand without the time they cover.
@@ -61,9 +69,13 @@ export function createPage(start:CityLanguage,act:Actions){
     else own.replaceChildren(make('h2',w.invite),make('small',w.inviteText),link(w.link,'/settings?tab=security#account'));
     if(held)own.querySelector<HTMLElement>('button,a')!.focus();
   }
-  /** Stands where the latest sentence would, until it is closed. */
+  /** What the house says to whoever comes back, until it is opened. */
+  function writeAway(){
+    const told=heard?null:awayNow();balloon.hidden=!told;balloon.querySelector('b')!.textContent=told?.head??'';balloon.querySelector('span')!.textContent=told?.sum??'';writeChanges();
+  }
+  /** Stands where the latest sentence would, until it is closed. On a phone it would hide the house, so it waits until the house was heard. */
   function writeChanges(){
-    const changed=changedNow(),rows=changeRows(changed,buildings(),language),focused=changes.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.slot:undefined;changes.hidden=!rows.length||changed!.day===closed;
+    const changed=changedNow(),rows=changeRows(changed,buildings(),language),focused=changes.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.slot:undefined;changes.hidden=!rows.length||changed!.day===closed||!balloon.hidden&&small();
     changes.querySelector('p')!.textContent=changed?W().compared.replace('{day}',dayOf(changed.day,language)):'';
     changes.querySelector('ol')!.replaceChildren(...rows.map(row=>{
       const item=make('li'),lead=row.hash===undefined?make('button','',{type:'button',onclick:()=>visit(row.slot,'changes')}):link('',`/arc/tx/${row.hash}`);
@@ -85,14 +97,15 @@ export function createPage(start:CityLanguage,act:Actions){
   function writeAll(){
     const w=W();root.lang=language;writeTitle();for(const item of document.querySelectorAll<HTMLElement>('[data-word]'))item.textContent=w[item.dataset.word as keyof typeof w];
     for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
-    time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const small=matchMedia('(max-width:759px)').matches;
-    $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',small?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
-    writeCounts();writeStatus();writeHouse();writeList();writeChanges();writeNewest();write();
+    time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const narrow=small();
+    $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',narrow?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
+    writeCounts();writeStatus();writeHouse();writeList();writeAway();writeNewest();write();
   }
 
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.onclick=()=>{language=button.dataset.language as CityLanguage;act.language(language);writeAll();};
   time.oninput=()=>{root.dataset.time=+time.value<.6?'day':'dark';act.hour(+time.value);};all.onclick=()=>unfold(list.hidden);dialog.querySelector('button')!.onclick=()=>dialog.close();
   changes.querySelector<HTMLButtonElement>(':scope>button')!.onclick=()=>{closed=state?.changed?.day??null;writeChanges();$('caption').focus();};
+  balloon.onclick=()=>visit(HOUSE,'away');
   addEventListener('keydown',event=>{if(event.key!=='Escape'||dialog.open)return;if(!list.hidden){unfold(false);all.focus();}else leave();});
   addEventListener('pointerdown',event=>{if(!list.hidden&&!(event.target as Element).closest('#buildings,#all'))unfold(false);});
   matchMedia('(max-width:759px)').addEventListener('change',writeAll);writeAll();
@@ -106,14 +119,19 @@ export function createPage(start:CityLanguage,act:Actions){
     },
     /** Something was chosen in the 3D view, or left it. */
     choose(next:Choice){from=null;choose(next);},
-    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();writeChanges();if(choice)write();}},
+    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();writeAway();if(choice)write();}},
     /** The addresses that the reader follows. */
     follows(next:ReadonlySet<string>){followed=next;writeList();if(choice)write();},
     /** The reader's house, or that they have none. What was theirs is not told to the next reader. */
     house(next:CityHome){
-      const other=home?.address!==next.address;home=next;if(other){newest=newest.map(({own:_,...event})=>event);if(latest?.own)latest=null;if(choice&&('slot' in choice?choice.slot===HOUSE:choice.event.own))leave();writeNewest();}
+      const other=home?.address!==next.address,open=!!choice&&'slot' in choice&&choice.slot===HOUSE;home=next;if(other){away=null;newest=newest.map(({own:_,...event})=>event);if(latest?.own)latest=null;if(choice&&('slot' in choice?choice.slot===HOUSE:choice.event.own))leave();writeNewest();}
+      if(next.away?.in.count){away={...next.away,counted:next.counted};heard=open&&!other;}if(other||next.away)writeAway();
       if(other)writeHouse();if(!choice||'slot' in choice&&choice.slot===HOUSE)write();
     },
+    /** Whether the house still has something to say, and whether that can be seen. */
+    balloon:():'none'|'unseen'|'seen'=>balloon.hidden?'none':balloon.getClientRects().length&&getComputedStyle(balloon).visibility==='visible'?'seen':'unseen',
+    /** The words about the house are long, so it has to stand higher. */
+    tall:()=>!!awayNow(),
     /** The words follow the traffic: an own transaction at once, a large payment after three seconds, anything else after eight. */
     news(events:readonly CityEvent[],now:number){
       if(!events.length)return;newest=[...events.slice(-NEWEST).reverse(),...newest].slice(0,NEWEST);

@@ -1,4 +1,4 @@
-import {HOUSE,type CityBuilding,type CityChange,type CityEvent,type CityHome,type Counted} from './contract';
+import {HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CitySum,type Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -19,7 +19,7 @@ const en={
   verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',counts:'Transactions',earlier:'earlier router',
   changes:'What changed since yesterday',fresh:'New building',grown:'Grew the most',paid:'Largest transfer',before:'{n} the day before',more:'{n} transactions more than the day before',compared:'{day} (UTC), compared with the day before.',
   mine:'You follow this building',mineList:'You follow',away:'{n} addresses you follow have no building here. See them in the Terminal',awayOne:'{n} address you follow has no building here. See it in the Terminal',
-  house:'Your house',houseOnly:'Only you can see this house.',invite:'Get a house in the city',inviteText:'Link your wallet to your account and your house appears on the coast road. Only you will see it.',link:'Link your wallet',yours:'Your transaction',sender:'From',receiver:'To',
+  house:'Your house',houseOnly:'Only you can see this house.',invite:'Get a house in the city',inviteText:'Link your wallet to your account and your house appears on the coast road. Only you will see it.',link:'Link your wallet',yours:'Your transaction',sender:'From',receiver:'To',recordStart:'The record does not go back further.',
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
@@ -41,7 +41,7 @@ const tr:CityWords={
   verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
   changes:'Dünden beri ne değişti',fresh:'Yeni bina',grown:'En çok büyüyen',paid:'En büyük transfer',before:'önceki gün {n}',more:'Önceki güne göre {n} işlem fazla',compared:'{day} (UTC), bir önceki günle karşılaştırıldı.',
   mine:'Takip ediyorsun',mineList:'Takip ettiklerin',away:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',awayOne:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',
-  house:'Evin',houseOnly:'Bu evi yalnız sen görüyorsun.',invite:'Şehirde senin de evin olsun',inviteText:'Cüzdanını hesabına bağla, evin sahil yolunda belirsin. Evini yalnız sen görürsün.',link:'Cüzdanını bağla',yours:'Senin işlemin',sender:'Gönderen',receiver:'Alan',
+  house:'Evin',houseOnly:'Bu evi yalnız sen görüyorsun.',invite:'Şehirde senin de evin olsun',inviteText:'Cüzdanını hesabına bağla, evin sahil yolunda belirsin. Evini yalnız sen görürsün.',link:'Cüzdanını bağla',yours:'Senin işlemin',sender:'Gönderen',receiver:'Alan',recordStart:'Kayıtta daha eskisi yok.',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
@@ -135,8 +135,30 @@ export function cardOf(building:CityBuilding,counted:Counted|null,language:CityL
   return {name:nameOf(building,language),lines:[countLine(building,counted,language),building.level==='contract'?words(language).contract:null].filter(line=>line!==null)};
 }
 
-/** "3 transactions in the last 24 hours", with the time that was really counted, rounded down; null while the record tells nothing. */
+/** "in the last 24 hours": the time that was really counted, rounded down. */
+function within({from,to}:Counted,language:CityLanguage):string{
+  const minutes=Math.floor((to-from+10)/60),hours=Math.floor(minutes/60),n=hours||minutes;
+  return language==='tr'?`Son ${n>1||hours?`${n} `:''}${hours?'saatte':'dakikada'}`:`in the last ${n>1?`${n} `:''}${hours?'hour':'minute'}${n>1?'s':''}`;
+}
+/** "3 transactions in the last 24 hours"; null while the record tells nothing. */
 export function houseLine({count,counted}:Pick<CityHome,'count'|'counted'>,language:CityLanguage):string|null{
-  if(count===null||!counted)return null;const w=words(language),turkish=language==='tr',minutes=Math.floor((counted.to-counted.from+10)/60),hours=Math.floor(minutes/60),n=hours||minutes,told=`${number(count,language)} ${count===1?w.one:w.transactions}`;
-  return turkish?`Son ${n>1||hours?`${n} `:''}${hours?'saatte':'dakikada'} ${told}`:`${told} in the last ${n>1?`${n} `:''}${hours?'hour':'minute'}${n>1?'s':''}`;
+  if(count===null||!counted)return null;const w=words(language),span=within(counted,language),told=`${number(count,language)} ${count===1?w.one:w.transactions}`;
+  return language==='tr'?`${span} ${told}`:`${told} ${span}`;
+}
+
+/** USDC and EURC stand side by side and are never one number. */
+const sumOf=({usdc,eurc}:CitySum,language:CityLanguage)=>([['USDC',usdc],['EURC',eurc]] as const).flatMap(([coin,units])=>amount({say:'sent',coin,units},language)??[]).join(language==='tr'?' ve ':' and ');
+export type AwayWords={head:string;sum:string;/** When the reader last looked, or that the record begins later. */when:string;rows:{hash:string;sum:string;text:string}[];more:string|null;out:string|null};
+/** What the house tells whoever comes back; null when no payment came. "While you were away" is said only of a time that the record covers whole. */
+export function awayWords(away:CityAway|null|undefined,counted:Counted|null,language:CityLanguage,zone?:string):AwayWords|null{
+  if(!away?.in.count||!counted)return null;const w=words(language),turkish=language==='tr',{since,newest,out}=away,{count}=away.in,sum=sumOf(away.in,language),more=count-newest.length;
+  const date=(at:number)=>new Date(at*1000).toLocaleDateString('en-CA',{timeZone:zone}),today=(at:number)=>date(at)===date(counted.to),time=(at:number)=>clock(at,language,zone,false),said=turkish?`${number(count,language)} ödeme geldi`:`${number(count,language)} ${count===1?'payment':'payments'} came`;
+  return {
+    head:since===null?turkish?`${within(counted,language)} ${said}`:`${said} ${within(counted,language)}`:turkish?`Sen yokken ${said}`:`${said} while you were away`,
+    sum:count===1?sum:turkish?`Toplam ${sum}`:`${sum} in total`,
+    when:since===null?w.recordStart:turkish?`Son bakışın ${today(since)?'bugün':'dün'} ${time(since)}`:`You last looked ${today(since)?'today':'yesterday'} at ${time(since)}`,
+    rows:newest.map(({hash,coin,units,other,at})=>({hash,sum:amount({say:'sent',coin,units},language)!,text:[...(other?[`${w.sender} ${short(other)}`]:[]),today(at)?time(at):`${turkish?'dün':'yesterday'} ${time(at)}`].join(', ')})),
+    more:more>0?(turkish?`${number(more,language)} ödeme daha, Terminal’de gör`:`${number(more,language)} more, see ${more===1?'it':'them'} in the Terminal`):null,
+    out:out.count?turkish?`${number(out.count,language)} ödeme de cüzdanından çıktı: ${sumOf(out,language)}`:`${number(out.count,language)} ${out.count===1?'payment':'payments'} left your wallet: ${sumOf(out,language)}`:null,
+  };
 }

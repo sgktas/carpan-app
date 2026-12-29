@@ -71,7 +71,7 @@ test('the usage report lists the daily city openings', () => {
 test('polling the city is not product usage', () => {
   const { db, usage, observe } = fixture();
   try {
-    for (const url of ['/arc/city', '/api/arc/city?open=1', '/arc/city/', '/arc/city/following', '/api/arc/city/following', '/arc/city/home', '/api/arc/city/home']) observe(url);
+    for (const url of ['/arc/city', '/api/arc/city?open=1', '/arc/city/', '/arc/city/following', '/api/arc/city/following', '/arc/city/home', '/api/arc/city/home', '/api/arc/city/home?since=1798000000']) observe(url);
     expect(db.query('SELECT count(*) AS n FROM product_usage_traffic').get()).toEqual({ n: 0 });
     observe('/arc/citytour'); expect(usage.summary(7).totals.unclassifiedRequests).toBe(1);
   } finally { db.close(); }

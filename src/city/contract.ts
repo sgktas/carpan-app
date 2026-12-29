@@ -12,5 +12,9 @@ export type CityFollowing={addresses:string[]};
 /** What a transaction was for the owner of the house: money that came or left, or something else that the owner did. `coin` and `units` are the owner's own part. */
 export type CityOwn=Pick<CityEvent,'hash'|'coin'|'units'>&{way:'in'|'out'|'act';/** The other side of the payment, when there is only one. */other:string|null};
 /** The house of the signed-in reader; without a proven wallet there is none. `count` and `counted` are null while the record tells nothing. */
-export type CityHome={address:string|null;count:number|null;counted:Counted|null;/** The last minute, oldest first. */events:CityOwn[]};
-export const SLOTS=21,/** Where the reader's own house stands among the slots. */HOUSE=40,LIVE_S=60,LATE_S=120,DELAY_S=20,/** While the record is written in groups of blocks. */LONG_DELAY_S=35,WINDOW_S=60,POLL_MS=10_000,RETRY_MS=30_000,BUILD_MS=5_000;
+export type CityHome={address:string|null;count:number|null;counted:Counted|null;/** The last minute, oldest first. */events:CityOwn[];/** Only in an answer to a reader who said when they last looked. */away?:CityAway|null};
+/** Payments of USDC and EURC, in millionths; the two are never one sum. */
+export type CitySum={count:number;usdc:number;eurc:number};
+/** What came to the owner of the house and left it since the last look. The last minute is not in it: the city shows that itself. */
+export type CityAway={/** Unix seconds of the last look; null when the record does not reach back to it. */since:number|null;in:CitySum;out:CitySum;/** The newest that came, newest first. */newest:(Omit<CityOwn,'way'>&{/** Unix seconds. */at:number})[]};
+export const SLOTS=21,/** Where the reader's own house stands among the slots. */HOUSE=40,LIVE_S=60,LATE_S=120,DELAY_S=20,/** While the record is written in groups of blocks. */LONG_DELAY_S=35,WINDOW_S=60,POLL_MS=10_000,RETRY_MS=30_000,BUILD_MS=5_000,/** Payments that are told one by one. */AWAY_ROWS=3;
