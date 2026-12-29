@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
 import type {CityBuilding,CityChange,CityEvent} from '../src/city/contract';
-import {cardOf,changeRows,grownLine,nameOf,period,place,sentence,signOf,words} from '../src/city/words';
+import {awayLine,cardOf,changeRows,grownLine,nameOf,period,place,sentence,signOf,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
@@ -66,4 +66,16 @@ test('what changed is told in three short rows, and the roofs carry the same mar
   // From nothing there is no percentage; the building is still marked.
   expect(signOf(one,'tr',{...changed,grown:{slot:10,was:0}})!.note).toBe('En çok büyüyen');
   expect([grownLine(one,changed,'tr'),grownLine(one,changed,'en'),grownLine(two,changed,'tr'),grownLine(one,null,'tr')]).toEqual(['Önceki güne göre 18.289 işlem fazla','18,289 transactions more than the day before',null,null]);
+});
+
+test('a followed building says so on its roof, before everything else, and never on its share card',()=>{
+  const day=Date.UTC(2026,11,29)/1000,plain:CityBuilding={slot:10,address:'0x03a13352ef67977d1601ec1276e9bc27c0ee7b75',name:null,level:'address',source:null,count:200},contract:CityBuilding={slot:11,address:'0xc1',name:'FundsManagement',level:'contract',source:null,count:665},changed:CityChange={day,fresh:{slot:11,was:42},grown:{slot:10,was:100},paid:null};
+  // An address without a name gets its sign because it is followed.
+  expect([signOf(plain,'tr',null,true),signOf(plain,'en',null,true),signOf(plain,'tr',null,false)]).toEqual([{name:'0x03a1…7b75',note:'Takip ediyorsun'},{name:'0x03a1…7b75',note:'You follow this building'},null]);
+  expect(signOf(plain,'tr',changed,true)!.note).toBe('Takip ediyorsun, +%100');expect(signOf(contract,'tr',null,true)!.note).toBe('Takip ediyorsun. Kontratın adı. Projesi doğrulanmadı.');
+  const card=JSON.stringify([cardOf(plain,{from:day-86400,to:day},'tr'),cardOf(contract,{from:day-86400,to:day},'en')]);for(const language of ['tr','en'] as const)expect(card).not.toContain(words(language).mine);
+});
+test('followed addresses without a building are counted, one or many',()=>{
+  expect([awayLine(0,'tr'),awayLine(1,'tr'),awayLine(2,'tr')]).toEqual([null,'Takip ettiğin 1 adresin şehirde binası yok. Terminal’de gör','Takip ettiğin 2 adresin şehirde binası yok. Terminal’de gör']);
+  expect([awayLine(0,'en'),awayLine(1,'en'),awayLine(2,'en')]).toEqual([null,'1 address you follow has no building here. See it in the Terminal','2 addresses you follow have no building here. See them in the Terminal']);
 });

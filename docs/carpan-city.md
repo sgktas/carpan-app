@@ -69,6 +69,19 @@ Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitlili�
 
 Testler: `server/cityChanges.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`.
 
+## Takip edilen binalar
+
+Giriş yapmış kişi, Terminal'de "İzle" dediği adreslerin binasını şehirde mavi bayrakla görür. Bina adının altında, bina kartında ve "Binalar" listesinin başında da "Takip ediyorsun" yazar. Giriş yapmayan ya da hiçbir şey takip etmeyen kişi için şehir değişmez.
+
+- **Liste ayrı bir istekle gelir:** `GET /arc/city/following` yalnız adresleri döner, `private, no-store`. Giriş yoksa hata değil, boş liste verir. Herkese giden `/arc/city` cevabı aynı kalır ve sayfa onu kimlik göndermeden ister.
+- **Ne zaman sorulur:** sayfa açılınca ve sekmeye geri dönülünce. Terminal'de yeni takip edilen adres dönüşte bayrağını alır, oturum kapandıysa bayraklar kalkar. Şehir bunun için yeniden kurulmaz. Cevap gelmezse şehir bayraksız çalışır.
+- **Binası olmayan adresler:** şehirde 21 yer olduğu için takip edilen adreslerin çoğunun binası olmayabilir. Liste bunların sayısını yazar ve Terminal'deki takip listesine götürür.
+- **Paylaşım kartında bayrak yoktur;** kart sayfadan çıkar ve kimin neyi takip ettiğini söylerdi.
+- **Sayılmaz:** bu istek ne açılış sayısına ne de kullanım ölçümüne girer.
+- **Hareketi azalt** ayarında bayrak dalgalanmaz.
+
+Testler: `server/cityRoutes.test.ts`, `server/arcWalletApi.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`.
+
 ## Denenmedi
 
 - Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.

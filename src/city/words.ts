@@ -18,6 +18,7 @@ const en={
   follow:'You are following this vehicle.',open:'Open in Terminal',back:'Back to the city',source:'Source of the name',
   verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',counts:'Transactions',earlier:'earlier router',
   changes:'What changed since yesterday',fresh:'New building',grown:'Grew the most',paid:'Largest transfer',before:'{n} the day before',more:'{n} transactions more than the day before',compared:'{day} (UTC), compared with the day before.',
+  mine:'You follow this building',mineList:'You follow',away:'{n} addresses you follow have no building here. See them in the Terminal',awayOne:'{n} address you follow has no building here. See it in the Terminal',
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
@@ -38,6 +39,7 @@ const tr:CityWords={
   follow:'Bu aracı izliyorsun.',open:"Terminal'de aç",back:'Şehre dön',source:'Adın kaynağı',
   verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
   changes:'Dünden beri ne değişti',fresh:'Yeni bina',grown:'En çok büyüyen',paid:'En büyük transfer',before:'önceki gün {n}',more:'Önceki güne göre {n} işlem fazla',compared:'{day} (UTC), bir önceki günle karşılaştırıldı.',
+  mine:'Takip ediyorsun',mineList:'Takip ettiklerin',away:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',awayOne:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
@@ -77,10 +79,12 @@ function markOf({slot,count}:CityBuilding,changed:CityChange|null|undefined,lang
   const {was}=changed.grown,percent=was?Math.round(((count??0)/was-1)*100):0;return percent<1?w.grown:language==='tr'?`+%${number(percent,language)}`:`+${number(percent,language)}%`;
 }
 /** What stands on the roof. A name that only the contract gives itself never stands alone. */
-export function signOf(building:CityBuilding,language:CityLanguage,changed?:CityChange|null):{name:string;note:string|null}|null{
-  const mark=markOf(building,changed,language),warning=building.level==='contract'?words(language).contract:null;
+export function signOf(building:CityBuilding,language:CityLanguage,changed?:CityChange|null,/** The reader follows it. */mine=false):{name:string;note:string|null}|null{
+  const mark=[mine?words(language).mine:null,markOf(building,changed,language)].filter(Boolean).join(', ')||null,warning=building.level==='contract'?words(language).contract:null;
   return building.name===null&&!mark?null:{name:nameOf(building,language),note:mark&&warning?`${mark}. ${warning}`:mark??warning};
 }
+/** Followed addresses that are not among the buildings; null when there is none. */
+export const awayLine=(n:number,language:CityLanguage):string|null=>n?words(language)[n===1?'awayOne':'away'].replace('{n}',number(n,language)):null;
 const clock=(at:number,language:CityLanguage,zone:string|undefined,seconds:boolean)=>{
   const text=new Date(at*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),timeZone:zone});return language==='tr'?text.replace(/:/g,'.'):text;};
 /** The visitor's own time zone unless one is given. */

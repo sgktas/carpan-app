@@ -6,7 +6,7 @@ import type {Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {LiveTx} from '../src/chain-explorer';
-import type {CityAnswer} from '../src/city/contract';
+import type {CityAnswer,CityFollowing} from '../src/city/contract';
 import {toldAmounts,type RecordPage} from '../src/tx-filter';
 import {initArcMovements} from './arcMovements';
 import {initMethodNames} from './arcMethodNames';
@@ -25,14 +25,16 @@ const sent=(n:number)=>({hash:hash(n),from:A,to:B,created:null,ok:true,selector:
 async function city(options:{limit?:number;break?:(reader:RecordReader)=>RecordReader}={}){
   const file=join(folder,`c${files++}.sqlite`),db=new Database(':memory:');initProjectAddresses(db);initArcMovements(db);initMethodNames(db);
   db.run('CREATE TABLE projects(id TEXT,name TEXT,official_domain TEXT,status TEXT,is_demo INTEGER)');
+  db.run('CREATE TABLE arc_contract_watches(user_id TEXT,chain_id INTEGER,contract_address TEXT,followed_at TEXT)');
   let now=START*1000,summaries=0;
-  const own=createCityRoutes(db,{file,clock:()=>now,read:path=>{const real=openRecordReader(path);if(!real)return null;const counted:RecordReader={...real,recent:(...args)=>{summaries++;return real.recent(...args);}};return options.break?options.break(counted):counted;}});
+  const own=createCityRoutes(db,{file,clock:()=>now,userOf:req=>String(req.get('x-user')||'')||null,read:path=>{const real=openRecordReader(path);if(!real)return null;const counted:RecordReader={...real,recent:(...args)=>{summaries++;return real.recent(...args);}};return options.break?options.break(counted):counted;}});
   const app=express();app.set('trust proxy',true);app.use(createPublicLiveGuard({limit:options.limit||1000}));app.use('/arc/city',own.router);app.use('/arc/transactions',createArcRecordRoutes(db,{file,clock:()=>now,userOf:()=>null,rpc:async()=>[]}));
   const server=await new Promise<Server>(done=>{const item=app.listen(0,'127.0.0.1',()=>done(item));}),base=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
   const get=async(query='',headers:Record<string,string>={},method='GET')=>{const response=await fetch(`${base}/arc/city${query}`,{method,headers:{'x-forwarded-for':'10.0.0.1',...headers}}),text=await response.text();return {status:response.status,headers:response.headers,body:(text?JSON.parse(text):null) as CityAnswer&{code?:string}};};
   // A record that stopped long ago makes both routes let go of the file, which Windows needs before it can be deleted.
   closing.push(async()=>{now+=3600_000;await get();await fetch(`${base}/arc/transactions`);server.close();db.close();});
-  return {db,file,base,get,refresh:own.refresh,summaries:()=>summaries,pass:(ms:number)=>{now+=ms;}};
+  const following=async(user='',query='')=>{const response=await fetch(`${base}/arc/city/following${query}`,{headers:{'x-forwarded-for':'10.0.0.1',...(user?{'x-user':user}:{})}});return {status:response.status,headers:response.headers,body:await response.json() as CityFollowing};};
+  return {db,file,base,get,following,refresh:own.refresh,summaries:()=>summaries,pass:(ms:number)=>{now+=ms;}};
 }
 const recorded=(file:string)=>{const store=openRecord(file);closing.unshift(()=>store.close());return store;};
 
@@ -103,3 +105,16 @@ test('the live guard covers the city',async()=>{
   const one=await city({limit:1});expect((await one.get()).status).toBe(200);expect(await one.get()).toMatchObject({status:429,body:{code:'live_rate_limited'}});
   expect((await one.get('',{'x-forwarded-for':'10.0.0.2'})).status).toBe(200);
 });
+
+test('followed buildings are told to their owner only',async()=>{
+  const one=await city(),follow=(user:string,chain:number,address:string,at:string)=>one.db.run('INSERT INTO arc_contract_watches VALUES(?,?,?,?)',[user,chain,address,at]);
+  follow('alice',5042,A,'2026-12-01');follow('alice',5042,B.toUpperCase().replace('0X','0x'),'2026-12-02');follow('alice',1,'0x'+'c3'.repeat(20),'2026-12-03');follow('bob',5042,'0x'+'d4'.repeat(20),'2026-12-01');
+  const alice=await one.following('alice');expect(alice.status).toBe(200);expect(alice.body).toEqual({addresses:[B,A]});expect(alice.headers.get('cache-control')).toBe('private, no-store');expect(alice.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  // Nobody is signed in: an empty list, not an error that the browser would write down.
+  const guest=await one.following();expect([guest.status,guest.body,guest.headers.get('cache-control')]).toEqual([200,{addresses:[]},'private, no-store']);
+  expect((await one.following('alice','?open=1')).status).toBe(400);expect(cityOpens(one.db,1,START*1000)[0].opens).toBe(0);
+  // What everybody gets does not change with who asks.
+  expect((await one.get('',{'x-user':'alice'})).body).toEqual((await one.get()).body);expect(JSON.stringify((await one.get('',{'x-user':'alice'})).body)).not.toContain(A);
+});
+
+test('the live guard covers the followed buildings',async()=>{const one=await city({limit:1});expect((await one.following('alice')).status).toBe(200);expect((await one.following('alice')).status).toBe(429);});

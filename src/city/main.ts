@@ -1,5 +1,5 @@
 import recordingUrl from './assets/recording.json?url';
-import type {CityAnswer,CityEvent} from './contract';
+import type {CityAnswer,CityBuilding,CityEvent,CityFollowing} from './contract';
 import {createFeed,type FeedState} from './feed';
 import {cityLanguage} from './language';
 import {createPage} from './page';
@@ -31,6 +31,18 @@ const read=async(url:string)=>{const reply=await fetch(url,{credentials:'omit',s
 let opened=!root.classList.contains('welcome');
 const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open&&opened?'?open=1':''}`),recording:()=>read(recordingUrl)});
 
+/* ---------- The buildings that the reader follows ---------- */
+let followed:ReadonlySet<string>=new Set(),turn=0;const follows=(building:CityBuilding)=>followed.has(building.address.toLowerCase());
+/** Apart from the feed, which never says who asks. Without an answer the city stays as it is. */
+async function askFollowed(){
+  const mine=++turn;
+  try{
+    const reply=await fetch('/api/arc/city/following',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;
+    const next=new Set((await reply.json() as CityFollowing).addresses.map(address=>address.toLowerCase()));if(mine!==turn||next.size===followed.size&&[...next].every(address=>followed.has(address)))return;
+    followed=next;page.follows(next);city?.flag(next);
+  }catch{/* Asked for again when the page is seen again. */}
+}
+
 /* ---------- Transactions become words, numbers and vehicles ---------- */
 /** What came while there was no city to drive in. */
 let early:{event:CityEvent;moment:number}[]=[],counted=-Infinity;
@@ -60,8 +72,8 @@ let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state.changed]);
 async function build({buildings,counted,changed}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
-  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language(),changed),marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
-  if(lost)return next.dispose();city=next;dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  if(lost)return next.dispose();city=next;next.flag(followed);dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
   let clock=0,first=()=>{};const drawn=new Promise<void>(done=>{first=done;});
@@ -83,7 +95,8 @@ feed.onChange(state=>{
   // Without a city nothing is built again, so the list on the page is the one that is shown.
   if(lost)shown=key(state);
 });
-document.addEventListener('visibilitychange',()=>feed.hidden(document.hidden));void feed.start();
+// Whoever comes back may have followed something in the Terminal, or signed out.
+document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(!document.hidden)void askFollowed();});void feed.start();void askFollowed();
 // A page opened in a background tab is never told that it is hidden.
 feed.hidden(document.hidden);
 

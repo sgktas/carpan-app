@@ -9,16 +9,16 @@ import {laterFiles} from './support/built';
 test.setTimeout(120_000);
 const RECORDED=JSON.parse(readFileSync(new URL('../src/city/assets/recording.json',import.meta.url),'utf8')) as CityAnswer,T=RECORDED.events[0].at,known=new Map(RECORDED.events.map(event=>[event.hash,event]));
 type Seen={hash:string;state:string;slot:number|null;y:number;event:CityEvent};
-type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number;signs:{slot:number;box:number[]|null}[]};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
+type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number;signs:{slot:number;box:number[]|null}[];flags:{slot:number;at:[number,number]}[]};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
 type Hook={__city:{city:Scene|null};__cityTest:object};
 /** The recorded minutes told as if they happened now. */
 const live=(more:Partial<CityAnswer>={})=>{const began=Date.now();return ():CityAnswer=>{const at=T+100+Math.floor((Date.now()-began)/1000);return {buildings:RECORDED.buildings,counted:RECORDED.counted,head:{block:1,at},age:1,events:RECORDED.events.filter(event=>event.at<=at&&event.at>at-60),...more};};};
 const moving=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000}),links=(page:Page,part:string)=>page.locator(`#acts a[href*="${part}"]`);
 const zone=(page:Page)=>page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
-async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false}:{language?:'tr'|'en';flat?:boolean}={}){
+async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false,followed=()=>({addresses:[]})}:{language?:'tr'|'en';flat?:boolean;/** What the reader follows. */followed?:()=>unknown}={}){
   const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));
   await page.addInitScript(off=>{(window as unknown as Hook).__cityTest={level:3,frame:1/60};if(off)HTMLCanvasElement.prototype.getContext=()=>null;},flat);
-  await mockApi(page,{'/arc/city':answer});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
+  await mockApi(page,{'/arc/city':answer,'/arc/city/following':followed});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
 }
 
 test('a vehicle opens its own transaction in the Terminal',async({page})=>{
@@ -164,4 +164,71 @@ for(const [width,height,fresh] of [[1440,860,14],[393,660,12]] as const)test(`th
     const boxes=(window as unknown as Hook).__city.city!.inspect().signs.filter(sign=>slots.includes(sign.slot)).map(sign=>sign.box),words=[...document.querySelectorAll('header>:not(.views),.views,#changes li>*,#changes h2')].map(item=>item.getBoundingClientRect()).map(r=>[r.left,r.top,r.right,r.bottom]);
     const apart=(a:number[],b:number[])=>a[0]>=b[2]||a[2]<=b[0]||a[1]>=b[3]||a[3]<=b[1];return boxes.length===2&&boxes.every((box,n)=>!!box&&box[0]>=0&&box[2]<=innerWidth&&words.every(word=>apart(box,word))&&(n===0||apart(box,boxes[0]!)));
   },[fresh,GROWN.slot]),{timeout:20_000}).toBe(true);
+});
+
+/* An address without a name, a contract that only names itself, and one that has no building. */
+const NAMELESS=GROWN,CONTRACT=RECORDED.buildings.find(b=>b.level==='contract')!,NOWHERE=`0x${'e5'.repeat(20)}`,mine=(page:Page)=>page.locator('#mine');
+const flags=(page:Page)=>page.evaluate(()=>(window as unknown as Hook).__city.city!.inspect().flags.map(flag=>flag.slot).sort((a,b)=>a-b));
+const bothSlots=[NAMELESS.slot,CONTRACT.slot].sort((a,b)=>a-b);
+
+test('followed buildings carry a flag, lead the list and say so on their card',async({page})=>{
+  const errors=await openCity(page,live(),{language:'tr',followed:()=>({addresses:[NOWHERE,NAMELESS.address,CONTRACT.address]})});await expect.poll(()=>flags(page)).toEqual(bothSlots);
+  // The address without a name has a sign only because it is followed, and it is read in the first view.
+  await expect.poll(()=>page.evaluate(slot=>!!(window as unknown as Hook).__city.city!.inspect().signs.find(sign=>sign.slot===slot)?.box,NAMELESS.slot)).toBe(true);
+  await page.getByRole('button',{name:'Binalar'}).click();await expect(mine(page).getByRole('heading')).toHaveText('Takip ettiklerin');await expect(mine(page).locator('li')).toHaveCount(2);await expect(page.locator('#buildings li')).toHaveCount(21);
+  const away=mine(page).getByRole('link');await expect(away).toHaveText('Takip ettiğin 1 adresin şehirde binası yok. Terminal’de gör');await expect(away).toHaveAttribute('href','/arc?view=following');
+  await mine(page).getByRole('button',{name:CONTRACT.name!}).click();await expect(page.locator('#rows p').first()).toHaveText('Takip ediyorsun');await expect(page.locator('#rows')).toContainText('Kontratın adı. Projesi doğrulanmadı.');
+  await page.getByRole('button',{name:'EN',exact:true}).click();await expect(page.locator('#rows p').first()).toHaveText('You follow this building');await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Buildings'}).click();await expect(mine(page).getByRole('heading')).toHaveText('You follow');await expect(away).toHaveText('1 address you follow has no building here. See it in the Terminal');
+  await page.locator('#buildings>ol button').first().click();await expect(page.locator('#rows')).not.toContainText('You follow');expect(errors).toEqual([]);
+});
+
+test('whoever follows nothing, or cannot be told, sees the city as it was',async({page,context})=>{
+  const plain=async(tab:Page,followed:()=>unknown)=>{const errors=await openCity(tab,live(),{followed});await tab.getByRole('button',{name:'Buildings'}).click();await expect(tab.locator('#buildings>ol li')).toHaveCount(21);await expect(mine(tab)).toBeHidden();expect(await flags(tab)).toEqual([]);expect(errors).toEqual([]);};
+  await plain(page,()=>({addresses:[]}));await plain(await context.newPage(),()=>new Refusal(503,'closed'));
+});
+
+test('a building followed in another tab gets its flag on return, and signing out takes it away',async({page})=>{
+  let list:string[]=[],asked=0;const errors=await openCity(page,live(),{language:'tr',followed:()=>{asked++;return {addresses:list};}}),back=()=>page.evaluate(()=>{for(const hidden of [true,false]){Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});document.dispatchEvent(new Event('visibilitychange'));}});
+  await page.evaluate(()=>{(window as unknown as {first:unknown}).first=(window as unknown as Hook).__city.city;});expect(await flags(page)).toEqual([]);
+  list=[NAMELESS.address,CONTRACT.address];await back();await expect.poll(()=>flags(page)).toEqual(bothSlots);const sign=()=>page.evaluate(slot=>!!(window as unknown as Hook).__city.city!.inspect().signs.find(item=>item.slot===slot)?.box,NAMELESS.slot);await expect.poll(sign).toBe(true);
+  list=[];await back();await expect.poll(()=>flags(page)).toEqual([]);await expect.poll(sign).toBe(false);
+  // The city was not built again for it, and nothing asks while nobody comes and goes.
+  expect(await page.evaluate(()=>(window as unknown as {first:unknown}).first===(window as unknown as Hook).__city.city)).toBe(true);expect(asked).toBe(3);expect(errors).toEqual([]);
+});
+
+test('without the 3D view the followed buildings lead the list and say so',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,followed:()=>({addresses:[NAMELESS.address]})});await page.getByRole('button',{name:'Binalar'}).click();
+  await expect(mine(page).locator('li')).toHaveCount(1);await expect(mine(page).getByRole('link')).toBeHidden();await mine(page).getByRole('button').click();await expect(page.locator('#rows p').first()).toHaveText('Takip ediyorsun');
+});
+
+test('a tap on the flag opens its building',async({page})=>{
+  await openCity(page,live(),{followed:()=>({addresses:[NAMELESS.address]})});await expect.poll(()=>flags(page)).toEqual([NAMELESS.slot]);await page.waitForTimeout(1500);
+  const [x,y]=await page.evaluate(()=>(window as unknown as Hook).__city.city!.inspect().flags[0].at);await page.mouse.click(x,y);await expect(page.locator('#say')).toHaveText('0x03a1…7b75');
+});
+
+/** The arch, the domed hall, and two towers. */
+const PICTURED=RECORDED.buildings.filter(b=>[0,2,5,11].includes(b.slot));
+test('no picture for a share card shows a flag',async({page})=>{
+  await openCity(page,live(),{language:'tr',followed:()=>({addresses:PICTURED.map(b=>b.address)})});await expect.poll(async()=>(await flags(page)).length).toBe(PICTURED.length);await page.waitForTimeout(1500);
+  // The blue of the cloth is nowhere else in the evening light; with the flags left in, every one of these pictures shows hundreds of such dots.
+  const blue=await page.evaluate(()=>{
+    const city=(window as unknown as {__city:{city:{inspect():{flags:{slot:number}[]};photo(slot:number,w:number,h:number):HTMLCanvasElement}}}).__city.city;
+    return city.inspect().flags.map(({slot})=>{const d=city.photo(slot,1200,630).getContext('2d')!.getImageData(0,0,1200,630).data;let n=0;for(let k=0;k<d.length;k+=4)if(d[k+2]>200&&d[k+2]-d[k]>110)n++;return n;});
+  });
+  expect(blue).toEqual(PICTURED.map(()=>0));
+  await page.getByRole('button',{name:'Binalar'}).click();await mine(page).getByRole('button',{name:'Circle Gateway'}).click();await page.getByRole('button',{name:'Paylaşım kartı'}).click();const image=page.getByRole('dialog').locator('img');await expect(image).toBeVisible();
+  expect(await image.getAttribute('alt')).not.toContain('Takip');await page.keyboard.press('Escape');expect(await flags(page)).toHaveLength(PICTURED.length);
+});
+
+for(const [width,height] of [[1440,860],[390,844]] as const)test(`the flag and its name stand clear of each other, ${width} by ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});await openCity(page,live(),{language:'tr',followed:()=>({addresses:[NAMELESS.address,NOWHERE]})});
+  await expect.poll(()=>page.evaluate(slot=>{const seen=(window as unknown as Hook).__city.city!.inspect(),box=seen.signs.find(sign=>sign.slot===slot)?.box,at=seen.flags[0]?.at;return !!box&&!!at&&at[0]>0&&at[0]<innerWidth&&(at[1]>box[3]||at[0]<box[0]||at[0]>box[2]||at[1]<box[1]);},NAMELESS.slot),{timeout:20_000}).toBe(true);
+  await page.locator('#all').click();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);const box=(await page.locator('#buildings').boundingBox())!;expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);
+});
+
+test('only the question about followed buildings says who asks',async({page,context,baseURL})=>{
+  await context.addCookies([{name:'who',value:'reader',url:baseURL!,httpOnly:true,sameSite:'Lax'}]);const told=new Map<string,Promise<string|null>>();
+  page.on('request',request=>{const {pathname}=new URL(request.url());if(pathname.startsWith('/api/arc/city')&&!told.has(pathname))told.set(pathname,request.headerValue('cookie'));});
+  await openCity(page,live(),{flat:true});await expect.poll(()=>told.size).toBe(2);expect(await told.get('/api/arc/city/following')).toContain('who=reader');expect(await told.get('/api/arc/city')).toBeNull();
 });

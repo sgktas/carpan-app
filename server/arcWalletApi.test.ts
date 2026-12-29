@@ -49,6 +49,8 @@ test('label endpoints require a session and keep user labels private in profiles
   expect(await (await request(path,alice)).json()).toMatchObject({label:'Alice treasury'});
   expect((await request('/arc/following',alice,'POST',{contractAddress:address})).status).toBe(200);
   expect((await request('/arc/following',bob,'POST',{contractAddress:address})).status).toBe(200);
+  const inCity=async(cookie='')=>{const response=await request('/arc/city/following',cookie);return [response.status,await response.json()];};
+  expect(await inCity(alice)).toEqual([200,{addresses:[address]}]);expect(await inCity()).toEqual([200,{addresses:[]}]);expect(await inCity('refbridge_session=unknown')).toEqual([200,{addresses:[]}]);expect(await inCity(admin)).toEqual([200,{addresses:[]}]);
   const a=await (await request('/arc/following',alice)).json();
   const b=await (await request('/arc/following',bob)).json();
   expect(a[0].privateLabel).toBe('Alice treasury');expect(b[0].privateLabel).toBe('');

@@ -722,7 +722,7 @@ app.get('/arc/wallets/:address/balances',async(req,res)=>{
 });
 app.use('/arc/finance',createFinanceWorkspaceRoutes(db,requireAuth as express.RequestHandler));
 app.use('/arc/views',requireAuth as any,createSavedViewRoutes(db));
-const city=createCityRoutes(db);
+const city=createCityRoutes(db,{userOf:req=>{const token=readSessionCookie(req);return token?getSessionUserId(token):null;}});
 app.use('/arc/city',city.router);
 app.use('/arc/transactions',createArcRecordRoutes(db,{userOf:req=>{const token=readSessionCookie(req);return token?getSessionUserId(token):null;}}));
 app.use('/finance/operations',authRequestGuard,createFinanceOperationsRoutes(db,requireAuth as express.RequestHandler));

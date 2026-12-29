@@ -18,7 +18,7 @@ export class Refusal{constructor(readonly status:number,readonly error:string){}
  *  Anything else gets 404 and is listed in `unexpected`. Requests that leave this computer are cut. */
 export async function mockApi(page:Page,routes:Record<string,Answer>={}):Promise<{unexpected:string[];calls:Call[]}>{
   const unexpected:string[]=[],calls:Call[]=[];
-  const known:Record<string,Answer>={...recorded.answers,'/auth/status':GUEST,...routes};
+  const known:Record<string,Answer>={...recorded.answers,'/auth/status':GUEST,'/arc/city/following':{addresses:[]},...routes};
   await page.route(url=>!['127.0.0.1','localhost'].includes(url.hostname),route=>route.abort());
   await page.route('**/api/**',async route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/^\/api/,''),full=path+url.search,method=request.method();
