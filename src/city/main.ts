@@ -57,10 +57,10 @@ canvas.addEventListener('webglcontextlost',withoutScene);
 const code=import('./scene').then(scene=>{mark('code');const kit=scene.loadKit();kit.catch(()=>{});return {createCity:scene.createCity,shareCard:scene.shareCard,loadKit:scene.loadKit,kit:kit as typeof kit|null};});code.catch(()=>{});
 
 let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
-const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted]);
-async function build({buildings,counted}:FeedState){
+const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state.changed]);
+async function build({buildings,counted,changed}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
-  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language()),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,signOf:building=>signOf(building,page.language(),changed),marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
   if(lost)return next.dispose();city=next;dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)next.visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');

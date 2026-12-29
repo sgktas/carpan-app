@@ -1,8 +1,8 @@
-import {DELAY_S,LATE_S,LIVE_S,LONG_DELAY_S,POLL_MS,RETRY_MS,WINDOW_S,type CityAnswer,type CityBuilding,type CityEvent,type Counted} from './contract';
+import {DELAY_S,LATE_S,LIVE_S,LONG_DELAY_S,POLL_MS,RETRY_MS,WINDOW_S,type CityAnswer,type CityBuilding,type CityChange,type CityEvent,type Counted} from './contract';
 
 export type Mode='live'|'late'|'recording';
 /** `at` is the second of the newest data shown; null when there is none at all. */
-export type FeedState={mode:Mode;at:number|null;buildings:readonly CityBuilding[];counted:Counted|null;/** How many seconds behind the network the city runs. */behind:number};
+export type FeedState={mode:Mode;at:number|null;buildings:readonly CityBuilding[];counted:Counted|null;changed:CityChange|null;/** How many seconds behind the network the city runs. */behind:number};
 export type Taken={event:CityEvent;/** Seconds since its moment. */late:number};
 export type Feed=ReturnType<typeof createFeed>;
 export const modeOf=(answer:CityAnswer|null):Mode=>{const age=answer?.head?answer.age:null;return age===null?'recording':age<LIVE_S?'live':age<=LATE_S?'late':'recording';};
@@ -41,7 +41,7 @@ export function createFeed({ask,recording,now}:Options){
     const next=failures>=FAILURES?'recording':modeOf(answer&&{...answer,age:answer.age===null?null:answer.age+(now()-answered)/1000});
     if(next==='recording'){await load().catch(()=>{/* Asked for again with the next answer. */});if(turn!==round)return;if(mode!=='recording'){began=now();played=place()-KEPT_S;waiting=[];}}
     mode=next;const known=answer?.buildings.length?answer:tape?.answer;
-    const state:FeedState={mode,at:(next==='recording'?tape?.answer:answer)?.head?.at??null,buildings:known?.buildings??[],counted:known?.counted??null,behind};for(const listen of listeners)listen(state);
+    const state:FeedState={mode,at:(next==='recording'?tape?.answer:answer)?.head?.at??null,buildings:known?.buildings??[],counted:known?.counted??null,changed:known?.changed??null,behind};for(const listen of listeners)listen(state);
   }
   async function poll(){
     clearTimeout(timer);const turn=++round,open=first;first=false;asked=now();let refused=false;

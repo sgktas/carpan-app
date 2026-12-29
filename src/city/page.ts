@@ -3,7 +3,7 @@ import type {FeedState} from './feed';
 import type {CityLanguage} from './language';
 import {credits} from './credits';
 import {counters,type Counters} from './traffic';
-import {cardOf,countLine,dayOf,nameOf,number,period,place,sentence,timeOf,words} from './words';
+import {cardOf,changeRows,countLine,dayOf,grownLine,nameOf,number,period,place,sentence,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
 type Actions={/** A building was chosen from the list. */visit(slot:number):void;home():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
@@ -14,8 +14,8 @@ const big=(event:CityEvent)=>event.units>=1e9||['in','out','bridge'].includes(ev
 
 /** All words on the page. It works the same with and without the 3D view. */
 export function createPage(start:CityLanguage,act:Actions){
-  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,fromList=false;
-  const root=document.documentElement,list=$('buildings'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[];
+  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|null=null,/** The day whose changes were closed. */closed:number|null=null;
+  const root=document.documentElement,list=$('buildings'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),time=$<HTMLInputElement>('time'),numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[];
 
   function caption(title:string,rows:(string|null)[],actions:HTMLElement[]){
     $('say').textContent=title;$('rows').replaceChildren(...rows.filter(row=>row!==null&&row!=='').map(row=>make('p',row!)));$('acts').replaceChildren(...actions);root.classList.toggle('held',!!choice);
@@ -25,7 +25,7 @@ export function createPage(start:CityLanguage,act:Actions){
     const w=W();
     if(choice&&'slot' in choice){
       const {slot}=choice,building=buildings().find(item=>item.slot===slot);if(!building)return leave();
-      caption(nameOf(building,language),[countLine(building,state!.counted,language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
+      caption(nameOf(building,language),[countLine(building,state!.counted,language),grownLine(building,state!.changed,language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
     }else if(choice)caption(sentence(choice.event,language),[place(choice.event,buildings(),language),w.follow],[link(w.open,`/arc/tx/${choice.event.hash}`),back()]);
     else if(latest)caption(sentence(latest,language),[place(latest,buildings(),language)],[]);
     else caption(w.every,[],[]);
@@ -37,14 +37,27 @@ export function createPage(start:CityLanguage,act:Actions){
     dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});dialog.showModal();
   }
   /** Back to the whole city; the keyboard returns to where it came from. */
-  function leave(){if(!choice)return;choose(null);act.home();if(fromList)all.focus();fromList=false;}
+  function leave(){
+    if(!choice)return;const row='slot' in choice?changes.querySelector<HTMLElement>(`[data-slot="${choice.slot}"]`):null;choose(null);act.home();
+    if(from)(from==='changes'&&row?.getClientRects().length?row:all).focus();from=null;
+  }
+  function visit(slot:number,by:'list'|'changes'){unfold(false);from=by;choose({slot});act.visit(slot);$('caption').focus();}
   function unfold(open:boolean){list.hidden=!open;all.setAttribute('aria-expanded',String(open));}
   function writeList(){
     // The numbers never stand without the time they cover.
     list.querySelector('p')!.textContent=state?.counted?`${W().counts}, ${period(state.counted,language)}`:'';
     list.querySelector('ol')!.replaceChildren(...[...buildings()].sort((a,b)=>(b.count??0)-(a.count??0)||a.slot-b.slot).map(building=>{
-      const item=make('li'),button=make('button','',{type:'button',onclick(){unfold(false);fromList=true;choose({slot:building.slot});act.visit(building.slot);$('caption').focus();}});
+      const item=make('li'),button=make('button','',{type:'button',onclick:()=>visit(building.slot,'list')});
       button.append(make('b',nameOf(building,language)),' ',make('span',building.count===null?'':number(building.count,language)));item.append(button);return item;}));
+  }
+  /** Stands where the latest sentence would, until it is closed. */
+  function writeChanges(){
+    const changed=state&&state.mode!=='recording'?state.changed:null,rows=changeRows(changed,buildings(),language),focused=changes.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.slot:undefined;changes.hidden=!rows.length||changed!.day===closed;
+    changes.querySelector('p')!.textContent=changed?W().compared.replace('{day}',dayOf(changed.day,language)):'';
+    changes.querySelector('ol')!.replaceChildren(...rows.map(row=>{
+      const item=make('li'),lead=row.hash===undefined?make('button','',{type:'button',onclick:()=>visit(row.slot,'changes')}):link('',`/arc/tx/${row.hash}`);
+      if(row.hash===undefined)lead.dataset.slot=String(row.slot);lead.append(make('b',row.title),' ',make('span',row.text));item.append(lead);return item;}));
+    if(focused)changes.querySelector<HTMLElement>(`[data-slot="${focused}"]`)?.focus();
   }
   /** Shown only where the city cannot be. */
   function writeNewest(){
@@ -63,11 +76,12 @@ export function createPage(start:CityLanguage,act:Actions){
     for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
     time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const small=matchMedia('(max-width:759px)').matches;
     $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',small?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
-    writeCounts();writeStatus();writeList();writeNewest();write();
+    writeCounts();writeStatus();writeList();writeChanges();writeNewest();write();
   }
 
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.onclick=()=>{language=button.dataset.language as CityLanguage;act.language(language);writeAll();};
   time.oninput=()=>{root.dataset.time=+time.value<.6?'day':'dark';act.hour(+time.value);};all.onclick=()=>unfold(list.hidden);dialog.querySelector('button')!.onclick=()=>dialog.close();
+  changes.querySelector<HTMLButtonElement>(':scope>button')!.onclick=()=>{closed=state?.changed?.day??null;writeChanges();$('caption').focus();};
   addEventListener('keydown',event=>{if(event.key!=='Escape'||dialog.open)return;if(!list.hidden){unfold(false);all.focus();}else leave();});
   addEventListener('pointerdown',event=>{if(!list.hidden&&!(event.target as Element).closest('#buildings,#all'))unfold(false);});
   matchMedia('(max-width:759px)').addEventListener('change',writeAll);writeAll();
@@ -77,11 +91,11 @@ export function createPage(start:CityLanguage,act:Actions){
     /** The welcome gives way to the city, or comes back. */
     welcome(on:boolean){root.classList.toggle('welcome',on);unfold(false);writeTitle();
       if(!on){$($('caption').getClientRects().length?'caption':'all').focus();return;}
-      if(dialog.open)dialog.close();if(choice)choose(null);fromList=false;act.home();$('explore').focus();
+      if(dialog.open)dialog.close();if(choice)choose(null);from=null;act.home();$('explore').focus();
     },
     /** Something was chosen in the 3D view, or left it. */
-    choose(next:Choice){fromList=false;choose(next);},
-    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted]),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();if(choice)write();}},
+    choose(next:Choice){from=null;choose(next);},
+    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();writeChanges();if(choice)write();}},
     /** The words follow the traffic: a large payment after three seconds, anything else after eight. */
     news(events:readonly CityEvent[],now:number){
       if(!events.length)return;newest=[...events.slice(-NEWEST).reverse(),...newest].slice(0,NEWEST);
@@ -90,7 +104,7 @@ export function createPage(start:CityLanguage,act:Actions){
       write();const say=$('say');say.classList.remove('in');void say.offsetWidth;say.classList.add('in');
     },
     /** The recording started or ended: what was said before belongs to the other time. */
-    forget(){latest=null;newest=[];told=listed=-Infinity;if(choice){choice=null;fromList=false;act.home();}write();writeNewest();},
+    forget(){latest=null;newest=[];told=listed=-Infinity;if(choice){choice=null;from=null;act.home();}write();writeNewest();},
     count(recent:readonly CityEvent[]){counts=counters(recent);writeCounts();}
   };
 }

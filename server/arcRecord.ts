@@ -240,6 +240,23 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
     }
     return found;
   };
+  /** The largest payment in USDC or EURC from one address to another between two moments, the second one left out. */
+  const largest=async(fromAt:number,toAt:number):Promise<{hash:string;at:number;coin:'USDC'|'EURC';units:number}|null>=>{
+    const span=db.query('SELECT MIN(number) AS low,MAX(number) AS high FROM blocks WHERE at>=? AND at<?').get(fromAt,toAt) as {low:number|null;high:number|null};if(span.low===null||span.high===null)return null;
+    const top=db.query(`SELECT id,usdc,eurc FROM tx WHERE id>=? AND id<? AND ok=1 AND kind=${KINDS.indexOf('send')} AND max(usdc,eurc)>? ORDER BY max(usdc,eurc) DESC,id LIMIT 20`),one=db.query(`${ROW} WHERE t.id=?`);
+    let best:{hash:string;at:number;coin:'USDC'|'EURC';units:number}|null=null;
+    for(let low=span.low;low<=span.high;low+=stretch){
+      if(closed)throw new Error('The record was closed.');
+      db.transaction(()=>{for(const {id,usdc,eurc} of top.all(low*SPACE,Math.min(low+stretch,span.high!+1)*SPACE,best?.units??0) as {id:number;usdc:number;eurc:number}[]){
+        const row=one.get(id) as Row|null;if(!row)continue;
+        // Money that an address sends to itself is not a payment.
+        if(describeTransaction(liveOf(row,addressBook(db),{},()=>undefined)).parts.some(part=>part.type==='amount'&&part.movement.from===part.movement.to))continue;
+        best={hash:hexOf(row.hash),at:row.at,coin:eurc>usdc?'EURC':'USDC',units:Math.max(usdc,eurc)};break;
+      }})();
+      await breathe();
+    }
+    return best;
+  };
   /** The transactions of the last seconds before the newest block, oldest first. */
   const recent=(seconds:number,methods:Names):LiveTx[]=>db.transaction(()=>{
     const span=db.query('SELECT MIN(number) AS low,MAX(number) AS high FROM blocks WHERE at>(SELECT at FROM blocks ORDER BY number DESC LIMIT 1)-?').get(seconds) as {low:number|null;high:number|null};
@@ -247,5 +264,5 @@ export function openRecordReader(file:string,{stretch=1000,turn=15}:{/** Blocks 
     const rows=db.query(`${ROW} WHERE t.id>=? AND t.id<? ORDER BY t.id`).all(span.low*SPACE,(span.high+1)*SPACE) as Row[],addressOf=addressBook(db),known=methods(rows.flatMap(row=>row.sel||[]));
     return rows.map(row=>liveOf(row,addressOf,known,()=>undefined));
   })();
-  return {page,targets,recent,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
+  return {page,targets,largest,recent,coverage:()=>coverageOf(db),close:()=>{closed=true;db.close();}};
 }

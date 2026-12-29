@@ -16,12 +16,12 @@ export type CityScene={
   ready:Promise<void>;/** Settles once the near leaves and the corner shadow are in, or given up. */detailed:Promise<void>;start():void;dispose():void;spawn(event:CityEvent):boolean;train(event:CityEvent):void;warm(seconds:number):void;/** Empties the streets, when the recording starts or ends. */clear():void;
   visit(slot:number):void;follow(hash:string):void;home():void;setHour(hour:number):void;/** One step down in quality; false when there is none left. */lower():boolean;level():number;
   onPick(listener:(picked:Picked)=>void):void;onFrame(listener:(dt:number)=>void):void;
-  inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;geometries:number;textures:number;calls:number;triangles:number};
+  inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;/** Roof names on the screen: left, top, right, bottom. */signs:{slot:number;box:readonly number[]|null;at:readonly number[]}[];geometries:number;textures:number;calls:number;triangles:number};
   /** For pictures and measurements. */
   /** A building from its best side, without signs and words. */photo(slot:number,width:number,height:number):HTMLCanvasElement|null;
   draw():void;/** After the language was changed. */rename():void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
 };
-type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;labels:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
+type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;labels:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
 export {loadKit};
 export {shareCard} from './share';
 
@@ -55,7 +55,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
     view.step(dt);labels.step(dt,traffic.vehicles(),occupied);vehicles.draw(dt,level,view.near(),followed);city.step(dt,U.time.value,level>1?.55:1);trees?.step(dt,level);water.step(dt);
   }
   let wait=0;
-  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header>:not(.views),.views,.tools,#caption,aside,#site,#hero>*')].map(item=>item.getBoundingClientRect()).filter(r=>r.width>0).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);}occupied=city.layoutSigns(dt,innerWidth,innerHeight,taken);}
+  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header>:not(.views),.views,.tools,#caption,#changes>:not(ol),#changes li>*,aside,#site,#hero>*')].map(item=>item.getBoundingClientRect()).filter(r=>r.width>0).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);}occupied=city.layoutSigns(dt,innerWidth,innerHeight,taken);}
   function draw(){if(beat++%(level>1?4:3)===0)renderer.shadowMap.needsUpdate=true;picture.draw(view.near());}
   function frame(now:number){running=requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(Math.max(raw,0),.06);last=now;step(dt);signs(dt);draw();for(const listen of frames)listen(raw);}
   /** Leaves and corner shadow come once the city moves. */
@@ -98,5 +98,5 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
     rename:()=>{if(!closed)city.writeSigns();},
     screenOf(hash){const car=traffic.vehicles().find(c=>c.event.hash===hash);if(!car)return null;q.set(car.x,car.y+.35,car.z).project(camera);return q.z<1?[(q.x*.5+.5)*innerWidth,(.5-q.y*.5)*innerHeight]:null;},
     look(u,v,y,az,el,distance){const [x,z]=warp(u,v);view.hold([V(x,y,z),az+heading(u,v),el,distance]);},
-    inspect(){const {memory,render}=renderer.info;return {camera:camera.position.toArray(),vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
+    inspect(){const {memory,render}=renderer.info;return {camera:camera.position.toArray(),vehicles:traffic.vehicles(),trains:bridge.waiting(),badNumbers:closed?0:badNumbers(),signs:city.signs.map(s=>({slot:s.userData.slot as number,box:s.userData.box as number[]|null,at:s.userData.seen as number[]})),geometries:memory.geometries,textures:memory.textures,calls:render.calls,triangles:render.triangles};}};
 }

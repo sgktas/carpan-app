@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
-import type {CityBuilding,CityEvent} from '../src/city/contract';
-import {cardOf,nameOf,period,place,sentence,signOf,words} from '../src/city/words';
+import type {CityBuilding,CityChange,CityEvent} from '../src/city/contract';
+import {cardOf,changeRows,grownLine,nameOf,period,place,sentence,signOf,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
@@ -48,4 +48,22 @@ test('two routers of one project are told apart, and a contract name carries its
   expect(place({to:FIXED[6].address,at:0},[named(6)],'en','UTC')).toBe('Uniswap (earlier router), 00:00:00');
   expect(signOf(named(6),'en')).toEqual({name:'Uniswap (earlier router)',note:null});expect(signOf(contract,'tr')).toEqual({name:'FundsManagement',note:'Kontratın adı. Projesi doğrulanmadı.'});expect(signOf({...contract,name:null,level:'address'},'tr')).toBeNull();
   expect(cardOf(contract,counted,'en')).toEqual({name:'FundsManagement',lines:['3 transactions, December 27, 2026','Contract name. Project not verified.']});expect(cardOf(named(2),counted,'en').lines).toEqual(['3 transactions, December 27, 2026']);
+});
+
+test('what changed is told in three short rows, and the roofs carry the same marks',()=>{
+  const day=Date.UTC(2026,11,29)/1000,one:CityBuilding={slot:10,address:'0x03a13352ef67977d1601ec1276e9bc27c0ee7b75',name:null,level:'address',source:null,count:34_701},two:CityBuilding={slot:11,address:'0xc1',name:'FundsManagement',level:'contract',source:null,count:665};
+  const changed:CityChange={day,fresh:{slot:11,was:42},grown:{slot:10,was:16_412},paid:{hash:BASE.hash,at:day+8*3600+38*60+45,coin:'USDC',units:26_578_028_000_000}},list=[one,two];
+  expect(changeRows(changed,list,'tr')).toEqual([
+    {slot:11,title:'Yeni bina: FundsManagement',text:'665 işlem, önceki gün 42. Kontratın adı. Projesi doğrulanmadı.'},
+    {slot:10,title:'En çok büyüyen: 0x03a1…7b75',text:'34.701 işlem, önceki gün 16.412'},
+    {hash:BASE.hash,title:'En büyük transfer: 26.578.028 USDC',text:'29 Aralık 2026, 08.38 UTC'}]);
+  expect(changeRows(changed,list,'en').map(row=>[row.title,row.text])).toEqual([
+    ['New building: FundsManagement','665 transactions, 42 the day before. Contract name. Project not verified.'],['Grew the most: 0x03a1…7b75','34,701 transactions, 16,412 the day before'],['Largest transfer: 26,578,028 USDC','December 29, 2026, 08:38 UTC']]);
+  // An unknown count is left out, and so is a building that is not in the list.
+  expect(changeRows({...changed,fresh:{slot:11,was:null},grown:{slot:4,was:1},paid:null},list,'tr')).toEqual([{slot:11,title:'Yeni bina: FundsManagement',text:'665 işlem. Kontratın adı. Projesi doğrulanmadı.'}]);
+  expect(signOf(one,'tr',changed)).toEqual({name:'0x03a1…7b75',note:'+%111'});expect(signOf(one,'en',changed)!.note).toBe('+111%');expect(signOf(one,'tr',null)).toBeNull();
+  expect(signOf(two,'tr',changed)).toEqual({name:'FundsManagement',note:'Yeni bina. Kontratın adı. Projesi doğrulanmadı.'});
+  // From nothing there is no percentage; the building is still marked.
+  expect(signOf(one,'tr',{...changed,grown:{slot:10,was:0}})!.note).toBe('En çok büyüyen');
+  expect([grownLine(one,changed,'tr'),grownLine(one,changed,'en'),grownLine(two,changed,'tr'),grownLine(one,null,'tr')]).toEqual(['Önceki güne göre 18.289 işlem fazla','18,289 transactions more than the day before',null,null]);
 });

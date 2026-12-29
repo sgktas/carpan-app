@@ -12,6 +12,7 @@ test('a first visitor reads what this is and can go on before the 3D code came',
   await expect(page.getByRole('heading',{level:1})).toHaveCount(1);await expect(page.getByRole('heading',{level:1})).toHaveText(/Arc ağında\sşu\san ne\soluyor\?/);await expect(page).toHaveTitle('Carpan — Arc Finance, Terminal & Ecosystem');
   await expect(page.getByRole('link',{name:'Terminal’i aç'})).toHaveAttribute('href','/arc');await expect(page.getByRole('link',{name:'Giriş yap'})).toHaveAttribute('href','/?login=1');
   await expect(page.getByText("Çarpan'ın bağımsız projesidir. Arc ya da Circle'ın resmi ürünü değildir.")).toBeVisible();await expect(page.locator('#pace')).toHaveText('Canlı, yaklaşık 20 saniye geriden');
+  await expect(page.locator('#changes')).toBeHidden();
   for(const hidden of ['#legend','#all','#time','#latest'])await expect(page.locator(hidden)).toBeHidden();
   await page.getByRole('button',{name:'EN'}).click();await expect(page.getByRole('heading',{level:1})).toHaveText('What is happening on Arc right now?');await expect(page.getByRole('link',{name:'Open the Terminal'})).toBeVisible();
 });

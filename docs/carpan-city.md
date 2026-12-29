@@ -55,6 +55,20 @@ Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitlili�
 - Şehir ağın yaklaşık 20 saniye gerisinden gider. Çarpan'da bir kontrat takip edildiğinde blokları okuyan program 32 bloğu birlikte okur, yani kayıt yaklaşık 16 saniyelik parçalar halinde gelir. Sayfa bunu fark edince 35 saniye geriden gider ve ekranda da öyle yazar; böylece araçlar ileri sıçramaz (`server/cityFeed.test.ts`).
 - Kayıt sürekli 28 saniyeden fazla geride kalırsa sıçrama yine olur. Canlı kayıtta 80 saniye boyunca ölçülen gecikme: ortanca 0,6 saniye, en çok 3,1 saniye. **Bir kontrat takip edilirken ölçülmedi.**
 
+## Dünden beri ne değişti
+
+Şehir açılınca sol altta üç satır durur: yeni bina, en çok büyüyen bina ve en büyük transfer. İlk ikisi kamerayı binaya götürür, üçüncüsü işlemi Terminal'de açar. "Kapat" denince ya da bir şey seçilince yerini olağan yazıya bırakır.
+
+- **Karşılaştırılan iki gün:** biten son tam gün (UTC) ile ondan bir önceki. Biri eksikse ya da aralarında gün atlanmışsa bölüm hiç görünmez. Sayfa ilk kez yayına alındıktan sonra iki tam günün sayılması gerekir.
+- **Yeni bina:** bir önceki günün şehrinde yeri olmayan, trafikle gelen bina. Birden çoksa en çok işlem alanı yazılır.
+- **En çok büyüyen:** işlem sayısı en çok artan bina, sayı farkıyla. Çatısındaki yüzde aynı iki sayıdan gelir.
+- **En büyük transfer:** bir adresten başka bir adrese giden tek USDC ya da EURC ödemesi. Basılan ve yakılan para, köprü, kontratların içinden geçen para ve adresin kendine gönderdiği para sayılmaz.
+- **Saklama:** işlem kaydı 24 saat sonra silindiği için iki günün sayıları ana veritabanında `city_days` tablosunda durur: gün başına en kalabalık 5.000 adres. Listede olmayan bir adresin önceki sayısı "bilinmiyor" sayılır, sıfır yazılmaz.
+- **Çatıdaki işaretler:** "Yeni bina" ve "+%…" ilk görünüşte de okunur; yer yoksa çatının yanına kayar. Telefonda 14, 15 ve 20 numaralı yerler ilk görünüşün dışında kaldığı için işaretleri ancak şehir döndürülünce ya da satıra dokununca görünür.
+- **Görünmediği yerler:** 3B açılmayan cihaz, yan tutulan telefon (yükseklik 500 pikselden az) ve kesinti kaydı. İşlem kaydı durursa eski bir gün "dün" diye gösterilmez.
+
+Testler: `server/cityChanges.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`.
+
 ## Denenmedi
 
 - Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.

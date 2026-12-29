@@ -35,8 +35,8 @@ export function createCityRoutes(db:Database,{file=recordPath(db.filename),clock
       // Let go of a record that stopped, so that a new file in its place is found.
       if(!covered||clock()-covered.toAt*1000>STALE_MS)close();
     }catch(error){failed(error);head=null;events=[];}
-    const {buildings,counted}=places.current();
-    return {made:clock(),at:head&&head.at,head:JSON.stringify({buildings,counted,head}).slice(0,-1),rest:`,"events":${JSON.stringify(events)}}`};
+    const {buildings,counted,changed}=places.current();
+    return {made:clock(),at:head&&head.at,head:JSON.stringify({buildings,counted,changed,head}).slice(0,-1),rest:`,"events":${JSON.stringify(events)}}`};
   };
   const count=()=>{
     try{

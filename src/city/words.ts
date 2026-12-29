@@ -1,4 +1,4 @@
-import type {CityBuilding,CityEvent,Counted} from './contract';
+import type {CityBuilding,CityChange,CityEvent,Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -17,6 +17,7 @@ const en={
   buildings:'Buildings',time:'Time of day',day:'Day',night:'Night',latest:'Latest transactions',
   follow:'You are following this vehicle.',open:'Open in Terminal',back:'Back to the city',source:'Source of the name',
   verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',counts:'Transactions',earlier:'earlier router',
+  changes:'What changed since yesterday',fresh:'New building',grown:'Grew the most',paid:'Largest transfer',before:'{n} the day before',more:'{n} transactions more than the day before',compared:'{day} (UTC), compared with the day before.',
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
@@ -36,6 +37,7 @@ const tr:CityWords={
   buildings:'Binalar',time:'Günün saati',day:'Gündüz',night:'Gece',latest:'Son işlemler',
   follow:'Bu aracı izliyorsun.',open:"Terminal'de aç",back:'Şehre dön',source:'Adın kaynağı',
   verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
+  changes:'Dünden beri ne değişti',fresh:'Yeni bina',grown:'En çok büyüyen',paid:'En büyük transfer',before:'önceki gün {n}',more:'Önceki güne göre {n} işlem fazla',compared:'{day} (UTC), bir önceki günle karşılaştırıldı.',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
 export const words=(language:CityLanguage):CityWords=>language==='tr'?tr:en;
@@ -69,8 +71,16 @@ export const short=(address:string)=>`${address.slice(0,6)}…${address.slice(-4
 /** Uniswap has two routers in the city; the older one says so. */
 const EARLIER='0x4fca4a51ab4f23a7447b3284fbd7d73289a89fb1';
 export const nameOf=(building:CityBuilding,language:CityLanguage)=>building.name===null?short(building.address):building.address===EARLIER?`${building.name} (${words(language).earlier})`:building.name;
+/** What a building's roof says about the last day; null when nothing stands out. */
+function markOf({slot,count}:CityBuilding,changed:CityChange|null|undefined,language:CityLanguage):string|null{
+  const w=words(language);if(changed?.fresh?.slot===slot)return w.fresh;if(changed?.grown?.slot!==slot)return null;
+  const {was}=changed.grown,percent=was?Math.round(((count??0)/was-1)*100):0;return percent<1?w.grown:language==='tr'?`+%${number(percent,language)}`:`+${number(percent,language)}%`;
+}
 /** What stands on the roof. A name that only the contract gives itself never stands alone. */
-export const signOf=(building:CityBuilding,language:CityLanguage):{name:string;note:string|null}|null=>building.name===null?null:{name:nameOf(building,language),note:building.level==='contract'?words(language).contract:null};
+export function signOf(building:CityBuilding,language:CityLanguage,changed?:CityChange|null):{name:string;note:string|null}|null{
+  const mark=markOf(building,changed,language),warning=building.level==='contract'?words(language).contract:null;
+  return building.name===null&&!mark?null:{name:nameOf(building,language),note:mark&&warning?`${mark}. ${warning}`:mark??warning};
+}
 const clock=(at:number,language:CityLanguage,zone:string|undefined,seconds:boolean)=>{
   const text=new Date(at*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),timeZone:zone});return language==='tr'?text.replace(/:/g,'.'):text;};
 /** The visitor's own time zone unless one is given. */
@@ -92,6 +102,20 @@ export function period(counted:Counted|null,language:CityLanguage):string{
 export function countLine(building:CityBuilding,counted:Counted|null,language:CityLanguage):string|null{
   if(building.count===null||!counted)return null;const w=words(language);return `${number(building.count,language)} ${building.count===1?w.one:w.transactions}, ${period(counted,language)}`;
 }
+export type ChangeRow={title:string;text:string}&({slot:number;hash?:undefined}|{hash:string;slot?:undefined});
+/** The new building, the one that grew most and the largest payment of the last whole day. */
+export function changeRows(changed:CityChange|null,buildings:readonly CityBuilding[],language:CityLanguage):ChangeRow[]{
+  if(!changed)return [];const w=words(language),{fresh,grown,paid}=changed,rows:ChangeRow[]=[];
+  for(const [title,item] of [[w.fresh,fresh],[w.grown,grown]] as const){
+    const building=item&&buildings.find(one=>one.slot===item.slot);if(!building||building.count===null)continue;
+    const told=[`${number(building.count,language)} ${building.count===1?w.one:w.transactions}`,...(item.was===null?[]:[w.before.replace('{n}',number(item.was,language))])].join(', ');
+    rows.push({slot:building.slot,title:`${title}: ${nameOf(building,language)}`,text:building.level==='contract'?`${told}. ${w.contract}`:told});
+  }
+  const sum=paid&&amount({...paid,say:'sent'},language);if(sum)rows.push({hash:paid.hash,title:`${w.paid}: ${sum}`,text:`${dayOf(paid.at,language)}, ${clock(paid.at,language,'UTC',false)} UTC`});
+  return rows;
+}
+/** "18,289 transactions more than the day before", for the building that grew most. */
+export const grownLine=({slot,count}:CityBuilding,changed:CityChange|null,language:CityLanguage)=>changed?.grown?.slot===slot&&count!==null?words(language).more.replace('{n}',number(count-changed.grown.was,language)):null;
 /** The words of a building's share card. It leaves the page, so it says itself what is not proven. */
 export function cardOf(building:CityBuilding,counted:Counted|null,language:CityLanguage):{name:string;lines:string[]}{
   return {name:nameOf(building,language),lines:[countLine(building,counted,language),building.level==='contract'?words(language).contract:null].filter(line=>line!==null)};

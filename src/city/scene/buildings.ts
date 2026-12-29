@@ -52,7 +52,7 @@ const SHAPES:Shape[]=['twist','step','twin','taper','bullet','wedge','lens','ste
 type Tower={x:number;z:number;ry:number;id:number;c:string};
 
 export type City=ReturnType<typeof createBuildings>;
-export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null}){
+export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;marked:readonly number[]}){
   const {scene,U,lite,phone,hourly,trash,camera}=stage,R=rng(77),r1=rng(4242),B=builder(R),{loft}=B,bySlot=new Map(options.buildings.map(b=>[b.slot,b]));
   const beacons:THREE.Vector3[]=[],trees:Tree[]=[],places:Place[]=[],props:THREE.Object3D[]=[];
   const box=(x:number,z:number,ry:number,w:number,d:number,y0:number,y1:number,o:Style={})=>loft([at(x,z,ry,rect(w,d)),at(x,z,ry,rect(w,d))],[y0,y1],o);
@@ -128,10 +128,10 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
 
   /* Names on the roofs. */
   const signs:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>[]=[],signMaterials:THREE.MeshBasicMaterial[]=[];
-  for(const b of [...options.buildings].sort((a,b)=>Number(b.slot===0)-Number(a.slot===0)||(b.count??0)-(a.count??0))){
+  for(const b of [...options.buildings].sort((a,b)=>Number(options.marked.includes(b.slot))-Number(options.marked.includes(a.slot))||Number(b.slot===0)-Number(a.slot===0)||(b.count??0)-(a.count??0))){
     const p=places.find(item=>item.slot===b.slot);if(!options.signOf(b)||!p)continue;
     const m=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}),k=new THREE.Mesh(new THREE.PlaneGeometry(),m);
-    k.position.set(p.x,p.h+.35,p.z);k.renderOrder=9;k.userData={slot:b.slot,building:b,told:'',w:0,h:0,/** The height of the name alone. */line:b.slot===0||b.slot===2?1.7:1.9,o:1};scene.add(k);signs.push(k);signMaterials.push(m);
+    k.position.set(p.x,p.h+.35,p.z);k.renderOrder=9;k.userData={slot:b.slot,building:b,/** The point over the roof, and where that is on the screen. */roof:k.position.clone(),seen:[0,0],box:null,/** How far a marked name stands from its roof, in pixels, and how far it is drawn now. */shift:[0,0],drawn:[0,0],told:'',w:0,h:0,/** The height of the name alone. */line:b.slot===0||b.slot===2?1.7:1.9,o:1};scene.add(k);signs.push(k);signMaterials.push(m);
   }
   /** Writes the signs whose words have changed, also after the language was changed. */
   function writeSigns(){
@@ -145,11 +145,23 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
     }
   }
   writeSigns();
-  /** Names keep a readable size and give way to each other and to the words on the page. */
+  /** Names keep a readable size and give way to each other and to the words on the page. A name that tells what changed first looks for room beside its roof. */
+  const side=V(),above=V();
   function layoutSigns(dt:number,width:number,height:number,taken:readonly number[][]){
-    const boxes=[...taken],q=V();for(const s of signs){const d=s.userData as {w:number;h:number;line:number;o:number},p=s.position,distance=camera.position.distanceTo(p),u=height/(2*Math.tan(camera.fov*Math.PI/360)*distance),k=clamp(d.line*u,phone?19:24,40)/(d.line*u);
-      s.rotation.y=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);s.scale.setScalar(k);q.copy(p).project(camera);const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,hw=d.w*u*k/2+4,r=[x-hw,y-d.h*u*k-3,x+hw,y+3],ok=q.z<1&&r[0]>14&&r[1]>4&&r[2]<width-14&&r[3]<height-4&&!boxes.some(b=>r[0]<b[2]&&r[2]>b[0]&&r[1]<b[3]&&r[3]>b[1]);
-      if(ok)boxes.push(r);d.o=clamp(d.o+(ok?dt:-dt)*4,0,1);s.material.opacity=d.o;s.visible=d.o>0;}
+    const boxes=[...taken],q=V(),free=(r:readonly number[])=>r[0]>14&&r[1]>4&&r[2]<width-14&&r[3]<height-4&&!boxes.some(b=>r[0]<b[2]&&r[2]>b[0]&&r[1]<b[3]&&r[3]>b[1]);
+    side.setFromMatrixColumn(camera.matrixWorld,0);above.setFromMatrixColumn(camera.matrixWorld,1);
+    for(const s of signs){
+      const d=s.userData as {slot:number;w:number;h:number;line:number;o:number;roof:THREE.Vector3;seen:number[];box:number[]|null;shift:number[];drawn:number[]},p=d.roof,distance=camera.position.distanceTo(p),u=height/(2*Math.tan(camera.fov*Math.PI/360)*distance),k=clamp(d.line*u,phone?19:24,40)/(d.line*u);
+      s.rotation.y=Math.atan2(camera.position.x-p.x,camera.position.z-p.z);s.scale.setScalar(k);q.copy(p).project(camera);
+      const x=(q.x*.5+.5)*width,y=(-q.y*.5+.5)*height,hw=d.w*u*k/2+4,tall=d.h*u*k,boxAt=([dx,dy]:readonly number[])=>[x-hw+dx,y-tall-3+dy,x+hw+dx,y+3+dy];d.seen=[x,y];
+      let shift=[0,0],ok=q.z<1&&free(boxAt(shift));
+      if(!ok&&q.z<1&&options.marked.includes(d.slot)&&x>0&&x<width&&y>0&&y<height){
+        const within=(dx:number)=>clamp(x+dx,hw+16,width-hw-16)-x,found=[d.shift,...[0,-1,-2,1,-3,2,-4,3,-5,4,-6,5].flatMap(n=>[0,-hw*.7,hw*.7].map(dx=>[within(dx),n*tall*.5]))].find(one=>free(boxAt(one)));if(found){shift=found;ok=true;}
+      }
+      if(ok){d.shift=shift;boxes.push(boxAt(shift));}
+      // A name that was out of sight appears in its place; one that is seen glides there.
+      d.box=ok?boxAt(shift):null;const step=d.o>0?Math.min(1,dt*6):1;d.drawn=d.drawn.map((v,n)=>v+(d.shift[n]-v)*step);s.position.copy(p).addScaledVector(side,d.drawn[0]/u).addScaledVector(above,-d.drawn[1]/u);d.o=clamp(d.o+(ok?dt:-dt)*4,0,1);s.material.opacity=d.o;s.visible=d.o>0;
+    }
     return boxes;
   }
   hourly.push(now=>{headMaterial.color.set('#ffcf96').multiplyScalar(.5+now.night*2.2);marble.emissive.set('#ffc58a');marble.emissiveIntensity=Math.max(0,now.night-.3)*.11;for(const m of coinFaces){m.emissive.set('#e08a1e');m.emissiveIntensity=Math.max(0,now.night-.3)*.28;}for(const m of signMaterials)m.color.setScalar(.95+now.night*.1);});

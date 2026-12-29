@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
-import type {CityAnswer,CityBuilding,CityEvent} from '../src/city/contract';
+import type {CityAnswer,CityBuilding,CityChange,CityEvent} from '../src/city/contract';
 import {place,sentence} from '../src/city/words';
 import {mockApi,openAs,Refusal} from './support/api';
 import {laterFiles} from './support/built';
@@ -9,7 +9,7 @@ import {laterFiles} from './support/built';
 test.setTimeout(120_000);
 const RECORDED=JSON.parse(readFileSync(new URL('../src/city/assets/recording.json',import.meta.url),'utf8')) as CityAnswer,T=RECORDED.events[0].at,known=new Map(RECORDED.events.map(event=>[event.hash,event]));
 type Seen={hash:string;state:string;slot:number|null;y:number;event:CityEvent};
-type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
+type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number;signs:{slot:number;box:number[]|null}[]};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
 type Hook={__city:{city:Scene|null};__cityTest:object};
 /** The recorded minutes told as if they happened now. */
 const live=(more:Partial<CityAnswer>={})=>{const began=Date.now();return ():CityAnswer=>{const at=T+100+Math.floor((Date.now()-began)/1000);return {buildings:RECORDED.buildings,counted:RECORDED.counted,head:{block:1,at},age:1,events:RECORDED.events.filter(event=>event.at<=at&&event.at>at-60),...more};};};
@@ -43,10 +43,11 @@ test('a building tells its name level, count and covered time',async({page})=>{
 
 test('a new building list never mixes with the old one',async({page})=>{
   // Two of the busiest addresses change places in the second answer.
-  const swapped:CityBuilding[]=RECORDED.buildings.map(b=>b.slot===10?{...RECORDED.buildings[11],slot:10}:b.slot===11?{...RECORDED.buildings[10],slot:11}:b),old=live(),fresh=live({buildings:swapped});let asked=0;
-  const errors=await openCity(page,()=>asked++?fresh():old());
+  const swapped:CityBuilding[]=RECORDED.buildings.map(b=>b.slot===10?{...RECORDED.buildings[11],slot:10}:b.slot===11?{...RECORDED.buildings[10],slot:11}:b),old=live(),fresh=live({buildings:swapped});let late=false;
+  // The first city is seen before the new list comes, however slowly it opened.
+  const errors=await openCity(page,()=>late?fresh():old());
   const wrong=(list:CityBuilding[])=>page.evaluate(homes=>{const cars=(window as unknown as Hook).__city.city!.inspect().vehicles.filter(car=>car.slot!==null);return {some:cars.length,wrong:cars.filter(car=>homes[car.slot!]!==car.event.to!.toLowerCase()).length};},list.map(b=>b.address.toLowerCase()));
-  const before=await wrong(RECORDED.buildings);expect(before.some).toBeGreaterThan(10);expect(before.wrong).toBe(0);
+  const before=await wrong(RECORDED.buildings);expect(before.some).toBeGreaterThan(10);expect(before.wrong).toBe(0);late=true;
   await page.waitForFunction(()=>!document.documentElement.classList.contains('moving'),null,{timeout:30_000});await expect(page.locator('#still img')).toBeVisible();await moving(page);
   await expect.poll(async()=>(await wrong(swapped)).some,{timeout:30_000}).toBeGreaterThan(0);expect((await wrong(swapped)).wrong).toBe(0);expect(errors).toEqual([]);
 });
@@ -114,15 +115,53 @@ test('without the 3D view an open building stays open after the list has changed
 });
 
 test('the camera goes home when the recording starts while a building is open',async({page})=>{
-  let down=false;const good=live();await openCity(page,()=>down?{...good(),head:null,age:null,events:[]}:good());
+  let down=false;const good=live({changed:CHANGED});await openCity(page,()=>down?{...good(),head:null,age:null,events:[]}:good());await expect(changes(page)).toBeVisible();
   const eye=()=>page.evaluate(()=>((window as unknown as {__city:{city:{inspect():{camera:number[]}}}}).__city.city.inspect().camera)),home=await eye();
   await page.getByRole('button',{name:'Buildings'}).click();await page.locator('#buildings button').filter({hasText:'Circle Gateway'}).click();
   const away=async()=>{const now=await eye();return Math.hypot(...now.map((v,k)=>v-home[k]));};await expect.poll(away).toBeGreaterThan(20);
-  down=true;await expect(page.getByRole('status')).toContainText('No live data right now.',{timeout:30_000});await expect.poll(away,{timeout:20_000}).toBeLessThan(6);
+  down=true;await expect(page.getByRole('status')).toContainText('No live data right now.',{timeout:30_000});await expect.poll(away,{timeout:20_000}).toBeLessThan(6);await expect(changes(page)).toBeHidden();await expect(page.locator('#caption')).toBeVisible();
 });
 
 test('a page opened in a background tab asks once and not again until it is seen',async({page})=>{
   let asked=0;const good=live();await page.addInitScript(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>!(window as unknown as {seen?:boolean}).seen});HTMLCanvasElement.prototype.getContext=()=>null;});
   await mockApi(page,{'/arc/city':()=>{asked++;return good();}});await openAs(page,'/city',{language:'en'});await page.waitForTimeout(13_000);expect(asked).toBe(1);
   await page.evaluate(()=>{(window as unknown as {seen:boolean}).seen=true;document.dispatchEvent(new Event('visibilitychange'));});await expect.poll(()=>asked).toBe(2);
+});
+
+const GROWN=RECORDED.buildings.find(b=>b.address.startsWith('0x03a1'))!;
+const CHANGED:CityChange={day:Date.UTC(2026,11,29)/1000,fresh:{slot:14,was:1},grown:{slot:GROWN.slot,was:GROWN.count!-5},paid:{hash:`0x${'9'.repeat(64)}`,at:Date.UTC(2026,11,29,8,38)/1000,coin:'USDC',units:26_578_028_000_000}};
+const changes=(page:Page)=>page.locator('#changes');
+
+test('what changed since yesterday leads to the building and to the payment, and can be closed',async({page})=>{
+  const errors=await openCity(page,live({changed:CHANGED}),{language:'tr'}),rows=changes(page).locator('li>*');
+  await expect(changes(page).getByRole('heading')).toHaveText('Dünden beri ne değişti');await expect(rows).toHaveCount(3);await expect(changes(page).locator('p')).toHaveText('29 Aralık 2026 (UTC), bir önceki günle karşılaştırıldı.');await expect(page.locator('#caption')).toBeHidden();
+  await expect(rows.nth(2)).toHaveAttribute('href',`/arc/tx/${CHANGED.paid!.hash}`);
+  await rows.nth(1).focus();await page.keyboard.press('Enter');await expect(page.locator('#say')).toHaveText('0x03a1…7b75');await expect(page.locator('#rows')).toContainText('Önceki güne göre 5 işlem fazla');await expect(changes(page)).toBeHidden();
+  await page.keyboard.press('Escape');await expect(changes(page)).toBeVisible();await expect(rows.nth(1)).toBeFocused();
+  await page.getByRole('button',{name:'EN',exact:true}).click();await expect(changes(page).getByRole('heading')).toHaveText('What changed since yesterday');await expect(rows.first()).toContainText('New building:');
+  await changes(page).getByRole('button',{name:'Close'}).click();await expect(changes(page)).toBeHidden();await expect(page.locator('#caption')).toBeVisible();await expect(page.locator('#caption')).toBeFocused();
+  // The next answers tell the same day, which stays closed.
+  await page.waitForTimeout(11_000);await expect(changes(page)).toBeHidden();expect(errors).toEqual([]);
+});
+
+test('without a comparison, or without the 3D view, the page is as before',async({page,context})=>{
+  await openCity(page,live({changed:null}));await expect(changes(page)).toBeHidden();await expect(page.locator('#caption')).toBeVisible();
+  const flat=await context.newPage();await openCity(flat,live({changed:CHANGED}),{flat:true});await expect(flat.locator('#latest')).toBeVisible();await expect(changes(flat)).toBeHidden();
+});
+
+for(const [width,height] of [[390,844],[375,660],[844,390],[1440,860]] as const)test(`what changed fits ${width} by ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});await openCity(page,live({changed:CHANGED}),{language:'tr'});await page.waitForTimeout(1500);
+  const seen=await page.evaluate(()=>{const box=(q:string)=>{const r=document.querySelector(q)!.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,shown:r.width>0};};return {wide:document.documentElement.scrollWidth,changes:box('#changes'),caption:box('#caption'),aside:box('aside'),header:box('header'),views:box('.views'),covered:[...document.querySelectorAll('#changes li>*,#changes>button')].filter(item=>{const r=item.getBoundingClientRect();return r.width>0&&!item.contains(document.elementFromPoint(r.left+20,r.top+r.height/2));}).length};});
+  expect(seen.wide).toBeLessThanOrEqual(width);expect(seen.changes.shown).toBe(height>500);expect(seen.caption.shown).toBe(height<=500);if(!seen.changes.shown)return;
+  expect(seen.covered).toBe(0);expect(seen.changes.top).toBeGreaterThan(Math.max(seen.header.bottom,width<760?seen.views.bottom:0));expect(seen.changes.bottom).toBeLessThanOrEqual(height);
+  if(width<760)expect(seen.changes.bottom).toBeLessThanOrEqual(seen.aside.top);else expect(seen.changes.right).toBeLessThanOrEqual(seen.aside.left);
+});
+
+for(const [width,height,fresh] of [[1440,860,14],[393,660,12]] as const)test(`the roofs of both buildings say so in the first view, ${width} by ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});await openCity(page,live({changed:{...CHANGED,fresh:{slot:fresh,was:1}}}),{language:'tr'});
+  // After the first flight, both stand free of the words on the page and of each other.
+  await expect.poll(()=>page.evaluate(slots=>{
+    const boxes=(window as unknown as Hook).__city.city!.inspect().signs.filter(sign=>slots.includes(sign.slot)).map(sign=>sign.box),words=[...document.querySelectorAll('header>:not(.views),.views,#changes li>*,#changes h2')].map(item=>item.getBoundingClientRect()).map(r=>[r.left,r.top,r.right,r.bottom]);
+    const apart=(a:number[],b:number[])=>a[0]>=b[2]||a[2]<=b[0]||a[1]>=b[3]||a[3]<=b[1];return boxes.length===2&&boxes.every((box,n)=>!!box&&box[0]>=0&&box[2]<=innerWidth&&words.every(word=>apart(box,word))&&(n===0||apart(box,boxes[0]!)));
+  },[fresh,GROWN.slot]),{timeout:20_000}).toBe(true);
 });
