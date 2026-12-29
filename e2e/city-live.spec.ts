@@ -149,7 +149,7 @@ test('without a comparison, or without the 3D view, the page is as before',async
   const flat=await context.newPage();await openCity(flat,live({changed:CHANGED}),{flat:true});await expect(flat.locator('#latest')).toBeVisible();await expect(changes(flat)).toBeHidden();
 });
 
-for(const [width,height] of [[390,844],[375,660],[844,390],[1440,860]] as const)test(`what changed fits ${width} by ${height}`,async({page})=>{
+for(const [width,height] of [[390,844],[375,660],[844,390],[768,1024],[1024,768],[1440,860]] as const)test(`what changed fits ${width} by ${height}`,async({page})=>{
   await page.setViewportSize({width,height});await openCity(page,live({changed:CHANGED}),{language:'tr'});await page.waitForTimeout(1500);
   const seen=await page.evaluate(()=>{const box=(q:string)=>{const r=document.querySelector(q)!.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,shown:r.width>0};};return {wide:document.documentElement.scrollWidth,changes:box('#changes'),caption:box('#caption'),aside:box('aside'),header:box('header'),views:box('.views'),covered:[...document.querySelectorAll('#changes li>*,#changes>button')].filter(item=>{const r=item.getBoundingClientRect();return r.width>0&&!item.contains(document.elementFromPoint(r.left+20,r.top+r.height/2));}).length};});
   expect(seen.wide).toBeLessThanOrEqual(width);expect(seen.changes.shown).toBe(height>500);expect(seen.caption.shown).toBe(height<=500);if(!seen.changes.shown)return;

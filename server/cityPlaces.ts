@@ -35,7 +35,7 @@ export function createCityPlaces(db:Database,{open,clock=Date.now}:{open():Recor
     else if(!row&&covered.toAt-covered.fromAt>=FIRST)span={from:covered.fromAt,to:covered.toAt};
     else return false;
     // Midnight belongs to the next day; any other end is a block that was counted.
-    const until=span.to===end?end:span.to+1,found=await reader.targets(span.from,until),paid=await reader.largest(span.from,until);
+    const until=span.to===end?end:span.to+1,found=await reader.targets(span.from,until),paid=await reader.largest(span.from,until).catch(error=>{console.error('[Carpan City] The largest payment could not be read:',error);return null;});
     const places=[...FIXED,...pickPlaces(row?read(row).filter(item=>item.slot>=FIXED.length):[],[...found].map(([address,n])=>({address,count:n})))].map(({slot,address})=>({slot,address,count:found.get(address)||0}));
     db.transaction(()=>{
       db.query('INSERT OR REPLACE INTO city_list(id,day,from_at,to_at,places) VALUES(1,?,?,?,?)').run(day,span.from,span.to,JSON.stringify(places));

@@ -65,7 +65,7 @@ Deneme 190 gerçek işlemin tekrarıyla yapıldı, bu yüzden adres çeşitlili�
 - **En büyük transfer:** bir adresten başka bir adrese giden tek USDC ya da EURC ödemesi. Basılan ve yakılan para, köprü, kontratların içinden geçen para ve adresin kendine gönderdiği para sayılmaz.
 - **Saklama:** işlem kaydı 24 saat sonra silindiği için iki günün sayıları ana veritabanında `city_days` tablosunda durur: gün başına en kalabalık 5.000 adres. Listede olmayan bir adresin önceki sayısı "bilinmiyor" sayılır, sıfır yazılmaz.
 - **Çatıdaki işaretler:** "Yeni bina" ve "+%…" ilk görünüşte de okunur; yer yoksa çatının yanına kayar. Telefonda 14, 15 ve 20 numaralı yerler ilk görünüşün dışında kaldığı için işaretleri ancak şehir döndürülünce ya da satıra dokununca görünür.
-- **Görünmediği yerler:** 3B açılmayan cihaz, yan tutulan telefon (yükseklik 500 pikselden az) ve kesinti kaydı. İşlem kaydı durursa eski bir gün "dün" diye gösterilmez.
+- **Görünmediği yerler:** 3B açılmayan cihaz, yan tutulan telefon (yükseklik 500 pikselden az) ve kesinti kaydı; kesintide yalnız çatıdaki işaretler kalır, şehir yeniden kurulmasın diye. İşlem kaydı durursa eski bir gün "dün" diye gösterilmez.
 
 Testler: `server/cityChanges.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`.
 

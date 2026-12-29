@@ -1,4 +1,4 @@
-import {afterAll,expect,test} from 'bun:test';
+import {afterAll,expect,spyOn,test} from 'bun:test';
 import {Database} from 'bun:sqlite';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -70,4 +70,11 @@ test('the days are kept small, and an address that was left out is unknown, not 
   changes.keep('2026-12-29',span(0),many,[],null);changes.keep('2026-12-30',span(1),new Map([[last,7],[A,3]]),[{slot:10,address:last},{slot:11,address:A}],null);
   expect(changes.current([{slot:10,address:last,count:7},{slot:11,address:A,count:3}],MIDNIGHT+2*DAY)).toEqual({day:MIDNIGHT+DAY,fresh:{slot:10,was:null},grown:null,paid:null});
   changes.keep('2026-12-31',span(2),new Map(),[],null);expect(db.query('SELECT day FROM city_days ORDER BY day').all()).toEqual([{day:'2026-12-30'},{day:'2026-12-31'}]);
+});
+
+test('a payment that cannot be read does not hold the building list back',async()=>{
+  const path=join(folder,`d${files++}.sqlite`),store=openRecord(path),db=main(),real=openRecordReader(path)!;closing.push(store,real);let number=1;
+  for(let at=MIDNIGHT;at<=MIDNIGHT+DAY;at+=600)store.add({number:number++,at,txs:at===MIDNIGHT+HOUR?times(3,A):[]},{});
+  const quiet=spyOn(console,'error').mockImplementation(()=>{}),places=createCityPlaces(db,{open:()=>({...real,largest:async()=>{throw new Error('disk');}}),clock:()=>(MIDNIGHT+DAY+5)*1000});
+  try{expect(await places.refresh()).toBe(true);expect(places.current().buildings[10]).toMatchObject({address:A,count:3});}finally{quiet.mockRestore();}
 });
