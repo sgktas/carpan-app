@@ -20,7 +20,7 @@ test('a first visitor reads what this is and can go on before the 3D code came',
 test('exploring keeps the page, counts one opening and the back button returns',async({page})=>{
   await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,HOME,{language:'en'});await expect.poll(()=>list.length).toBeGreaterThan(0);expect(list).not.toContain('?open=1');
   await page.evaluate(()=>{(window as unknown as {same:boolean}).same=true;});const link=page.getByRole('link',{name:'Explore the city'});await link.focus();await page.keyboard.press('Enter');
-  await expect(hero(page)).toBeHidden();await expect(page.getByRole('heading',{level:1,name:'Carpan City'})).toBeVisible();await expect(page.locator('#legend')).toBeVisible();await expect(page.locator('#pace')).toBeHidden();await expect(page.locator('#caption')).toBeFocused();
+  await expect(hero(page)).toBeHidden();await expect(page.getByRole('heading',{level:1,name:'Carpan City'})).toBeVisible();await expect(page.locator('#legend')).toBeVisible();await expect(page.locator('#pace')).toBeVisible();await expect(page.locator('#caption')).toBeFocused();
   expect(new URL(page.url()).pathname).toBe('/city');await expect(page).toHaveTitle('Carpan City — The Arc network, live as a city');await expect.poll(()=>list.filter(search=>search==='?open=1').length,{timeout:3000}).toBe(1);
   await page.goBack();await expect(hero(page)).toBeVisible();await expect(link).toBeFocused();await expect(page).toHaveTitle('Carpan — Arc Finance, Terminal & Ecosystem');expect(await page.evaluate(()=>(window as unknown as {same?:boolean}).same)).toBe(true);
   // Forward again, and exploring once more, is the same visitor.
@@ -47,7 +47,7 @@ for(const [name,width,height] of [['an old small phone',320,568],['a small phone
     await openAs(page,HOME,{language});await expect(page.locator('#pace')).not.toBeEmpty();
     const seen=await page.evaluate(()=>{const boxes=['#site','.tools','#hero','#caption','#notes'].map(name=>{const {left,top,right,bottom}=document.querySelector(name)!.getBoundingClientRect();return {name,left,top,right,bottom};}),bad:string[]=[];
       for(const box of boxes)if(box.left<0||box.top<0||box.right>innerWidth+.5||box.bottom>innerHeight+.5)bad.push(`${box.name} leaves the screen`);
-      boxes.forEach((a,k)=>{for(const b of boxes.slice(k+1))if(a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5)bad.push(`${a.name} and ${b.name}`);});if(innerWidth<760&&innerHeight>520)for(const box of boxes)if(!['.tools'].includes(box.name)&&Math.abs(box.left-boxes[0].left)>1)bad.push(`${box.name} starts elsewhere`);return bad;});
+      boxes.forEach((a,k)=>{for(const b of boxes.slice(k+1))if(a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5)bad.push(`${a.name} and ${b.name}`);});if(innerWidth<760&&innerHeight>520)for(const box of boxes)if(!['.tools'].includes(box.name)&&Math.abs(box.left-boxes[0].left)>1)bad.push(`${box.name} starts elsewhere`);if(document.getElementById('hint')!.offsetHeight)bad.push('an empty hint takes room');return bad;});
     expect([language,seen]).toEqual([language,[]]);
   }
 });

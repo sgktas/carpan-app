@@ -1,26 +1,14 @@
-import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
 import {HOUSE,type CityAnswer,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CityOwn} from '../src/city/contract';
 import {place,sentence} from '../src/city/words';
 import {mockApi,openAs,Refusal} from './support/api';
 import {laterFiles} from './support/built';
+import {live,moving,NO_HOUSE,openCity,RECORDED,T,type Hook,type Seen} from './support/city';
 
 /* One after another at the lowest quality: these tests are about what is told, not about the speed of the computer. */
 test.setTimeout(120_000);
-const RECORDED=JSON.parse(readFileSync(new URL('../src/city/assets/recording.json',import.meta.url),'utf8')) as CityAnswer,T=RECORDED.events[0].at,known=new Map(RECORDED.events.map(event=>[event.hash,event]));
-type Seen={hash:string;state:string;slot:number|null;y:number;event:CityEvent};
-type Scene={inspect():{vehicles:(Seen&{event:CityEvent})[];trains:number;badNumbers:number;signs:{slot:number;box:number[]|null}[];flags:{slot:number;at:[number,number]}[];house:[number,number]|null};screenOf(hash:string):[number,number]|null;warm(seconds:number):void};
-type Hook={__city:{city:Scene|null};__cityTest:object};
-/** The recorded minutes told as if they happened now. */
-const live=(more:Partial<CityAnswer>={})=>{const began=Date.now();return ():CityAnswer=>{const at=T+100+Math.floor((Date.now()-began)/1000);return {buildings:RECORDED.buildings,counted:RECORDED.counted,head:{block:1,at},age:1,events:RECORDED.events.filter(event=>event.at<=at&&event.at>at-60),...more};};};
-const moving=(page:Page)=>page.waitForFunction(()=>document.documentElement.classList.contains('moving'),null,{timeout:60_000}),links=(page:Page,part:string)=>page.locator(`#acts a[href*="${part}"]`);
+const known=new Map(RECORDED.events.map(event=>[event.hash,event])),links=(page:Page,part:string)=>page.locator(`#acts a[href*="${part}"]`);
 const zone=(page:Page)=>page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone);
-const NO_HOUSE:CityHome={address:null,count:null,counted:null,events:[]};
-async function openCity(page:Page,answer:()=>unknown,{language='en',flat=false,followed=()=>({addresses:[]}),house=()=>NO_HOUSE}:{language?:'tr'|'en';flat?:boolean;/** What the reader follows. */followed?:()=>unknown;/** The house of the reader. */house?:(call?:unknown)=>unknown}={}){
-  const errors:string[]=[];page.on('pageerror',error=>errors.push(String(error)));
-  await page.addInitScript(off=>{(window as unknown as Hook).__cityTest={level:3,frame:1/60};if(off)HTMLCanvasElement.prototype.getContext=()=>null;},flat);
-  await mockApi(page,{'/arc/city':answer,'/arc/city/following':followed,'/arc/city/home':house});await openAs(page,'/city',{language});if(flat)await expect(page.locator('html')).toHaveClass(/still/);else await moving(page);return errors;
-}
 
 test('a vehicle opens its own transaction in the Terminal',async({page})=>{
   const errors=await openCity(page,live()),tz=await zone(page);let opened=0;
@@ -317,7 +305,8 @@ test('on a phone the label of an own payment is never cut by the edge',async({pa
 
 test('a reader whose address is one of the buildings has both, and the money goes to the house',async({page})=>{
   const mine=RECORDED.buildings[0],{hash,answer,house}=payment('in',mine.address);await openCity(page,answer,{language:'tr',house:()=>({...house(),address:mine.address.toLowerCase()})});await expect.poll(()=>houseAt(page)).not.toBeNull();
-  expect(await page.evaluate(id=>(window as unknown as Hook).__city.city!.inspect().vehicles.find(car=>car.event.hash===id)?.slot,hash)).toBe(HOUSE);
+  // The payment is due a second after the answer, which can be later than the house.
+  await expect.poll(()=>page.evaluate(id=>(window as unknown as Hook).__city.city!.inspect().vehicles.find(car=>car.event.hash===id)?.slot,hash)).toBe(HOUSE);
   await page.getByRole('button',{name:'Binalar'}).click();await expect(own(page).getByRole('button')).toContainText('Evin');await expect(page.locator('#buildings>ol li')).toHaveCount(21);
 });
 
@@ -369,7 +358,7 @@ test('a look of somebody else on this device counts for nothing',async({page})=>
 
 test('a balloon that was hardly seen is told again, and one that was read is not',async({page})=>{
   const {asked,house}=visitor();await page.setViewportSize({width:390,height:660});await openCity(page,live(),{language:'tr',flat:true,house});await expect(balloon(page)).toBeVisible();
-  await expect(page.locator('#latest li:visible')).toHaveCount(7);const [box,title]=[(await balloon(page).boundingBox())!,(await page.locator('#latest h2').boundingBox())!];expect(box.y+box.height).toBeLessThanOrEqual(title.y);await comeBack(page);await expect.poll(()=>asked.filter(since=>since!==null)).toEqual(['0','0']);expect(await look(page)).toBeNull();
+  await expect(page.locator('#latest li:visible')).toHaveCount(6);const [box,title]=[(await balloon(page).boundingBox())!,(await page.locator('#latest h2').boundingBox())!];expect(box.y+box.height).toBeLessThanOrEqual(title.y);await comeBack(page);await expect.poll(()=>asked.filter(since=>since!==null)).toEqual(['0','0']);expect(await look(page)).toBeNull();
   await balloon(page).click();await expect(page.locator('#say')).toHaveText('Sen yokken 4 ödeme geldi');await page.keyboard.press('Escape');await comeBack(page);await expect.poll(()=>look(page)).not.toBeNull();await expect.poll(()=>asked.filter(since=>since!==null).length).toBe(3);expect(Number(asked.filter(since=>since!==null)[2])).toBeGreaterThanOrEqual(T);
 });
 

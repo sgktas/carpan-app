@@ -66,7 +66,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
     balloon.classList.toggle('up',!!over);
   }
   let wait=0;
-  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('header>:not(.views),.views,.tools,#caption,#changes>:not(ol),#changes li>*,aside,#site,#hero>*')].map(item=>item.getBoundingClientRect()).filter(r=>r.width>0).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);size=[balloon.offsetWidth,balloon.offsetHeight];}occupied=city.layoutSigns(dt,innerWidth,innerHeight,over?[over,...taken]:taken);speak();}
+  function signs(dt:number){if((wait-=dt)<=0){wait=.5;taken=[...document.querySelectorAll('.views,.tools,#find,#caption,#changes>:not(ol),#changes li>*,aside,#site,#hero>*')].map(item=>item.getBoundingClientRect()).filter(r=>r.width>0).map(r=>[r.left-14,r.top-10,r.right+14,r.bottom+10]);size=[balloon.offsetWidth,balloon.offsetHeight];}occupied=city.layoutSigns(dt,innerWidth,innerHeight,over?[over,...taken]:taken);speak();}
   function draw(){if(beat++%(level>1?4:3)===0)renderer.shadowMap.needsUpdate=true;picture.draw(view.near());}
   function frame(now:number){running=requestAnimationFrame(frame);const raw=(now-last)/1000,dt=Math.min(Math.max(raw,0),.06);last=now;step(dt);signs(dt);draw();for(const listen of frames)listen(raw);}
   /** Leaves and corner shadow come once the city moves. */

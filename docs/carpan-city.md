@@ -112,6 +112,25 @@ Evi olan kişi şehre dönünce evin üstünde mavi bir balon çıkar: "Sen yokk
 
 Kanıt: `server/cityRoutes.test.ts`, `server/cityEvents.test.ts`, `server/cityWords.test.ts`, `e2e/city-live.spec.ts`. Gerçek bir hesapla ve gerçek bir telefonda henüz denenmedi.
 
+## Arama
+
+30 Aralık 2026'da kodlandı, yayınlanmadı. Üst şeritte menü, arama kutusu, günün saati, "Binalar", dil ve "Giriş yap" durur. Girişli kişide "Hesabım" yazar.
+
+| Yazılan | Ne olur |
+| --- | --- |
+| 21 binadan birinin adresi ya da adı | Kamera binaya gider, kartı açılır |
+| Okurun kendi cüzdanı | Kendi evine gider |
+| Başka bir adres, bir işlem ya da blok numarası | Terminal'deki sayfası aynı sekmede açılır |
+| Eksik adres, bilinmeyen ad, boş kutu | Kutunun altında ne yazılacağı söylenir |
+
+- Boşluk, büyük harf ve gezgin bağlantısı içindeki değer okunur. Adda Türkçe klavyenin "ı" ve "İ" harfleri "i" sayılır.
+- Bina listesi gelmeden arama yapılırsa en çok 4 saniye beklenir, sonra adres Terminal'de açılır.
+- Aranan metin şehrin sunucu yollarına gönderilmez, hiçbir yere yazılmaz.
+- "Canlı, yaklaşık 20 saniye geriden" yazısı son işlemin altındadır. Veri eskiyse ya da kayıt oynuyorsa, kart ve "Dünden beri" açıkken de yazar.
+- 1000 pikselin altında kutu ikinci satırdır, 1280 pikselin altında menü bağlantıları gizlenir.
+
+Testler: `server/citySearch.test.ts`, `e2e/city-search.spec.ts`.
+
 ## Denenmedi
 
 - Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.

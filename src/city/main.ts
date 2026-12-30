@@ -5,6 +5,7 @@ import {cityLanguage} from './language';
 import {createPage} from './page';
 import {createGovernor} from './quality';
 import type {CityScene} from './scene';
+import {findNamed,readSearch,terminalUrl} from './search';
 import {catchUp,createDispatcher,markOwn} from './traffic';
 import {amount,ownLabel,signOf} from './words';
 
@@ -19,7 +20,7 @@ const canvas=document.getElementById('city') as HTMLCanvasElement,labels=documen
 let city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,lost=false,level=test.level??0;
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
-  visit:slot=>visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
+  search:text=>void search(text),visit:slot=>visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
   async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
 });
@@ -42,6 +43,11 @@ async function askFollowed(){
     const next=new Set((await reply.json() as CityFollowing).addresses.map(address=>address.toLowerCase()));if(mine!==turn||next.size===followed.size&&[...next].every(address=>followed.has(address)))return;
     followed=next;page.follows(next);city?.flag(next);
   }catch{/* Asked for again when the page is seen again. */}
+}
+
+/** Only whether somebody is signed in. */
+async function askMember(){
+  try{const reply=await fetch('/api/auth/status',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(reply.ok)page.signedIn((await reply.json() as {authenticated?:unknown}).authenticated===true);}catch{/* The way to sign in stays. */}
 }
 
 /* ---------- When the reader last looked ---------- */
@@ -94,6 +100,19 @@ function explore(){if(!root.classList.contains('welcome'))return;history.pushSta
 document.getElementById('explore')!.addEventListener('click',event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();explore();});
 addEventListener('popstate',()=>{const home=!location.pathname.startsWith('/city');if(home!==root.classList.contains('welcome'))page.welcome(home);});
 
+/* ---------- The search ---------- */
+/** The buildings and the reader's house, or what is known of them after a few seconds. */
+let arrived=()=>{},searches=0;const settled=new Promise<void>(done=>{arrived=done;}),PATIENCE=4000;
+async function search(text:string){
+  const mine=++searches,asked=readSearch(text);if(asked.kind==='empty')return page.puzzled();
+  if(asked.kind==='address'||asked.kind==='name'){
+    await Promise.race([Promise.all([settled,housed]),new Promise(done=>setTimeout(done,PATIENCE))]);if(mine!==searches)return;
+    const buildings=wanted?.buildings??[],slot=asked.kind==='name'?findNamed(asked.value,buildings)?.slot:asked.value===address?.toLowerCase()?HOUSE:buildings.find(building=>building.address.toLowerCase()===asked.value)?.slot;
+    if(slot!==undefined){explore();return page.found(slot);}
+  }
+  const url=terminalUrl(asked);if(url)location.assign(url);else page.puzzled();
+}
+
 /* ---------- The 3D view ---------- */
 function close(){const old=city;city=null;dispatcher=null;moving=false;root.classList.remove('moving');old?.dispose();return old;}
 /** No graphics card, a device that is too slow, or a failed download. */
@@ -110,6 +129,8 @@ async function build({buildings,counted,changed}:FeedState){
   if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
+  // Opened from the search or the list before there was a camera.
+  const slot=page.slot();if(slot!==null)visit(slot);
   let clock=0,first=()=>{};const drawn=new Promise<void>(done=>{first=done;});
   next.onFrame(raw=>{
     first();if(city!==next)return;const dt=test.frame??raw;tick(Math.min(raw,.06));
@@ -125,12 +146,12 @@ const open=()=>opening??=(async()=>{try{do{const state=wanted!;shown=key(state);
 let replaying:boolean|null=null;
 feed.onChange(state=>{
   const replay=state.mode==='recording';if(replaying!==null&&replay!==replaying){early=[];dispatcher?.clear();city?.clear();page.forget();}replaying=replay;
-  wanted=state;const changed=key(state)!==shown;if(changed&&shown)page.choose(null);page.state(state);if(changed&&!lost&&!opening)void open().catch(withoutScene);
+  wanted=state;arrived();const changed=key(state)!==shown;if(changed&&shown)page.choose(null);page.state(state);if(changed&&!lost&&!opening)void open().catch(withoutScene);
   // Without a city nothing is built again, so the list on the page is the one that is shown.
   if(lost)shown=key(state);
 });
 // Whoever comes back may have followed something in the Terminal, or signed out.
-document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(document.hidden)return keepLook();owed=page.balloon()==='none'?lastLook():told;void askFollowed();void askHouse();});void feed.start();void askFollowed();void askHouse();
+document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(document.hidden)return keepLook();owed=page.balloon()==='none'?lastLook():told;void askFollowed();void askHouse();void askMember();});void feed.start();void askFollowed();const housed=askHouse();void askMember();
 // A page opened in a background tab is never told that it is hidden.
 feed.hidden(document.hidden);
 
