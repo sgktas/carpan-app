@@ -44,6 +44,20 @@ export function useAfterAddress(address:string){
 export const useRead=<T,>(key:string|null,load:()=>Promise<T>):Read<T>&{put(value:T):void}=>useKept(key,load);
 export const useData=(query:ExplorerQuery|null):Read<ExplorerResult>=>useKept(query?JSON.stringify(query):null,()=>api.explorerData('5042',query!));
 
+/** Seconds between the looks for a record its source may not know yet. Few, because every look is paid. */
+const LOOKS=[4,8,15,25];
+/** Asks again by itself while a record is missing, for about a minute and only in a tab that is seen. */
+export function useComing(key:string,{data,error,loading,retry}:Read<unknown>):{coming:boolean;/** Looks for another minute. */again():void}{
+  const [step,setStep]=useState({key,count:0}),count=step.key===key?step.count:0,missing=data===null&&error?.status===404,coming=missing&&count<LOOKS.length;
+  useEffect(()=>{
+    if(!coming)return;
+    const look=()=>{if(document.hidden)return;stop();setStep({key,count:count+1});retry();},timer=setTimeout(()=>{document.addEventListener('visibilitychange',look);look();},LOOKS[count]*1000);
+    const stop=()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',look);};
+    return stop;
+  },[coming,count,key,retry]);
+  return {coming:coming||loading&&count>0,again:()=>{setStep({key,count:0});retry();}};
+}
+
 type Page={items:{id:string}[];nextCursor:string|null;fetchedAt:string;methods?:Record<string,string>;source?:string;skipped?:number};
 /** The rows already on the screen stay, in their order; a row that comes twice is shown once. One stored part makes the whole list stored. */
 export function joinPages<P extends Page>(old:P,next:P):P{

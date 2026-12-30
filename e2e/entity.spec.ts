@@ -55,14 +55,30 @@ test.describe('transaction page',()=>{
     await expect(page.locator('.en-fail')).toContainText('ücret yine de ödendi');await expect(page.locator('.en-fail')).not.toContainText('Token hareketi olmadı');
   });
 
-  test('a transaction the chain does not know and a silent source are told apart',async({page})=>{
-    let answer:Answer=new Refusal(404,'Kayıt bulunamadı.');
-    await open(page,`/arc/tx/${TX}`,{tx:()=>answer});
-    await expect(page.getByRole('alert')).toContainText('Bu işlem bulunamadı. Yeni gönderildiyse birkaç saniye sonra yeniden dene.');
-    answer=new Refusal(503,'x');await page.getByRole('button',{name:'Yeniden dene'}).click();
-    await expect(page.getByRole('alert')).toContainText('İşlem şu anda okunamadı. Bu, kayıt olmadığı anlamına gelmez.');
-    answer=recorded.tx;await page.getByRole('button',{name:'Yeniden dene'}).click();
-    await expect(strip(page)).toContainText('transferAndMulticall');
+  const SOON='Bu işlem henüz görünmüyor. Yeni gönderildiyse birazdan gelir; sayfa kendiliğinden yeniden bakıyor.',GONE='Bu işlem bulunamadı. Yeni gönderildiyse birkaç saniye sonra yeniden dene.';
+  test('a transaction that is too new comes by itself',async({page})=>{
+    let answer:Answer=new Refusal(404,'Kayıt bulunamadı.');await page.clock.install();const {calls}=await open(page,`/arc/tx/${TX}`,{tx:()=>answer});
+    await expect(page.locator('.tl-none')).toHaveText(SOON);await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.clock.runFor(4000);await expect.poll(()=>kindsAsked(calls).length).toBe(2);await expect(page.locator('.tl-none')).toHaveText(SOON);
+    answer=recorded.tx;await page.clock.runFor(8000);await expect(strip(page)).toContainText('transferAndMulticall');
+    await page.clock.runFor(120_000);expect(kindsAsked(calls)).toEqual(['tx','tx','tx']);
+    // What is on the screen stays, and a refresh that finds nothing is not repeated by itself.
+    answer=new Refusal(404,'x');await page.getByRole('button',{name:'Yenile'}).click();await expect.poll(()=>kindsAsked(calls).length).toBe(4);await page.clock.runFor(120_000);expect(kindsAsked(calls)).toHaveLength(4);await expect(strip(page)).toContainText('transferAndMulticall');
+  });
+  test('a transaction the chain does not know is given up after a minute, a silent source at once',async({page})=>{
+    let answer:Answer=new Refusal(404,'Kayıt bulunamadı.');await page.clock.install();const {calls}=await open(page,`/arc/tx/${TX}`,{tx:()=>answer});
+    let asked=1;for(const seconds of [4,8,15,25]){await expect(page.locator('.tl-none')).toHaveText(SOON);await page.clock.runFor(seconds*1000);asked++;await expect.poll(()=>kindsAsked(calls).length).toBe(asked);}
+    await expect(page.getByRole('alert')).toContainText(GONE);await page.clock.runFor(120_000);expect(kindsAsked(calls)).toHaveLength(5);
+    // The button looks for another minute.
+    await page.getByRole('button',{name:'Yeniden dene'}).click();await expect(page.locator('.tl-none')).toHaveText(SOON);
+    answer=new Refusal(503,'x');await page.clock.runFor(4000);await expect(page.getByRole('alert')).toContainText('İşlem şu anda okunamadı. Bu, kayıt olmadığı anlamına gelmez.');
+    await page.clock.runFor(120_000);expect(kindsAsked(calls)).toHaveLength(7);
+    answer=recorded.tx;await page.getByRole('button',{name:'Yeniden dene'}).click();await expect(strip(page)).toContainText('transferAndMulticall');
+  });
+  test('nobody looks for a new transaction in a tab that is not seen',async({page})=>{
+    const seen=(on:boolean)=>page.evaluate(on=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>!on});document.dispatchEvent(new Event('visibilitychange'));},on);
+    await page.clock.install();const {calls}=await open(page,`/arc/tx/${TX}`,{tx:new Refusal(404,'x')});await expect(page.locator('.tl-none')).toHaveText(SOON);
+    await seen(false);await page.clock.runFor(120_000);expect(kindsAsked(calls)).toEqual(['tx']);await seen(true);await expect.poll(()=>kindsAsked(calls).length).toBe(2);
   });
 
   test('one that waits for a block is neither missing nor failed',async({page})=>{

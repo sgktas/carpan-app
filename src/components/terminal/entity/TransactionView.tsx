@@ -13,7 +13,7 @@ import {SentenceText} from '../live/SentenceText';
 import {useWatching} from '../live/useWatching';
 import {AddressLink,BlockLink,Box,Empty,Facts,Failed,Head,RawRecord,RefreshButton,SourceLine,Strip,Waiting,type Names} from './frame';
 import {fullTime,usdc,whole} from './format';
-import {readAll,useContextRefresh,useData,useRead,useRows} from './reads';
+import {readAll,useComing,useContextRefresh,useData,useRead,useRows} from './reads';
 import {CallRows,EventRows,Label,MoveAmount,MovementRows,PagedList,Result,Rows,ZERO} from './rows';
 import {EntityTabs} from './tabs';
 
@@ -21,11 +21,11 @@ import {EntityTabs} from './tabs';
 const MOST_PAGES=6;
 
 export function TransactionView({hash}:{hash:string}){
-  const answer=useData({kind:'tx',hash}),refresh=useContextRefresh(),watching=useWatching(),[params]=useSearchParams(),reviewed=params.get('wallet')||'';
+  const answer=useData({kind:'tx',hash}),{coming,again}=useComing(hash,answer),refresh=useContextRefresh(),watching=useWatching(),[params]=useSearchParams(),reviewed=params.get('wallet')||'';
   const read=answer.data?.detail?transactionOf(answer.data.detail,answer.data.methods):null,partial=!!read&&read.block!==null&&read.tx.ok!==false&&!read.complete;
   const rest=useRead(partial?`all:${hash}`:null,()=>readAll({kind:'txTransfers',hash},MOST_PAGES));
-  if(!read)return answer.loading?<><Head kind={t('İşlem')} title={t('İşlem')} id={hash} explorer={`tx/${hash}`}/><Waiting lines={8}/></>:
-    <><Head kind={t('İşlem')} title={t('İşlem')} id={hash} explorer={`tx/${hash}`}/>{answer.error?<Failed what={t('İşlem')} error={answer.error} missing={t('Bu işlem bulunamadı. Yeni gönderildiyse birkaç saniye sonra yeniden dene.')} onRetry={answer.retry}/>:<Empty>{t('Kaynağın yanıtı bu işlemi anlatmaya yetmiyor.')}</Empty>}</>;
+  if(!read)return coming?<><Head kind={t('İşlem')} title={t('İşlem')} id={hash} explorer={`tx/${hash}`}/><div className="tl-none" role="status">{t('Bu işlem henüz görünmüyor. Yeni gönderildiyse birazdan gelir; sayfa kendiliğinden yeniden bakıyor.')}</div></>:answer.loading?<><Head kind={t('İşlem')} title={t('İşlem')} id={hash} explorer={`tx/${hash}`}/><Waiting lines={8}/></>:
+    <><Head kind={t('İşlem')} title={t('İşlem')} id={hash} explorer={`tx/${hash}`}/>{answer.error?<Failed what={t('İşlem')} error={answer.error} missing={t('Bu işlem bulunamadı. Yeni gönderildiyse birkaç saniye sonra yeniden dene.')} onRetry={again}/>:<Empty>{t('Kaynağın yanıtı bu işlemi anlatmaya yetmiyor.')}</Empty>}</>;
   const {block}=read,detail=answer.data!.detail!,later=rest.data?.items.map(item=>movementOf(item.data)),whole_=read.complete||!!rest.data?.whole&&!!later?.every(Boolean);
   const listed=later&&later.length>=(read.tx.movements?.length||0)?later.filter((item):item is TxMovement=>!!item):read.tx.movements;
   // A sentence or a result built from half of the movements would be wrong, so without all of them only the call is told.

@@ -34,6 +34,7 @@
   "Devam işaretinin süresi doldu. Yüklü satırlar duruyor.": "The page mark has expired. The loaded rows are still here.",
   "Daha eskiler okunamadı. Yeniden deneyebilirsin.": "Older records could not be read. You can try again.",
   "Yüklenen: {0}": "Loaded: {0}",
+  "Bu işlem henüz görünmüyor. Yeni gönderildiyse birazdan gelir; sayfa kendiliğinden yeniden bakıyor.": "This transaction is not visible yet. If it was just sent, it will be here shortly; the page keeps looking by itself.",
   "Bu işlem bulunamadı. Yeni gönderildiyse birkaç saniye sonra yeniden dene.": "This transaction was not found. If it was just sent, try again in a few seconds.",
   "Kaynağın yanıtı bu işlemi anlatmaya yetmiyor.": "The source’s answer does not say enough about this transaction.",
   "Henüz bloğa girmedi": "Not in a block yet",
