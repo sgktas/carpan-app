@@ -1,5 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
-import {HOUSE,type CityAnswer,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CityOwn} from '../src/city/contract';
+import {GUEST,HOUSE,type CityAnswer,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CityOwn} from '../src/city/contract';
 import {place,sentence} from '../src/city/words';
 import {mockApi,openAs,Refusal} from './support/api';
 import {laterFiles} from './support/built';
@@ -162,10 +162,12 @@ const flags=(page:Page)=>page.evaluate(()=>(window as unknown as Hook).__city.ci
 const bothSlots=[NAMELESS.slot,CONTRACT.slot].sort((a,b)=>a-b);
 
 test('followed buildings carry a flag, lead the list and say so on their card',async({page})=>{
-  const errors=await openCity(page,live(),{language:'tr',followed:()=>({addresses:[NOWHERE,NAMELESS.address,CONTRACT.address]})});await expect.poll(()=>flags(page)).toEqual(bothSlots);
+  const errors=await openCity(page,live(),{language:'tr',followed:()=>({addresses:[NOWHERE,NAMELESS.address,`0x${'f6'.repeat(20)}`,CONTRACT.address]}),more:{'/arc/city/building':{address:NOWHERE,name:null,level:'address',source:null,count:1,counted:{from:T-86_400,to:T}}}});
+  // Of the two without a building the one that was followed last gets the free place.
+  await expect.poll(()=>flags(page)).toEqual([...bothSlots,GUEST]);
   // The address without a name has a sign only because it is followed, and it is read in the first view.
   await expect.poll(()=>page.evaluate(slot=>!!(window as unknown as Hook).__city.city!.inspect().signs.find(sign=>sign.slot===slot)?.box,NAMELESS.slot)).toBe(true);
-  await page.getByRole('button',{name:'Binalar'}).click();await expect(mine(page).getByRole('heading')).toHaveText('Takip ettiklerin');await expect(mine(page).locator('li')).toHaveCount(2);await expect(page.locator('#buildings li')).toHaveCount(21);
+  await page.getByRole('button',{name:'Binalar'}).click();await expect(mine(page).getByRole('heading')).toHaveText('Takip ettiklerin');await expect(mine(page).locator('li')).toHaveCount(3);await expect(page.locator('#buildings>ol li')).toHaveCount(19);
   const away=mine(page).getByRole('link');await expect(away).toHaveText('Takip ettiğin 1 adresin şehirde binası yok. Terminal’de gör');await expect(away).toHaveAttribute('href','/arc?view=following');
   await mine(page).getByRole('button',{name:CONTRACT.name!}).click();await expect(page.locator('#rows p').first()).toHaveText('Takip ediyorsun');await expect(page.locator('#rows')).toContainText('Kontratın adı. Projesi doğrulanmadı.');
   await page.getByRole('button',{name:'EN',exact:true}).click();await expect(page.locator('#rows p').first()).toHaveText('You follow this building');await page.keyboard.press('Escape');
@@ -220,7 +222,7 @@ for(const [width,height] of [[1440,860],[390,844]] as const)test(`the flag and i
 test('only the private questions say who asks',async({page,context,baseURL})=>{
   await context.addCookies([{name:'who',value:'reader',url:baseURL!,httpOnly:true,sameSite:'Lax'}]);const told=new Map<string,Promise<string|null>>();
   page.on('request',request=>{const {pathname}=new URL(request.url());if(pathname.startsWith('/api/arc/city')&&!told.has(pathname))told.set(pathname,request.headerValue('cookie'));});
-  await openCity(page,live(),{flat:true});await expect.poll(()=>told.size).toBe(3);for(const path of ['following','home'])expect(await told.get(`/api/arc/city/${path}`)).toContain('who=reader');expect(await told.get('/api/arc/city')).toBeNull();
+  const asked=`0x${'a7'.repeat(20)}`;await openCity(page,live(),{flat:true,path:`/city?building=${asked}`,more:{'/arc/city/building':{address:asked,name:null,level:'address',source:null,count:1,counted:{from:1,to:2}}}});await expect.poll(()=>told.size).toBe(4);for(const path of ['following','home'])expect(await told.get(`/api/arc/city/${path}`)).toContain('who=reader');for(const path of ['','/building'])expect(await told.get(`/api/arc/city${path}`)).toBeNull();
 });
 
 /* The reader's own house. */

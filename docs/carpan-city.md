@@ -120,16 +120,31 @@ Kanıt: `server/cityRoutes.test.ts`, `server/cityEvents.test.ts`, `server/cityWo
 | --- | --- |
 | 21 binadan birinin adresi ya da adı | Kamera binaya gider, kartı açılır |
 | Okurun kendi cüzdanı | Kendi evine gider |
-| Başka bir adres, bir işlem ya da blok numarası | Terminal'deki sayfası aynı sekmede açılır |
+| Başka bir adres | Şehirde kendi binası belirir, kamera oraya gider, kartı açılır |
+| Bir işlem ya da blok numarası | Terminal'deki sayfası aynı sekmede açılır |
 | Eksik adres, bilinmeyen ad, boş kutu | Kutunun altında ne yazılacağı söylenir |
 
 - Boşluk, büyük harf ve gezgin bağlantısı içindeki değer okunur. Adda Türkçe klavyenin "ı" ve "İ" harfleri "i" sayılır.
 - Bina listesi gelmeden arama yapılırsa en çok 4 saniye beklenir ("Aranıyor…"), sonra adres Terminal'de açılır. Kutuya yazmak, Escape ya da başka bir seçim bekleyen aramayı iptal eder.
-- Aranan metin şehrin sunucu yollarına gönderilmez, hiçbir yere yazılmaz.
+- Şehirde yeri olmayan bir adres sunucuya sorulur (`GET /arc/city/building?address=0x…`): adı ve son 24 saatteki işlem sayısı döner. İstek kimlik taşımaz ve ücretli okuma yapmaz; adres yalnız olağan sunucu istek kaydında geçer. Aranan ad ya da başka bir metin gönderilmez.
 - "Canlı, yaklaşık 20 saniye geriden" yazısı son işlemin altındadır. Veri eskiyse ya da kayıt oynuyorsa, kart ve "Dünden beri" açıkken de yazar.
 - 1000 pikselin altında kutu ikinci satırdır (yan çevrilmiş telefonda şerit tek satırdır), 1280 pikselin altında menü bağlantıları gizlenir.
 
 Testler: `server/citySearch.test.ts`, `e2e/city-search.spec.ts`.
+
+## Aranan adresin binası
+
+21 bina arasında olmayan bir adres, arayan kişi için sahil yolundaki sabit bir yerde bina olur. Binayı yalnız arayan ya da takip eden görür; başkasının şehri değişmez.
+
+- **Kimin binası:** aranan adres, yoksa en son takip edilen ve şehirde yeri olmayan adres. Aynı anda bir tanedir. Adres 21 binadan biriyse ya da okurun kendi eviyse ikinci bina çıkmaz.
+- **Kart:** kısa adres (ad yalnız `server/cityNames.ts` listesinden gelir), son 24 saatin işlemi ve bilinen doğruluk düzeyi. 21 bina dünün tamamını sayar, bu yüzden misafirin sayısı "Binalar" listesinde onların yanına yazılmaz.
+- **Bağlantı:** bina `/city?building=0x…` adresindedir. Yenileme, geri düğmesi ve paylaşılan bağlantı aynı binayı açar. "Şehre dön" aranan binayı kaldırır, takip edileni bırakır.
+- **Gece liste değişince:** adres 21 bina arasına girerse misafir gider, açık kart adresin yeni yerine geçer.
+- **Kesinti:** kayıt oynarken sayı yazmaz. Sunucu yanıt vermezse kart bunu söyler ve Terminal bağlantısını verir; sayfaya dönünce yeniden sorulur. 3B açılmayan cihazda kart aynı çalışır.
+- **Şehir yeniden kurulmaz:** misafirin duvarları ayrıdır. Misafir yokken şehrin her duvarı ve ağacı eskisiyle aynıdır; `e2e/city-guest.spec.ts` bunu bir sayıyla denetler.
+- **Resim:** misafir hiçbir paylaşım kartında görünmez, kartında paylaşım düğmesi yoktur.
+
+Testler: `server/cityGuest.test.ts`, `server/cityRoutes.test.ts`, `e2e/city-guest.spec.ts`.
 
 ## Denenmedi
 

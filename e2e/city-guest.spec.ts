@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {GUEST,type CityGuest} from '../src/city/contract';
-import {openCity,RECORDED,T,type Hook} from './support/city';
+import {Refusal} from './support/api';
+import {live,openCity,RECORDED,T,type Hook} from './support/city';
 
 test.setTimeout(120_000);
 const X='0x'+'a207'.repeat(10),Y='0x'+'b318'.repeat(10);
@@ -59,4 +60,84 @@ test('no picture for a share card shows the guest',async({page})=>{
     const {city}=(window as unknown as Hook).__city,shot=(slot:number)=>city!.photo(slot,600,315)!.getContext('2d')!.getImageData(0,0,600,315).data;
     if(city!.photo(guest,600,315))return ['the guest has a picture'];const withGuest=slots.map(shot);if(!city!.inspect().guest)return ['the guest did not come back'];city!.guest(null);return slots.map((slot,n)=>{const plain=shot(slot);return withGuest[n].reduce((sum,value,k)=>sum+Number(Math.abs(value-plain[k])>2),0);});
   },{slots:[0,2,3,10,12],guest:GUEST});expect(differ.filter(n=>typeof n!=='number'||n>60)).toEqual([]);
+});
+
+/* From the search to the building. */
+const SHORT='0xa207…a207',ASK='/arc/city/building',PLACE=`/city?building=${X}`,box=(page:Page)=>page.getByRole('searchbox'),search=async(page:Page,text:string)=>{await box(page).fill(text);await box(page).press('Enter');};
+const say=(page:Page)=>page.locator('#say'),rows=(page:Page)=>page.locator('#rows>*'),where=(page:Page)=>{const {pathname,search}=new URL(page.url());return pathname+search;};
+/** Tells about every address that is asked for. */
+const told=(more:Partial<CityGuest>={})=>({[ASK]:(call:{path:string})=>({...GUEST_X,address:new URLSearchParams(call.path.split('?')[1]).get('address')!,...more})});
+const comeBack=(page:Page)=>page.evaluate(()=>{for(const hidden of [true,false]){Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});document.dispatchEvent(new Event('visibilitychange'));}});
+
+for(const language of ['tr','en'] as const)test(`a searched address gets its building and its card (${language})`,async({page})=>{
+  const errors=await openCity(page,live(),{language,more:told()});await page.evaluate(()=>{(window as unknown as {first:unknown}).first=(window as unknown as Hook).__city.city;});expect(await guestAt(page)).toBeNull();
+  await search(page,` ${X.toUpperCase().replace('0X','0x')} `);await expect(say(page)).toHaveText(SHORT);
+  await expect(rows(page)).toHaveText(language==='tr'?['Son 24 saatte 2 işlem','Bu binanın sahibi bilinmiyor.','Bu bina, aradığın için burada. Takip edersen her gelişinde burada durur.']:['2 transactions in the last 24 hours','The owner of this building is unknown.','This building is here because you searched for it. Follow it and it stays here every time you come back.']);
+  await expect(page.locator('#caption')).toBeFocused();expect(where(page)).toBe(PLACE);expect(await guestAt(page)).not.toBeNull();await expect(page.locator('#acts a')).toHaveAttribute('href',`/arc/addresses/${X}`);
+  // A picture for others never shows what stands here for one reader, and the list of the day stays as it is.
+  await expect(page.getByRole('button',{name:language==='tr'?'Paylaşım kartı':'Share card'})).toHaveCount(0);await page.locator('#all').click();await expect(page.locator('#buildings>ol li')).toHaveCount(21);await expect(page.locator('#mine')).toBeHidden();
+  expect(await page.evaluate(()=>(window as unknown as {first:unknown}).first===(window as unknown as Hook).__city.city)).toBe(true);expect(errors).toEqual([]);
+});
+
+test('reload, a shared link and the back button keep the building',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,more:told()});await search(page,X);await expect(say(page)).toHaveText(SHORT);await search(page,Y);await expect(say(page)).toHaveText('0xb318…b318');
+  await page.goBack();await expect(say(page)).toHaveText(SHORT);expect(where(page)).toBe(PLACE);await page.reload();await expect(say(page)).toHaveText(SHORT);
+  await page.goBack();await expect(page.locator('html')).not.toHaveClass(/held/);expect(where(page)).toBe('/city');await page.goForward();await expect(say(page)).toHaveText(SHORT);
+});
+test('a link to a building opens in the moving city and keeps its language',async({page})=>{
+  await openCity(page,live(),{path:`/city?lang=tr&building=${X}`,more:told()});await expect(say(page)).toHaveText(SHORT);await expect(rows(page).first()).toHaveText('Son 24 saatte 2 işlem');await expect.poll(()=>guestAt(page)).not.toBeNull();
+  await page.getByRole('button',{name:'Şehre dön'}).click();expect(where(page)).toBe('/city?lang=tr');
+});
+test('a link to one of the 21 buildings opens that one',async({page})=>{
+  const usdc=RECORDED.buildings.find(building=>building.name==='USDC')!;await openCity(page,live(),{path:`/city?building=${usdc.address}`,flat:true});await expect(say(page)).toHaveText('USDC');
+});
+
+test('back to the city takes the searched building away',async({page})=>{
+  await openCity(page,live(),{more:told()});await search(page,X);await expect(say(page)).toHaveText(SHORT);await page.getByRole('button',{name:'Back to the city'}).click();
+  await expect(page.locator('html')).not.toHaveClass(/held/);await expect.poll(()=>guestAt(page)).toBeNull();expect(where(page)).toBe('/city');await expect(box(page)).toHaveValue('');
+});
+test('a followed building stands there at every visit, and comes back after a search',async({page})=>{
+  await openCity(page,live(),{language:'tr',followed:()=>({addresses:[RECORDED.buildings[4].address,X,Y]}),more:told()});await expect.poll(()=>guestAt(page)).not.toBeNull();await expect(page.locator('html')).not.toHaveClass(/held/);
+  await page.locator('#all').click();const mine=page.locator('#mine');await expect(mine.locator('li')).toHaveCount(2);await expect(mine.locator('a')).toHaveText('Takip ettiğin 1 adresin şehirde binası yok. Terminal’de gör');await expect(page.locator('#buildings>ol li')).toHaveCount(20);
+  await mine.getByRole('button',{name:SHORT}).click();await expect(rows(page)).toHaveText(['Takip ediyorsun','Son 24 saatte 2 işlem','Bu binanın sahibi bilinmiyor.']);expect(where(page)).toBe('/city');
+  const other='0x'+'c429'.repeat(10);await search(page,other);await expect(say(page)).toHaveText('0xc429…c429');await page.getByRole('button',{name:'Şehre dön'}).click();
+  await page.locator('#all').click();await expect(mine.getByRole('button',{name:SHORT})).toBeVisible();expect((await seen(page)).flags.map(flag=>flag.slot)).toContain(GUEST);
+});
+test('the own address gets no second building when the house comes later than the link',async({page})=>{
+  let ready=()=>{};const held=new Promise<void>(done=>{ready=done;});await openCity(page,live(),{language:'tr',path:PLACE,early:true,flat:true,more:told(),house:async()=>{await held;return {address:X,count:1,counted:{from:T-86400,to:T},events:[]};}});
+  await expect(say(page)).toHaveText(SHORT,{timeout:7000});ready();await expect(say(page)).toHaveText('Evin');
+});
+
+test('a quick second search wins over a slow first one',async({page})=>{
+  let ready=()=>{};const held=new Promise<void>(done=>{ready=done;}),answer=told()[ASK];await openCity(page,live(),{flat:true,more:{[ASK]:async(call:{path:string})=>{if(call.path.includes(X))await held;return answer(call);}}});
+  await search(page,X);await expect(page.getByRole('alert')).toHaveText('Searching…');await search(page,Y);await expect(say(page)).toHaveText('0xb318…b318');ready();await page.waitForTimeout(700);await expect(say(page)).toHaveText('0xb318…b318');expect(where(page)).toBe(`/city?building=${Y}`);
+});
+for(const [language,text] of [['tr','Bu adresin bilgisi şu an alınamadı.'],['en','The details of this address could not be read right now.']] as const)test(`an answer that fails says so and leads to the Terminal (${language})`,async({page})=>{
+  let broken=true;await openCity(page,live(),{language,flat:true,more:{[ASK]:()=>broken?new Refusal(503,'closed'):GUEST_X}});await search(page,X);await expect(say(page)).toHaveText(SHORT);await expect(rows(page)).toHaveText([text]);await expect(page.locator('#acts a')).toHaveAttribute('href',`/arc/addresses/${X}`);
+  // It is asked again when the reader comes back.
+  broken=false;await comeBack(page);await expect(rows(page).first()).toHaveText(language==='tr'?'Son 24 saatte 2 işlem':'2 transactions in the last 24 hours');
+});
+test('an address without transactions stands with zero',async({page})=>{
+  await openCity(page,live(),{language:'tr',more:told({count:0})});await search(page,X);await expect(rows(page).first()).toHaveText('Son 24 saatte 0 işlem');expect(await guestAt(page)).not.toBeNull();
+});
+test('without a record the building stands without a number',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,more:told({count:null,counted:null})});await search(page,X);await expect(rows(page).first()).toHaveText('Bu binanın sahibi bilinmiyor.');await expect(page.locator('#rows')).not.toContainText('işlem');
+});
+test('while the recording plays the guest tells no number',async({page})=>{
+  await openCity(page,()=>new Refusal(503,'closed'),{language:'tr',flat:true,more:told()});await search(page,X);await expect(say(page)).toHaveText(SHORT);await expect(rows(page).first()).toHaveText('Bu binanın sahibi bilinmiyor.');await expect(page.locator('#rows')).not.toContainText('24 saatte');
+});
+
+test('a guest that enters the list of the day is shown once',async({page})=>{
+  const now=live();let fresh=false;await openCity(page,()=>{const answer=now();return fresh?{...answer,buildings:answer.buildings.map(building=>building.slot===12?{...building,address:X,name:'Orden',level:'verified',source:null}:building)}:answer;},{more:told()});
+  await search(page,X);await expect(say(page)).toHaveText(SHORT);fresh=true;await expect(say(page)).toHaveText('Orden',{timeout:25_000});await expect(page.locator('html')).toHaveClass(/held/);
+  await expect(page.locator('html')).toHaveClass(/moving/,{timeout:60_000});await expect.poll(()=>guestAt(page)).toBeNull();expect(where(page)).toBe(PLACE);await page.locator('#all').click();await expect(page.locator('#buildings>ol li')).toHaveCount(21);
+});
+test('a new list keeps the guest and its open card',async({page})=>{
+  const now=live();let fresh=false;await openCity(page,()=>{const answer=now();return fresh?{...answer,buildings:answer.buildings.map(building=>building.slot===20?{...building,address:Y,name:null}:building)}:answer;},{more:told()});
+  await search(page,X);await expect(say(page)).toHaveText(SHORT);const first=await page.evaluateHandle(()=>(window as unknown as Hook).__city.city);fresh=true;await page.waitForFunction(old=>{const {city}=(window as unknown as Hook).__city;return !!city&&city!==old&&document.documentElement.classList.contains('moving');},first,{timeout:60_000});
+  await expect(say(page)).toHaveText(SHORT);expect(await guestAt(page)).not.toBeNull();
+});
+test('a search from the welcome page goes to the new building',async({page})=>{
+  await openCity(page,live(),{flat:true,path:'/welcome.html',more:told()});await search(page,X);await expect(page.locator('#hero')).toBeHidden();await expect(say(page)).toHaveText(SHORT);expect(where(page)).toBe(PLACE);
+  await page.goBack();await page.goBack();await expect(page.locator('#hero')).toBeVisible();await expect(box(page)).toHaveValue('');
 });

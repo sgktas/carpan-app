@@ -43,7 +43,7 @@ test('a new list of buildings closes the card and empties the box',async({page})
   await search(page,'uniswap');await expect(page.locator('#say')).toHaveText('Uniswap');await expect(box(page)).toHaveValue('uniswap');fresh=true;await expect(page.locator('html')).not.toHaveClass(/held/,{timeout:25_000});await expect(box(page)).toHaveValue('');
 });
 
-for(const [what,text,path] of [['an address without a building',AWAY,`/arc/addresses/${AWAY}`],['a transaction',`https://explorer.arc.io/tx/${TX}`,`/arc/tx/${TX}`],['a block','1234567','/arc/blocks/1234567']] as const)test(`${what} opens in the Terminal, in the same tab`,async({page,context})=>{
+for(const [what,text,path] of [['a transaction',`https://explorer.arc.io/tx/${TX}`,`/arc/tx/${TX}`],['a block','1234567','/arc/blocks/1234567']] as const)test(`${what} opens in the Terminal, in the same tab`,async({page,context})=>{
   await openCity(page,live(),{flat:true});await search(page,text);await page.waitForURL(url=>url.pathname===path);expect(context.pages()).toHaveLength(1);
 });
 
