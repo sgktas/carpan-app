@@ -34,6 +34,14 @@ test('the own address leads to the own house',async({page})=>{
   await openCity(page,live(),{language:'tr',flat:true,house:()=>({address:MINE,count:1,counted:{from:1,to:2},events:[]})});await search(page,MINE);await expect(page.locator('#say')).toHaveText('Evin');
   await page.getByRole('button',{name:'Binalar'}).click();await expect(page.locator('#own button')).toBeVisible();expect(HOUSE).toBe(40);
 });
+test('the own house is found although somebody else looked last on this device',async({page})=>{
+  await page.addInitScript(at=>localStorage.setItem('carpan-city-look',`${at}.ffff`),RECORDED.events[0].at);let calls=0;const mine={address:MINE,count:1,counted:{from:1,to:2},events:[]};
+  await openCity(page,live(),{language:'tr',flat:true,early:true,house:async()=>{if(++calls>1)await new Promise(done=>setTimeout(done,1500));return mine;}});await search(page,MINE);await expect(page.locator('#say')).toHaveText('Evin');expect(calls).toBeGreaterThan(1);
+});
+test('a new list of buildings closes the card and empties the box',async({page})=>{
+  const now=live();let fresh=false;await openCity(page,()=>{const answer=now();return fresh?{...answer,buildings:answer.buildings.map((building,k)=>k===20?{...building,address:AWAY,name:null}:building)}:answer;},{flat:true});
+  await search(page,'uniswap');await expect(page.locator('#say')).toHaveText('Uniswap');await expect(box(page)).toHaveValue('uniswap');fresh=true;await expect(page.locator('html')).not.toHaveClass(/held/,{timeout:25_000});await expect(box(page)).toHaveValue('');
+});
 
 for(const [what,text,path] of [['an address without a building',AWAY,`/arc/addresses/${AWAY}`],['a transaction',`https://explorer.arc.io/tx/${TX}`,`/arc/tx/${TX}`],['a block','1234567','/arc/blocks/1234567']] as const)test(`${what} opens in the Terminal, in the same tab`,async({page,context})=>{
   await openCity(page,live(),{flat:true});await search(page,text);await page.waitForURL(url=>url.pathname===path);expect(context.pages()).toHaveLength(1);
@@ -108,11 +116,11 @@ test('a search from the welcome page goes into the city',async({page})=>{
   await page.goBack();await expect(page.locator('#hero #find')).toBeVisible();await expect(box(page)).toHaveValue('');
 });
 
-for(const [width,height] of [[320,568],[360,560],[393,660],[667,375],[768,1024],[1000,700],[1100,700],[1280,720],[1440,860]] as const)test(`the bar never covers anything at ${width} by ${height}`,async({page})=>{
+for(const [width,height,member] of [[320,568],[360,560],[393,660],[667,375],[740,360],[852,340],[768,1024],[1000,700],[1100,700],[1280,720],[1440,860],[320,568,true],[667,375,true],[852,340,true],[1000,700,true],[1280,720,true]] as const)test(`the bar never covers anything at ${width} by ${height}${member?' for a member':''}`,async({page})=>{
   await page.setViewportSize({width,height});
   for(const language of ['tr','en'] as const){
     // The balloon and the list have tests of their own.
-    if(language==='tr')await openCity(page,live());else await page.getByRole('button',{name:'EN',exact:true}).click();await expect(page.locator('#pace')).not.toBeEmpty();
+    if(language==='tr')await openCity(page,live(),{language,more:member?{'/auth/status':MEMBER}:{}});else await page.getByRole('button',{name:'EN',exact:true}).click();await expect(page.locator('#pace')).not.toBeEmpty();await expect(page.locator('#enter')).toHaveText(member?words(language).account:words(language).signIn);
     const measure=()=>page.evaluate(()=>{const bad:string[]=[],boxes=['#site','#find',...(innerHeight>500?['.dial']:[]),'#all','.tools','#caption','aside'].map(name=>{const {left,top,right,bottom,width}=document.querySelector(name)!.getBoundingClientRect();return {name,left,top,right,bottom,width};});
       for(const item of boxes)if(!item.width)bad.push(`${item.name} is missing`);else if(item.left<0||item.top<0||item.right>innerWidth+.5||item.bottom>innerHeight+.5)bad.push(`${item.name} leaves the screen`);
       boxes.forEach((a,k)=>{for(const b of boxes.slice(k+1))if(a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5)bad.push(`${a.name} and ${b.name}`);});
