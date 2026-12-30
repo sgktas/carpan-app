@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
 import recording from '../src/city/assets/recording.json';
-import type {CityEvent} from '../src/city/contract';
-import {HOUSE,HOUSES,cellOf,createTraffic,heightOf,towerOf,warp,type Vehicle} from '../src/city/scene/plan';
+import {GUEST,type CityEvent} from '../src/city/contract';
+import {HOUSE,HOUSES,TOWERS,cellOf,createTraffic,heightOf,towerOf,warp,type Vehicle} from '../src/city/scene/plan';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:0,say:'moved',coin:'USDC',units:1_000_000,to:`0x${'b'.repeat(40)}`};
 const event=(n:number,part:Partial<CityEvent>={}):CityEvent=>({...BASE,hash:`0x${n.toString(16).padStart(64,'0')}`,...part});
@@ -73,4 +73,13 @@ test('what the reader sends starts at the house and drives to its building or ou
   expect(alone({say:'failed',units:0,coin:null},null,3,HOUSE).states).toEqual(['moving','stopped','leaving']);
   // Over the bridge there is one road, whoever sends.
   expect(Math.max(...alone({say:'out',units:50_000_000_000},1,1,HOUSE).seen.map(car=>car.y))).toBeGreaterThan(5);
+});
+
+/* The building of a searched or followed address. */
+test('the guest stands where an ordinary block would, away from every other place',()=>{
+  expect(HOUSES).toContain(cellOf(GUEST));expect(TOWERS).toHaveLength(18);
+  for(const slot of [...Array(21).keys(),HOUSE])expect(cellOf(slot)).not.toBe(cellOf(GUEST));
+});
+test('a payment to the guest parks there',()=>{
+  for(let n=1;n<12;n++){const {seen,states}=alone({say:'sent',units:n*30_000_000},GUEST,n);expect(states).toEqual(['moving','parked','leaving']);expect(far(seen.at(-1)!,GUEST)).toBeLessThan(14);expect(far(seen[0],GUEST)).toBeGreaterThan(30);}
 });

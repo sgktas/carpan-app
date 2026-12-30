@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityOwn} from '../src/city/contract';
+import {GUEST,HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityOwn} from '../src/city/contract';
 import {markOwn} from '../src/city/traffic';
 import {awayLine,awayWords,cardOf,changeRows,grownLine,houseLine,nameOf,ownLabel,period,place,sentence,signOf,words} from '../src/city/words';
 import {FIXED} from './cityNames';
@@ -75,6 +75,10 @@ test('a followed building says so on its roof, before everything else, and never
   expect([signOf(plain,'tr',null,true),signOf(plain,'en',null,true),signOf(plain,'tr',null,false)]).toEqual([{name:'0x03a1…7b75',note:'Takip ediyorsun'},{name:'0x03a1…7b75',note:'You follow this building'},null]);
   expect(signOf(plain,'tr',changed,true)!.note).toBe('Takip ediyorsun, +%100');expect(signOf(contract,'tr',null,true)!.note).toBe('Takip ediyorsun. Kontratın adı. Projesi doğrulanmadı.');
   const card=JSON.stringify([cardOf(plain,{from:day-86400,to:day},'tr'),cardOf(contract,{from:day-86400,to:day},'en')]);for(const language of ['tr','en'] as const)expect(card).not.toContain(words(language).mine);
+});
+test('the building of a searched address always says who it is',()=>{
+  const guest:CityBuilding={slot:GUEST,address:'0x03a13352ef67977d1601ec1276e9bc27c0ee7b75',name:null,level:'address',source:null,count:null};
+  expect([signOf(guest,'tr'),signOf(guest,'en',null,true),signOf({...guest,name:'Uniswap',level:'verified'},'tr')]).toEqual([{name:'0x03a1…7b75',note:null},{name:'0x03a1…7b75',note:'You follow this building'},{name:'Uniswap',note:null}]);
 });
 test('followed addresses without a building are counted, one or many',()=>{
   expect([awayLine(0,'tr'),awayLine(1,'tr'),awayLine(2,'tr')]).toEqual([null,'Takip ettiğin 1 adresin şehirde binası yok. Terminal’de gör','Takip ettiğin 2 adresin şehirde binası yok. Terminal’de gör']);

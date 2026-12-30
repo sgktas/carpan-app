@@ -1,20 +1,17 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {HOUSE as OWN,type CityBuilding,type Counted} from '../contract';
+import {GUEST,HOUSE as OWN,type CityBuilding,type CityGuest,type Counted} from '../contract';
 import {splice,type Kit} from './assets';
+import {createGuest,type Guest} from './guest';
 import {createHouse,housePlace,type House} from './house';
 import {C,NOISE,facadeMaterial,type Stage} from './look';
 import {HOUSES,PARKS,TAU,TOWERS,UEND,UL,UW,V,VEND,VL,VW,cell,cellOf,clamp,fbm,front,hash,heading,heightOf,hill,lerp,n2,outRoad,pick,rng,shore,towerOf,warp,type Cell,type Random} from './plan';
+import {LED,at,builder,parapet,rect,round,stepTower,type P2,type Ring,type Style,type Tower} from './shapes';
 
-type P2=[number,number];
-type Ring=P2[];
-type Height=number|((q:P2)=>number);
-type Style={style?:number;c?:string;seed?:number;id?:number;smooth?:boolean;cap?:boolean;roof?:string;base?:number};
 /** A tree: place, size and, on a hill, the height of the ground. */
 type Tree=[number,number,number,number?];
 type InstanceOptions={cast?:boolean};
 export type Place={slot:number;x:number;z:number;h:number};
-const ROOF=10,PLAIN=9,LED=11;
 export const FONT="'Geist Variable','Segoe UI',sans-serif";
 
 /** Draws one shape many times. */
@@ -24,33 +21,12 @@ export function instances<T>({scene}:{scene:THREE.Object3D},g:THREE.BufferGeomet
 }
 export const loose=(...list:THREE.BufferGeometry[])=>mergeGeometries(list.map(g=>g.index?g.toNonIndexed():g));
 
-/** Collects walls and roofs into one mesh. */
-function builder(R:Random){
-  const G={p:[] as number[],n:[] as number[],f:[] as number[],i:[] as number[],c:[] as number[]},colours:Record<string,THREE.Color>={},col=(c:string)=>colours[c]??=C(c);let muted=false;
-  const vert=(p:number[],n:number[],f:number[],i:number[],c:THREE.Color)=>{if(muted)return;G.p.push(p[0],p[1],p[2]);G.n.push(n[0],n[1],n[2]);G.f.push(f[0],f[1]);G.i.push(...i);G.c.push(c.r,c.g,c.b);};
-  /** Walls between outlines plus an optional roof. An outline is a list of [x,z], clockwise seen from below. */
-  function loft(rings:Ring[],ys:Height[],{style=PLAIN,c='#cccccc',seed=R(),id=-1,smooth=false,cap=true,roof='#6f6c69',base=0}:Style={}){
-    const k=col(c),n=rings[0].length,mid=rings.map(r=>r.reduce<P2>((s,p)=>[s[0]+p[0]/n,s[1]+p[1]/n],[0,0])),height=(r:number,q:P2)=>{const y=ys[r];return typeof y==='function'?y(q):y;};
-    for(let l=0;l<rings.length-1;l++){let run=0;const A=rings[l],B=rings[l+1],per=smooth?A.reduce((s,p,e)=>s+Math.hypot(A[(e+1)%n][0]-p[0],A[(e+1)%n][1]-p[1]),0):0;
-      for(let e=0;e<n;e++){const e2=(e+1)%n,a=A[e],b=A[e2],a2=B[e],b2=B[e2],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<1e-4)continue;
-        const flat=[dz/len,0,-dx/len],normal=(q:P2)=>{if(!smooth)return flat;const x=q[0]-mid[l][0],z=q[1]-mid[l][1],h=Math.hypot(x,z)||1;return [x/h,0,z/h];},s0=smooth?run:0,info=[seed,style,id,smooth?per:len];run+=len;
-        const P=([[a,l,s0],[b,l,s0+len],[b2,l+1,s0+len],[a2,l+1,s0]] as [P2,number,number][]).map(([q,r,s])=>[[q[0],height(r,q),q[1]],normal(q),[s,height(r,q)-base]]);
-        for(const w of [0,2,1,0,3,2])vert(P[w][0],P[w][1],P[w][2],info,k);}}
-    if(cap){const T=rings[rings.length-1],last=ys.length-1,m=mid[mid.length-1],rc=col(roof),slope=typeof ys[last]==='function';for(let e=0;e<n;e++)for(const q of [m,T[(e+1)%n],T[e]])vert([q[0],height(last,q),q[1]],[0,1,0],[0,0],[seed,slope?PLAIN:ROOF,id,1],rc);}
-  }
-  function geometry(){const g=new THREE.BufferGeometry();for(const [name,list,size] of [['position',G.p,3],['normal',G.n,3],['aF',G.f,2],['aInfo',G.i,4],['color',G.c,3]] as const)g.setAttribute(name,new THREE.Float32BufferAttribute(list,size));return g;}
-  return {loft,geometry,/** Runs a drawing without keeping it, so the random numbers after it stay the same. */quietly(on:boolean){muted=on;}};
-}
-const at=(cx:number,cz:number,ry:number,pts:Ring,s=1,tw=0):Ring=>{const c=Math.cos(ry+tw),d=Math.sin(ry+tw);return pts.map(([x,z])=>[cx+(x*c+z*d)*s,cz+(-x*d+z*c)*s]);};
-const rect=(w:number,d:number,ch=0):Ring=>ch?[[-w/2+ch,-d/2],[w/2-ch,-d/2],[w/2,-d/2+ch],[w/2,d/2-ch],[w/2-ch,d/2],[-w/2+ch,d/2],[-w/2,d/2-ch],[-w/2,-d/2+ch]]:[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
-const round=(w:number,d:number,n=32,p=2):Ring=>Array.from({length:n},(_,k)=>{const a=k/n*TAU-Math.PI,c=Math.cos(a),s=Math.sin(a);return [Math.sign(c)*Math.pow(Math.abs(c),2/p)*w/2,Math.sign(s)*Math.pow(Math.abs(s),2/p)*d/2];});
 const quad=(u0:number,u1:number,v0:number,v1:number):Ring=>[warp(u0,v0),warp(u1,v0),warp(u1,v1),warp(u0,v1)];
 
 const GLASS=['#7f9db8','#8fa7ad','#a9937a','#6f8797','#93a9bf','#b3a48f'],STONE=['#cfc6b6','#b9ad9c','#d8d3ca','#a88d78','#c2b8ae','#9d7a66'],HOUSE=['#d9cfc0','#c9b9a6','#e2ded6','#b98d74','#cdbfb1'],TILE=['#8a4a38','#7a4334','#5d5f66','#94553d'];
 type Shape='twist'|'step'|'twin'|'taper'|'wedge'|'bullet'|'lens'|'block';
 /** The shape belongs to the tower place, so an address that keeps its slot keeps its building. */
 const SHAPES:Shape[]=['twist','step','twin','taper','bullet','wedge','lens','step','twin','block','lens','taper','wedge','bullet','block','step','lens','block'];
-type Tower={x:number;z:number;ry:number;id:number;c:string};
 
 export type City=ReturnType<typeof createBuildings>;
 export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;marked:readonly number[];followed:ReadonlySet<string>;calm:boolean}){
@@ -58,17 +34,16 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   const beacons:THREE.Vector3[]=[],trees:Tree[]=[],places:Place[]=[],props:THREE.Object3D[]=[];
   const box=(x:number,z:number,ry:number,w:number,d:number,y0:number,y1:number,o:Style={})=>loft([at(x,z,ry,rect(w,d)),at(x,z,ry,rect(w,d))],[y0,y1],o);
   function roofKit(x:number,z:number,ry:number,w:number,d:number,y:number,r:Random){box(x,z,ry,w,d,y,y+.02,{cap:false});const n=1+Math.floor(r()*3);for(let k=0;k<n;k++){const a=(r()-.5)*w*.5,b=(r()-.5)*d*.5,c=Math.cos(ry),s=Math.sin(ry);box(x+a*c+b*s,z-a*s+b*c,ry,.6+r()*w*.22,.6+r()*d*.22,y,y+.35+r()*.6,{c:pick(['#8b8f94','#a7a49e','#74787d'],r),roof:'#7d7f82'});}}
-  const parapet=(ring:Ring,y:number,c:string,id=-1,led=false)=>{const n=ring.length,m=ring.reduce((s,p)=>[s[0]+p[0]/n,s[1]+p[1]/n],[0,0]),sc=(k:number):Ring=>ring.map(p=>[m[0]+(p[0]-m[0])*k,m[1]+(p[1]-m[1])*k]);loft([sc(1.012),sc(1.012)],[y-.12,y+.26],{c,id,cap:false,style:led?LED:PLAIN});loft([sc(.965),sc(.965)].map(r=>r.slice().reverse()),[y-.12,y+.26],{c,cap:false});};
   const mast=(x:number,y:number,z:number)=>{beacons.push(V(x,y,z));};
   const shapes:Record<Shape,(b:Tower,h:number)=>number>={
     twist(b,h){const n=lite?26:46,S=round(7,7,30,3.4),rs:Ring[]=[],ys:number[]=[];for(let k=0;k<=n;k++){const t=k/n;rs.push(at(b.x,b.z,b.ry,S,1-.42*t*t,t*1.75));ys.push(h*t);}loft(rs,ys,{style:0,c:'#8fb0c9',id:b.id,smooth:true});loft([rs[n],at(b.x,b.z,b.ry,S,.42,1.75)],[h,h+2.2],{style:LED,id:b.id,smooth:true});return h+2.2;},
-    step(b,h){let y=0;for(const [f,s] of [[.46,1],[.27,.78],[.17,.56],[.1,.36]]){const r=at(b.x,b.z,b.ry,rect(7.4*s,7*s,.7*s));loft([r,r],[y,y+h*f],{style:3,c:b.c,id:b.id});parapet(r,y+h*f,'#d9d2c4',b.id,s<.5);y+=h*f;}loft([at(b.x,b.z,b.ry,round(.5,.5,8)),at(b.x,b.z,b.ry,round(.08,.08,8))],[y,y+6],{c:'#c9ccd0'});mast(b.x,y+6,b.z);return y+1;},
-    twin(b,h){const c=Math.cos(b.ry),s=Math.sin(b.ry);for(const q of [-1,1]){const x=b.x+q*2.45*c,z=b.z-q*2.45*s,r=at(x,z,b.ry,round(3.7,5.6,26,5)),k=q<0?h:h*.9;loft([r,r],[0,k],{style:0,c:b.c,id:b.id,smooth:true});parapet(r,k,'#dfe6ec',b.id,true);roofKit(x,z,b.ry,2.6,3.6,k,r1);}box(b.x,b.z,b.ry,2.6,1.7,h*.56,h*.56+1.8,{style:0,c:b.c,id:b.id});return h;},
+    step(b,h){const {top,tip}=stepTower(loft,b,h);mast(b.x,tip,b.z);return top;},
+    twin(b,h){const c=Math.cos(b.ry),s=Math.sin(b.ry);for(const q of [-1,1]){const x=b.x+q*2.45*c,z=b.z-q*2.45*s,r=at(x,z,b.ry,round(3.7,5.6,26,5)),k=q<0?h:h*.9;loft([r,r],[0,k],{style:0,c:b.c,id:b.id,smooth:true});parapet(loft,r,k,'#dfe6ec',b.id,true);roofKit(x,z,b.ry,2.6,3.6,k,r1);}box(b.x,b.z,b.ry,2.6,1.7,h*.56,h*.56+1.8,{style:0,c:b.c,id:b.id});return h;},
     taper(b,h){const S=rect(7,7,1.1);loft([at(b.x,b.z,b.ry,S),at(b.x,b.z,b.ry,S,.2)],[0,h*1.12],{style:0,c:b.c,id:b.id});loft([at(b.x,b.z,b.ry,S,.2),at(b.x,b.z,b.ry,S,.03)],[h*1.12,h*1.12+3],{style:LED,id:b.id});mast(b.x,h*1.12+3.1,b.z);return h*1.12+2;},
     wedge(b,h){const r=at(b.x,b.z,b.ry,rect(6.6,6.6)),c=Math.cos(b.ry),s=Math.sin(b.ry),top=(q:P2)=>h+((q[0]-b.x)*c-(q[1]-b.z)*s)*.95;loft([r,r],[0,top],{style:1,c:b.c,id:b.id,roof:'#9fb4c6'});return h+3.2;},
     bullet(b,h){const n=24,S=round(6.2,6.2,36),rs:Ring[]=[],ys:number[]=[];for(let k=0;k<=n;k++){const t=k/n;rs.push(at(b.x,b.z,b.ry,S,Math.max(.04,(.86+.42*t)*Math.sqrt(Math.max(0,1-Math.pow(t,3.6)))),0));ys.push(h*t);}loft(rs,ys,{style:0,c:b.c,id:b.id,smooth:true});return h;},
-    lens(b,h){const S:Ring=[...Array(14)].map((_,k):P2=>{const t=k/13*2-1;return [t*4,-1.9*(1-t*t)-.35];}).concat([...Array(14)].map((_,k):P2=>{const t=1-k/13*2;return [t*4,1.9*(1-t*t)+.35];})),r=at(b.x,b.z,b.ry+.5,S);loft([r,r],[0,h],{style:0,c:b.c,id:b.id});parapet(r,h,'#e4e9ee',b.id,true);return h;},
-    block(b,h){const r=at(b.x,b.z,b.ry,rect(6.4,7));loft([r,r],[0,h],{style:2,c:b.c,id:b.id});parapet(r,h,'#d5cbbb');box(b.x,b.z,b.ry,3.6,4,h,h+2.6,{style:2,c:b.c,id:b.id});roofKit(b.x,b.z,b.ry,3,3,h+2.6,r1);return h+2.6;},
+    lens(b,h){const S:Ring=[...Array(14)].map((_,k):P2=>{const t=k/13*2-1;return [t*4,-1.9*(1-t*t)-.35];}).concat([...Array(14)].map((_,k):P2=>{const t=1-k/13*2;return [t*4,1.9*(1-t*t)+.35];})),r=at(b.x,b.z,b.ry+.5,S);loft([r,r],[0,h],{style:0,c:b.c,id:b.id});parapet(loft,r,h,'#e4e9ee',b.id,true);return h;},
+    block(b,h){const r=at(b.x,b.z,b.ry,rect(6.4,7));loft([r,r],[0,h],{style:2,c:b.c,id:b.id});parapet(loft,r,h,'#d5cbbb');box(b.x,b.z,b.ry,3.6,4,h,h+2.6,{style:2,c:b.c,id:b.id});roofKit(b.x,b.z,b.ry,3,3,h+2.6,r1);return h+2.6;},
   };
 
   /* Towers. A place without a building stays an empty lot. */
@@ -76,7 +51,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   SHAPES.forEach((shape,k)=>{
     const c=TOWERS[k],b=slotAt.get(k),[x,z]=warp(c.u,c.v),ry=heading(c.u,c.v),id=b?.slot??-1,trees0=trees.length,beacons0=beacons.length;B.quietly(!b);
     const colour=pick(shape==='step'||shape==='block'||shape==='wedge'?STONE:GLASS,r1),h=shapes[shape]({x,z,ry,id,c:colour},heightOf(b?.count??null,options.counted)*(.94+r1()*.12));
-    const p=quad(c.u0+.3,c.u1-.3,c.v0+.3,c.v1-.3);if(k%3){loft([p,p],[0,2.7],{style:4,c:pick(STONE,r1),id});parapet(p,2.7,'#cfc8bc');}else for(let q=0;q<9;q++){const a=r1()*TAU;trees.push([c.u+Math.cos(a)*5.2,c.v+Math.sin(a)*4.9,.55+r1()*.3]);}
+    const p=quad(c.u0+.3,c.u1-.3,c.v0+.3,c.v1-.3);if(k%3){loft([p,p],[0,2.7],{style:4,c:pick(STONE,r1),id});parapet(loft,p,2.7,'#cfc8bc');}else for(let q=0;q<9;q++){const a=r1()*TAU;trees.push([c.u+Math.cos(a)*5.2,c.v+Math.sin(a)*4.9,.55+r1()*.3]);}
     B.quietly(false);if(b)places.push({slot:b.slot,x,z,h});else{trees.length=trees0;beacons.length=beacons0;}
   });
 
@@ -104,7 +79,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   {const c=cellOf(1),p=quad(c.u0+.4,c.u1-.4,c.v0+.8,c.v1-.8);loft([p,p],[0,2.8],{style:5,c:'#c9c2b6',id:1});const [x,z]=warp(c.u,c.v);places.push({slot:1,x,z,h:8.4});}
 
   const glowMap=new THREE.DataTexture(new Uint8Array(64*4),64,1);U.glow.value=glowMap;glowMap.needsUpdate=true;trash.push(glowMap);
-  const walls=B.geometry(),city=new THREE.Mesh(walls,facadeMaterial(U,kit));city.castShadow=city.receiveShadow=true;scene.add(city);
+  const walls=B.geometry(),facade=facadeMaterial(U,kit),city=new THREE.Mesh(walls,facade);city.castShadow=city.receiveShadow=true;scene.add(city);
 
   /* Trees: a cheap crown everywhere; the detailed ones near the camera come later (detail.ts). */
   const leaf=new THREE.MeshStandardMaterial({roughness:1});leaf.onBeforeCompile=s=>{s.vertexShader=splice(s.vertexShader,['#include <common>','#include <common>\nvarying vec3 vL;'],['#include <begin_vertex>','#include <begin_vertex>\nvL=position;']);s.fragmentShader=splice(s.fragmentShader,['#include <common>','#include <common>\nvarying vec3 vL;'+NOISE],['#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=(.45+.55*smoothstep(.5,1.7,vL.y))*(.6+.8*vn(vL.xy*9.+vL.z*7.));']);};
@@ -128,8 +103,11 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   const blocks=createHouses(stage,kit,HOUSES);
 
   /* The reader's own house. It is built when it is first needed, so nobody else pays for it, and hidden for a picture that leaves the page. */
-  let own:House|null=null,housed=false,night=0;const HOME:CityBuilding={slot:OWN,address:'',name:null,level:'address',source:null,count:null};places.push(housePlace(phone));
-  const showHouse=(on:boolean)=>{if(on)own??=createHouse(stage,{crown,leaf,stem,bark});if(own)own.group.visible=on;blocks.hide(on?cellOf(OWN):null);};
+  let own:House|null=null,housed=false,night=0,guest:{building:CityBuilding;tall:number;stands:Guest}|null=null;const HOME:CityBuilding={slot:OWN,address:'',name:null,level:'address',source:null,count:null};places.push(housePlace(phone));
+  const showHouse=(on:boolean)=>{if(on)own??=createHouse(stage,{crown,leaf,stem,bark});if(own)own.group.visible=on;clear();};
+  /** An ordinary block makes room for the house and for the guest while they can be seen. */
+  const clear=()=>blocks.hide([...(own?.group.visible?[cellOf(OWN)]:[]),...(guest?.stands.group.visible?[cellOf(GUEST)]:[])]);
+  const showGuest=(on:boolean)=>{if(guest){guest.stands.group.visible=on;clear();}},standing=()=>guest?[...options.buildings,guest.building]:options.buildings;
   function setHouse(on:boolean){if(on===housed)return;housed=on;showHouse(on);writeSigns();}
 
   /* A flag on the roof of every building that the reader follows. */
@@ -139,8 +117,9 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
     s.fragmentShader=splice(s.fragmentShader,['#include <common>','#include <common>\nvarying float vW;'],['#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.+vW*.28;']);
   };
   trash.push(cloth,pole,white,blue);
+  let follows=options.followed;
   function flag(followed:ReadonlySet<string>){
-    for(const b of options.buildings){
+    follows=followed;for(const b of standing()){
       const p=places.find(item=>item.slot===b.slot),old=flags.get(b.slot);if(!p||followed.has(b.address.toLowerCase())===!!old)continue;
       if(old){scene.remove(old);flags.delete(b.slot);continue;}
       const g=new THREE.Group(),top=new THREE.Mesh(cloth,blue);g.position.set(p.x,p.h-.3,p.z);top.position.y=POLE-.9;g.add(new THREE.Mesh(pole,white),top);for(const m of g.children)m.userData={slot:b.slot};scene.add(g);flags.set(b.slot,g);
@@ -149,7 +128,7 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   }
   /* Names on the roofs. */
   const signs:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>[]=[],signMaterials:THREE.MeshBasicMaterial[]=[];
-  const marked=(slot:number)=>slot===OWN||flags.has(slot)||options.marked.includes(slot);
+  const marked=(slot:number)=>slot===OWN||slot===GUEST||flags.has(slot)||options.marked.includes(slot);
   function addSign(b:CityBuilding){
     const p=places.find(item=>item.slot===b.slot);if(!p)return;
     const m=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false}),k=new THREE.Mesh(new THREE.PlaneGeometry(),m);
@@ -157,8 +136,8 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   }
   /** Writes the signs whose words have changed, also after the language was changed. A building that has nothing to say has none. */
   function writeSigns(){
-    for(const b of [...options.buildings,HOME]){
-      const said=b===HOME&&!housed?null:options.signOf(b),k=signs.find(item=>item.userData.slot===b.slot)??(said?addSign(b):undefined);if(!k)continue;const d=k.userData as {told:string;w:number;h:number;line:number};if(!said){d.told='';continue;}
+    for(const b of [...standing(),HOME]){
+      const said=b===HOME&&!housed?null:options.signOf(b),k=signs.find(item=>item.userData.slot===b.slot)??(said?addSign(b):undefined);if(!k)continue;k.userData.building=b;const d=k.userData as {told:string;w:number;h:number;line:number};if(!said){d.told='';continue;}
       const {name,note}=said,told=`${name}|${note}`;if(told===d.told)continue;d.told=told;
       const c=document.createElement('canvas'),g=c.getContext('2d')!,rows=[{text:name,font:`650 96px ${FONT}`,y:68},...(note?[{text:note,font:`550 60px ${FONT}`,y:158}]:[])];
       const wide=Math.max(...rows.map(row=>{g.font=row.font;return Math.ceil(g.measureText(row.text).width);}))+40;c.width=wide;c.height=note?204:128;g.textBaseline='middle';g.textAlign='center';g.fillStyle='#fff';g.lineJoin='round';g.lineWidth=13;g.strokeStyle='rgba(16,26,46,.78)';
@@ -169,6 +148,17 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
     const one=(k:THREE.Object3D)=>k.userData as {slot:number;building:CityBuilding};signs.sort((x,y)=>{const a=one(x),b=one(y);return Number(marked(b.slot))-Number(marked(a.slot))||Number(b.slot===0)-Number(a.slot===0)||(b.building.count??0)-(a.building.count??0);});
   }
   flag(options.followed);
+  /** Puts the building of an address into its place, gives the place to another address, or brings the ordinary block back. */
+  function setGuest(next:CityGuest|null){
+    const was=guest,same=!!next&&was?.building.address.toLowerCase()===next.address.toLowerCase(),tall=next?heightOf(next.count,next.counted):0;if(!next&&!was)return;
+    if(was&&(!same||was.tall!==tall)){
+      was.stands.remove();places.splice(places.findIndex(p=>p.slot===GUEST),1);const cloths=flags.get(GUEST);if(cloths){scene.remove(cloths);flags.delete(GUEST);}
+      const n=signs.findIndex(s=>s.userData.slot===GUEST);if(n>=0){const [sign]=signs.splice(n,1);scene.remove(sign);sign.geometry.dispose();sign.material.map?.dispose();sign.material.dispose();signMaterials.splice(signMaterials.indexOf(sign.material),1);}
+      guest=null;if(!same){glow[GUEST]=bytes[GUEST*4]=0;glowMap.needsUpdate=true;if(open===GUEST)open=-1;}
+    }
+    if(next){const {address,name,level,source,count}=next,building:CityBuilding={slot:GUEST,address,name,level,source,count};if(guest)guest.building=building;else{const stands=createGuest(scene,{facade,bulb,warning},next);guest={building,tall,stands};places.push(stands.place);}}
+    clear();flag(follows);
+  }
   /** Names keep a readable size and give way to each other and to the words on the page. A name that tells what changed first looks for room beside its roof. */
   const side=V(),above=V();
   function layoutSigns(dt:number,width:number,height:number,taken:readonly number[][]){
@@ -199,11 +189,15 @@ export function createBuildings(stage:Stage,kit:Kit,options:{buildings:readonly 
   hourly.push(now=>{night=now.night;headMaterial.color.set('#ffcf96').multiplyScalar(.5+now.night*2.2);marble.emissive.set('#ffc58a');marble.emissiveIntensity=Math.max(0,now.night-.3)*.11;for(const m of coinFaces){m.emissive.set('#e08a1e');m.emissiveIntensity=Math.max(0,now.night-.3)*.28;}for(const m of signMaterials)m.color.setScalar(.95+now.night*.1);});
 
   /* A building lights up when a vehicle arrives. */
+  /** One number for every wall, colour and tree, to the centimetre: the same number is the same city. */
+  let print:number|null=null;
+  const walk=()=>{let h=2166136261;const add=(list:ArrayLike<number>)=>{for(let k=0;k<list.length;k++)h=Math.imul(h^Math.round(list[k]*100),16777619);};for(const name of ['position','aInfo','color'])add(walls.attributes[name].array);for(const m of matrices)add(m.elements);return h>>>0;};
+  const matrices=near.map((_,n)=>{const m=new THREE.Matrix4();crowns.getMatrixAt(n,m);return m;});
   const glow=new Float32Array(64),bytes=glowMap.image.data as Uint8Array;let open=-1;
-  return {places:places as readonly Place[],props,signs,flags,flag,setHouse,showHouse,housed:()=>housed,houseParts:():THREE.Object3D[]=>housed&&own?own.group.children:[],city,layoutSigns,writeSigns,materials:{marble,steel,headMaterial,poleMaterial,warning},trees:{matrices:near.map((_,n)=>{const m=new THREE.Matrix4();crowns.getMatrixAt(n,m);return m;}),colours:near.map((_,n)=>{const c=C();crowns.getColorAt(n,c);return c;}),crowns,stems},
+  return {places:places as readonly Place[],props,signs,flags,flag,setHouse,showHouse,housed:()=>housed,setGuest,showGuest,/** What a tap can meet of the house and of the guest. */parts:():THREE.Object3D[]=>[...(housed&&own?own.group.children:[]),...(guest?guest.stands.group.children:[])],city,layoutSigns,writeSigns,materials:{marble,steel,headMaterial,poleMaterial,warning},print:()=>print??=walk(),trees:{matrices,colours:near.map((_,n)=>{const c=C();crowns.getColorAt(n,c);return c;}),crowns,stems},
     hit(slot:number,k:number){glow[slot]=Math.min(1.5,glow[slot]+k);},
     open(slot:number|null){open=slot??-1;if(open>=0)glow[open]=1;},
-    slotOf(hit:THREE.Intersection):number|null{const slot=hit.object===city&&hit.face?walls.attributes.aInfo.getZ(hit.face.a):(hit.object.userData.slot as number|undefined)??-1;return slot>=0&&(bySlot.has(slot)||slot===OWN&&housed)?slot:null;},
+    slotOf(hit:THREE.Intersection):number|null{const slot=hit.object===city&&hit.face?walls.attributes.aInfo.getZ(hit.face.a):(hit.object.userData.slot as number|undefined)??-1;return slot>=0&&(bySlot.has(slot)||slot===OWN&&housed||slot===GUEST&&!!guest)?slot:null;},
     thin(){for(const k of woods)k.count>>=1;},
     step(dt:number,time:number,reach:number){
       coin.rotation.y+=dt*.7;warning.color.set('#ff4a3d').multiplyScalar(Math.sin(time*2.4)>.2?2.6:.3);blocks.step(dt,reach);
@@ -222,8 +216,8 @@ function createHouses({scene,camera,U,lite}:Stage,kit:Kit,list:readonly Cell[]){
   for(const [t,l] of Object.entries(lots)){if(!l.length)continue;
     const make=(far:boolean,n:number)=>{const g=kit.house(t,far),k=new THREE.InstancedMesh(g,materials,n);k.userData={mirror:true,b:new THREE.InstancedBufferAttribute(new Float32Array(n*2),2)};g.setAttribute('aB',info(k));k.receiveShadow=true;k.frustumCulled=false;for(let i=0;i<n;i++)set(k,i,l[i]);scene.add(k);return k;},hi=make(false,Math.min(l.length,lite?2:4)),lo=make(true,l.length);
     const shadow=new THREE.InstancedMesh(kit.shell(t),unseen,l.length);l.forEach((e,i)=>shadow.setMatrixAt(i,e.m));shadow.castShadow=true;shadow.userData.leaf=true;scene.add(shadow);all.push({list:l,hi,lo,shadow});}
-  const dir=V(),dv=V(),nothing=new THREE.Matrix4().makeScale(0,0,0);let wait=0,hidden:Cell|null=null,scale=1;
+  const dir=V(),dv=V(),nothing=new THREE.Matrix4().makeScale(0,0,0);let wait=0,hidden:readonly Cell[]=[],scale=1;
   function step(dt:number,reachScale:number){if((wait-=dt)>0)return;wait=.25;scale=reachScale;camera.getWorldDirection(dir);const reach=near*reachScale;
-    for(const {list,hi,lo} of all){const order=list.filter(e=>e.cell!==hidden).map((e):[number,Lot]=>{dv.copy(e.p).sub(camera.position);const a=dv.length();return [dv.dot(dir)<-9?a+200:a,e];}).sort((a,b)=>a[0]-b[0]);let i=0,j=0;for(const [a,e] of order)if(a<reach&&i<hi.instanceMatrix.count)set(hi,i++,e);else set(lo,j++,e);hi.count=i;lo.count=j;for(const k of [hi,lo]){k.instanceMatrix.needsUpdate=k.instanceColor!.needsUpdate=info(k).needsUpdate=true;}}}
-  return {step,/** Leaves out the buildings of one block; null brings them back. Which ones are drawn in detail is chosen anew for the camera as it stands. */hide(cell:Cell|null){if(cell!==hidden){hidden=cell;for(const {list,shadow} of all){list.forEach((e,n)=>shadow.setMatrixAt(n,e.cell===cell?nothing:e.m));shadow.instanceMatrix.needsUpdate=true;}}wait=0;step(0,scale);}};
+    for(const {list,hi,lo} of all){const order=list.filter(e=>!hidden.includes(e.cell)).map((e):[number,Lot]=>{dv.copy(e.p).sub(camera.position);const a=dv.length();return [dv.dot(dir)<-9?a+200:a,e];}).sort((a,b)=>a[0]-b[0]);let i=0,j=0;for(const [a,e] of order)if(a<reach&&i<hi.instanceMatrix.count)set(hi,i++,e);else set(lo,j++,e);hi.count=i;lo.count=j;for(const k of [hi,lo]){k.instanceMatrix.needsUpdate=k.instanceColor!.needsUpdate=info(k).needsUpdate=true;}}}
+  return {step,/** Leaves out the buildings of these blocks and brings all others back. Which ones are drawn in detail is chosen anew for the camera as it stands. */hide(cells:readonly Cell[]){if(cells.length!==hidden.length||cells.some(c=>!hidden.includes(c))){hidden=cells;for(const {list,shadow} of all){list.forEach((e,n)=>shadow.setMatrixAt(n,hidden.includes(e.cell)?nothing:e.m));shadow.instanceMatrix.needsUpdate=true;}}wait=0;step(0,scale);}};
 }

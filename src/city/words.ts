@@ -1,4 +1,4 @@
-import {HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CitySum,type Counted} from './contract';
+import {GUEST,HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CitySum,type Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -88,11 +88,11 @@ function markOf({slot,count}:CityBuilding,changed:CityChange|null|undefined,lang
   const w=words(language);if(changed?.fresh?.slot===slot)return w.fresh;if(changed?.grown?.slot!==slot)return null;
   const {was}=changed.grown,percent=was?Math.round(((count??0)/was-1)*100):0;return percent<1?w.grown:language==='tr'?`+%${number(percent,language)}`:`+${number(percent,language)}%`;
 }
-/** What stands on the roof. A name that only the contract gives itself never stands alone. */
+/** What stands on the roof. A name that only the contract gives itself never stands alone. The building that somebody searched for always says who it is. */
 export function signOf(building:CityBuilding,language:CityLanguage,changed?:CityChange|null,/** The reader follows it. */mine=false):{name:string;note:string|null}|null{
   if(building.slot===HOUSE)return {name:words(language).house,note:null};
   const mark=[mine?words(language).mine:null,markOf(building,changed,language)].filter(Boolean).join(', ')||null,warning=building.level==='contract'?words(language).contract:null;
-  return building.name===null&&!mark?null:{name:nameOf(building,language),note:mark&&warning?`${mark}. ${warning}`:mark??warning};
+  return building.name===null&&!mark&&building.slot!==GUEST?null:{name:nameOf(building,language),note:mark&&warning?`${mark}. ${warning}`:mark??warning};
 }
 /** Followed addresses that are not among the buildings; null when there is none. */
 export const awayLine=(n:number,language:CityLanguage):string|null=>n?words(language)[n===1?'awayOne':'away'].replace('{n}',number(n,language)):null;

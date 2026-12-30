@@ -1,6 +1,6 @@
 import {kindOf,type VehicleKind} from '../traffic';
 import {CatmullRomCurve3,Vector3} from 'three';
-import {HOUSE,type CityEvent,type Counted} from '../contract';
+import {GUEST,HOUSE,type CityEvent,type Counted} from '../contract';
 
 /** The street plan and everything that drives on it. No WebGL here, so the tests can drive the whole city. */
 export const TAU=Math.PI*2,V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
@@ -43,7 +43,9 @@ export const HOUSES=cells.filter(c=>!c.taken&&!c.kind);
 export const towerOf=(slot:number)=>slot<10?(slot-3)*2+1:slot<18?(slot-10)*2:slot-3;
 /** The place of the reader's own house: an ordinary block on the coast road, seen first on a phone and on a computer. */
 const HOME_CELL=cell(3,5);
-export const cellOf=(slot:number)=>slot===HOUSE?HOME_CELL:slot<3?LANDMARKS[slot]:TOWERS[towerOf(slot)];
+/** The place of the building that somebody searched for: an ordinary block on the same road, on the other side of the square. */
+const GUEST_CELL=cell(5,5);
+export const cellOf=(slot:number)=>slot===HOUSE?HOME_CELL:slot===GUEST?GUEST_CELL:slot<3?LANDMARKS[slot]:TOWERS[towerOf(slot)];
 /** The look was drawn for a count of 562 seconds; the rate keeps a whole day just as tall. */
 export function heightOf(count:number|null,counted:Counted|null):number{
   const span=counted?counted.to-counted.from:0,rate=count&&span>0?count/span*562:0;return rate>1?9+4.9*Math.log(rate):9;
