@@ -17,10 +17,10 @@ let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Privat
 type Test={level?:number;frame?:number};
 const local=['127.0.0.1','localhost'].includes(location.hostname),test:Test=local?(window as unknown as {__cityTest?:Test}).__cityTest??{}:{};
 const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!,balloon=document.getElementById('away')!;
-let city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,lost=false,level=test.level??0;
+let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,lost=false,level=test.level??0;
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
-  search:text=>void search(text),visit:slot=>visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
+  search:text=>void search(text),calm:()=>{searches++;},visit:slot=>visit(slot),home:()=>city?.home(),hour:value=>city?.setHour(value),
   async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
 });
@@ -68,12 +68,12 @@ function keepLook(){
 /* ---------- The reader's own house ---------- */
 let address:string|null=null,look=0;const owns=new Map<string,CityOwn>();
 /** Private like the list above. It comes well before its transactions drive, because the city runs behind the network. */
-async function askHouse(){
+async function askHouse():Promise<void>{
   const mine=++look,asked=owed;
   try{
     const reply=await fetch(`/api/arc/city/home${asked?`?since=${asked.at}`:''}`,{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;const next=await reply.json() as CityHome;if(mine!==look)return;
     // Somebody else looked last on this device.
-    if(asked?.who&&next.address&&!next.address.endsWith(asked.who)){owed=NEVER;return void askHouse();}
+    if(asked?.who&&next.address&&!next.address.endsWith(asked.who)){owed=NEVER;return await askHouse();}
     if(next.address!==address){owns.clear();early=early.map(({event:{own:_,...event},moment})=>({event,moment}));city?.house(false);dispatcher?.forget();address=next.address;}
     for(const item of next.events){owns.delete(item.hash);owns.set(item.hash,item);}for(const hash of owns.keys()){if(owns.size<=2000)break;owns.delete(hash);}
     if(next.counted){record={at:next.counted.to,clock:performance.now()};owed=null;}if(asked&&next.away?.in.count){told=asked;glances=0;}
@@ -102,11 +102,11 @@ addEventListener('popstate',()=>{const home=!location.pathname.startsWith('/city
 
 /* ---------- The search ---------- */
 /** The buildings and the reader's house, or what is known of them after a few seconds. */
-let arrived=()=>{},searches=0;const settled=new Promise<void>(done=>{arrived=done;}),PATIENCE=4000;
+let arrived=()=>{};const settled=new Promise<void>(done=>{arrived=done;}),PATIENCE=4000,/** An answer that is at hand says nothing in between. */QUIET=300;
 async function search(text:string){
   const mine=++searches,asked=readSearch(text);if(asked.kind==='empty')return page.puzzled();
   if(asked.kind==='address'||asked.kind==='name'){
-    await Promise.race([Promise.all([settled,housed]),new Promise(done=>setTimeout(done,PATIENCE))]);if(mine!==searches)return;
+    const slow=setTimeout(()=>{if(mine===searches)page.searching(true);},QUIET);await Promise.race([Promise.all([settled,housed]),new Promise(done=>setTimeout(done,PATIENCE))]);clearTimeout(slow);if(mine!==searches)return;page.searching(false);
     const buildings=wanted?.buildings??[],slot=asked.kind==='name'?findNamed(asked.value,buildings)?.slot:asked.value===address?.toLowerCase()?HOUSE:buildings.find(building=>building.address.toLowerCase()===asked.value)?.slot;
     if(slot!==undefined){explore();return page.found(slot);}
   }

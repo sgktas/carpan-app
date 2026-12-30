@@ -124,10 +124,10 @@ Kanıt: `server/cityRoutes.test.ts`, `server/cityEvents.test.ts`, `server/cityWo
 | Eksik adres, bilinmeyen ad, boş kutu | Kutunun altında ne yazılacağı söylenir |
 
 - Boşluk, büyük harf ve gezgin bağlantısı içindeki değer okunur. Adda Türkçe klavyenin "ı" ve "İ" harfleri "i" sayılır.
-- Bina listesi gelmeden arama yapılırsa en çok 4 saniye beklenir, sonra adres Terminal'de açılır.
+- Bina listesi gelmeden arama yapılırsa en çok 4 saniye beklenir ("Aranıyor…"), sonra adres Terminal'de açılır. Kutuya yazmak, Escape ya da başka bir seçim bekleyen aramayı iptal eder.
 - Aranan metin şehrin sunucu yollarına gönderilmez, hiçbir yere yazılmaz.
 - "Canlı, yaklaşık 20 saniye geriden" yazısı son işlemin altındadır. Veri eskiyse ya da kayıt oynuyorsa, kart ve "Dünden beri" açıkken de yazar.
-- 1000 pikselin altında kutu ikinci satırdır, 1280 pikselin altında menü bağlantıları gizlenir.
+- 1000 pikselin altında kutu ikinci satırdır (yan çevrilmiş telefonda şerit tek satırdır), 1280 pikselin altında menü bağlantıları gizlenir.
 
 Testler: `server/citySearch.test.ts`, `e2e/city-search.spec.ts`.
 
