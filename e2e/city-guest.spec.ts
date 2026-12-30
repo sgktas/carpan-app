@@ -178,3 +178,16 @@ test('the own house never stands in the address, and following it is not counted
   await openCity(page,live(),{flat:true,followed:()=>({addresses:[Y]}),more:told(),house:()=>({address:Y,count:1,counted:{from:T-86400,to:T},events:[]})});await search(page,X);await expect(say(page)).toHaveText(SHORT);await search(page,Y);await expect(say(page)).toHaveText('Your house');expect(where(page)).toBe('/city');
   await page.getByRole('button',{name:'Buildings'}).click();await expect(page.locator('#own')).toBeVisible();await expect(page.locator('#mine')).toBeHidden();
 });
+test('two quick steps back do not open the building that was left',async({page})=>{
+  let slow=false,ready=()=>{};const held=new Promise<void>(done=>{ready=done;}),answer=told()[ASK];await openCity(page,live(),{flat:true,more:{[ASK]:async(call:{path:string})=>{if(slow)await held;return answer(call);}}});
+  await search(page,X);await expect(say(page)).toHaveText(SHORT);await page.getByRole('button',{name:'Back to the city'}).click();await expect(page.locator('html')).not.toHaveClass(/held/);expect(where(page)).toBe('/city');slow=true;
+  await page.goBack();expect(where(page)).toBe(PLACE);await page.goBack();expect(where(page)).toBe('/city');
+  // Not even for a moment: the next answer about the city would close it again.
+  await page.evaluate(()=>{const seen=window as unknown as {opened:boolean};seen.opened=false;new MutationObserver(()=>{if(document.documentElement.classList.contains('held'))seen.opened=true;}).observe(document.documentElement,{attributeFilter:['class']});});
+  ready();await page.waitForTimeout(800);expect(await page.evaluate(()=>(window as unknown as {opened:boolean}).opened)).toBe(false);
+});
+test('a followed address that got a building of the day is not listed twice while the next one is read',async({page})=>{
+  const now=live();let fresh=false,ready=()=>{};const held=new Promise<void>(done=>{ready=done;}),answer=told()[ASK],listed=()=>page.evaluate(()=>document.querySelector('#buildings')!.textContent!);
+  await openCity(page,()=>{const next=now();return fresh?{...next,buildings:next.buildings.map(building=>building.slot===12?{...building,address:X,name:'Orden',level:'verified',source:null}:building)}:next;},{flat:true,followed:()=>({addresses:[X,Y]}),more:{[ASK]:async(call:{path:string})=>{if(call.path.includes(Y))await held;return answer(call);}}});
+  await expect.poll(listed).toContain(SHORT);fresh=true;await expect.poll(listed,{intervals:[50],timeout:25_000}).toContain('Orden');expect(await listed()).not.toContain(SHORT);ready();await expect.poll(listed).toContain('0xb318…b318');
+});
