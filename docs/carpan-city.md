@@ -114,7 +114,7 @@ Kanıt: `server/cityRoutes.test.ts`, `server/cityEvents.test.ts`, `server/cityWo
 
 ## Arama
 
-30 Aralık 2026'da kodlandı, yayınlanmadı. Üst şeritte menü, arama kutusu, günün saati, "Binalar", dil ve "Giriş yap" durur. Girişli kişide "Hesabım" yazar.
+Üst şeritte menü, arama kutusu, günün saati, "Binalar", dil ve "Giriş yap" durur. Girişli kişide "Hesabım" yazar.
 
 | Yazılan | Ne olur |
 | --- | --- |
