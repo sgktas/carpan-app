@@ -9,7 +9,7 @@ import {useAuth} from '../hooks/useAuth';
 import {useI18n} from '../i18n';
 import {api} from '../api';
 import {clearReferralIntent, readPendingReferralIntent, referralIntentPath} from '../referral-intent';
-import {normalizeLoginReturn,walletSetupReturn} from '../auth-return';
+import {leavesApp,normalizeLoginReturn,walletSetupReturn} from '../auth-return';
 import {useTheme} from '../theme';
 
 const LoginContext=createContext({openLogin:(_next?:string)=>{},openRegister:(_next?:string)=>{}});
@@ -42,8 +42,10 @@ export function CarpanLoginProvider({children}:{children:ReactNode}){
   function openLogin(next?:string){openAuth('login',next);}
   function openRegister(next?:string){openAuth('register',next);}
   function openAuth(mode:'login'|'register',next?:string){setError('');setEmailSent(false);rememberReturn(next||(authPage?returnTo.current||'/':location.pathname+location.search+location.hash));navigate(`/${mode}?next=${encodeURIComponent(returnTo.current||'/')}`);}
-  function close(){dialog.current?.close();navigate('/');}
-  function finish(){const next=postLoginPath();clearReferralIntent();returnTo.current=null;try{sessionStorage.removeItem('carpan-login-return');}catch{/* Private browsing */}dialog.current?.close();navigate(next);}
+  function go(path:string,replace=false){if(!leavesApp(path))navigate(path,{replace});else if(replace)window.location.replace(path);else window.location.assign(path);}
+  /** Whoever came from the city goes back to it. */
+  function close(){const from=returnTo.current;dialog.current?.close();go(from&&leavesApp(from)?from:'/');}
+  function finish(){const next=postLoginPath();clearReferralIntent();returnTo.current=null;try{sessionStorage.removeItem('carpan-login-return');}catch{/* Private browsing */}dialog.current?.close();go(next);}
   useEffect(()=>{
     const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
     const updatePreference=()=>setReducedMotion(preference.matches),updateVisibility=()=>setPageHidden(document.hidden);
@@ -56,7 +58,7 @@ export function CarpanLoginProvider({children}:{children:ReactNode}){
     if(!authPage&&!requested&&!code&&!token){dialog.current?.close();return;}
     let stored:string|null=null;try{stored=sessionStorage.getItem('carpan-login-return');}catch{/* Private browsing */}
     rememberReturn(safeReturn(params.get('next'))||safeReturn(stored)||'/');
-    if(user&&requested){navigate(postLoginPath(),{replace:true});return;}
+    if(user&&requested){go(postLoginPath(),true);return;}
     if(code)setError(errors[code]||errors.oauth_failed);
     if(token)setEmailToken(token);
     params.delete('login');params.delete('next');params.delete('error');

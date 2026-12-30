@@ -4,10 +4,10 @@ import {createFeed,type FeedState} from './feed';
 import {addressIn,cityPath,guestOf,placeFor,type Guest} from './guest';
 import {cityLanguage} from './language';
 import {createPage} from './page';
-import {createGovernor} from './quality';
+import type {createDispatcher} from './dispatcher';
 import type {CityScene} from './scene';
 import {findNamed,readSearch,terminalUrl} from './search';
-import {catchUp,createDispatcher,markOwn} from './traffic';
+import {markOwn} from './traffic';
 import {amount,ownLabel,signOf} from './words';
 
 const STORED='carpan-language',root=document.documentElement,mark=(name:string)=>performance.mark(`city:${name}`);
@@ -18,10 +18,10 @@ let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Privat
 type Test={level?:number;frame?:number};
 const local=['127.0.0.1','localhost'].includes(location.hostname),test:Test=local?(window as unknown as {__cityTest?:Test}).__cityTest??{}:{};
 const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!,balloon=document.getElementById('away')!;
-let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,lost=false,level=test.level??0;
+let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,/** For what piled up while nobody looked. */behind=(_:{event:CityEvent;late:number}[])=>{},lost=false,level=test.level??0;
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
-  search:text=>void search(text),calm:()=>{searches++;},visit:slot=>visit(slot),home:()=>city?.home(),leave:()=>leave(),hour:value=>city?.setHour(value),
+  search:text=>void search(text),calm:()=>{searches++;},visit:slot=>visit(slot),home:()=>city?.home(),leave:()=>leave(),follow:address=>void follow(address),hour:value=>city?.setHour(value),
   async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
 });
@@ -46,9 +46,22 @@ async function askFollowed(){
   }catch{/* Asked for again when the page is seen again. */}
 }
 
-/** Only whether somebody is signed in. */
+/** Only whether somebody is signed in; null until it is known. */
+let member:boolean|null=null;
 async function askMember(){
-  try{const reply=await fetch('/api/auth/status',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(reply.ok)page.signedIn((await reply.json() as {authenticated?:unknown}).authenticated===true);}catch{/* The way to sign in stays. */}
+  try{const reply=await fetch('/api/auth/status',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(reply.ok)page.signedIn(member=(await reply.json() as {authenticated?:unknown}).authenticated===true);}catch{/* The way to sign in stays. */}
+}
+
+/** Waits in this tab only while somebody goes to sign in. It is taken out before it is used, and a link cannot put it there. */
+const WISH='carpan-city-follow';
+function takeWish():string|null{try{const wish=sessionStorage.getItem(WISH);sessionStorage.removeItem(WISH);return wish;}catch{/* Private browsing */return null;}}
+function signIn(address:string){page.asking(null);try{sessionStorage.setItem(WISH,address);}catch{/* Private browsing: one more press after the sign-in. */}location.assign(`/login?next=${encodeURIComponent(cityPath(location.search,address))}`);}
+async function follow(address:string){
+  page.asking('busy');if(member===false)await askMember();if(member===false)return signIn(address);let status=0;
+  try{status=(await fetch('/api/arc/following',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',signal:AbortSignal.timeout(8000),body:JSON.stringify({contractAddress:address})})).status;}catch{/* Said below. */}
+  if(status===401)return signIn(address);
+  // The address was read whole before, so the only thing that can be wrong is a full list.
+  if(status!==200)return page.asking(status===400?'followFull':'followFailed');await askFollowed();page.asking(null);
 }
 
 /* ---------- When the reader last looked ---------- */
@@ -90,9 +103,9 @@ let early:{event:CityEvent;moment:number}[]=[],counted=-Infinity;
 function tick(dt:number){
   const now=performance.now(),taken=feed.take().map(({event,late})=>({event:markOwn(event,owns.get(event.hash)),late}));page.news(taken.map(item=>item.event),now);if(now-counted>500){counted=now;page.count(feed.recent());}
   if(!city||!dispatcher){for(const {event,late} of taken)early.push({event,moment:now-late*1000});if(early.length)early=early.filter(item=>now-item.moment<40_000);return;}
-  if((taken[0]?.late??0)>3)catchUp(city,dispatcher,taken);else dispatcher.add(taken.map(item=>item.event));dispatcher.step(dt);
+  if((taken[0]?.late??0)>3)behind(taken);else dispatcher.add(taken.map(item=>item.event));dispatcher.step(dt);
 }
-function driveEarly(){const now=performance.now(),list=early;early=[];if(city&&dispatcher)catchUp(city,dispatcher,list.map(({event,moment})=>({event,late:(now-moment)/1000})));}
+function driveEarly(){const now=performance.now(),list=early;early=[];if(city&&dispatcher)behind(list.map(({event,moment})=>({event,late:(now-moment)/1000})));}
 // Without a moving city the words go on by themselves.
 let moving=false;setInterval(()=>{if(!moving&&!document.hidden)tick(.25);},250);
 
@@ -156,14 +169,14 @@ function close(){const old=city;city=null;dispatcher=null;moving=false;root.clas
 function withoutScene(){lost=true;close();root.classList.add('still');}
 canvas.addEventListener('webglcontextlost',withoutScene);
 // The code and the models do not wait for the answer.
-const code=import('./scene').then(scene=>{mark('code');const kit=scene.loadKit();kit.catch(()=>{});return {createCity:scene.createCity,shareCard:scene.shareCard,loadKit:scene.loadKit,kit:kit as typeof kit|null};});code.catch(()=>{});
+const code=import('./scene').then(scene=>{mark('code');const kit=scene.loadKit();kit.catch(()=>{});return {...scene,kit:kit as typeof kit|null};});code.catch(()=>{});
 
 let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state.changed]);
 async function build({buildings,counted,changed}:FeedState){
-  const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=createGovernor(level);
+  const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=scene.createGovernor(level);
   const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,balloon,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
-  if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);next.guest(guest);dispatcher=createDispatcher(next);if(page.hour()!==1)next.setHour(page.hour());
+  if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);next.guest(guest);const sent=dispatcher=scene.createDispatcher(next);behind=taken=>scene.catchUp(next,sent,taken);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
   // Opened from the search or the list before there was a camera.
@@ -188,7 +201,9 @@ feed.onChange(state=>{
   if(lost)shown=key(state);
 });
 // Whoever comes back may have followed something in the Terminal, or signed out.
-document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(document.hidden)return keepLook();owed=page.balloon()==='none'?lastLook():told;void askFollowed();void askHouse();void askMember();void refreshGuest();});void feed.start();void askFollowed();const housed=askHouse();void askMember();
+document.addEventListener('visibilitychange',()=>{feed.hidden(document.hidden);if(document.hidden)return keepLook();owed=page.balloon()==='none'?lastLook():told;void askFollowed();void askHouse();void askMember();void refreshGuest();});void feed.start();void askFollowed();const housed=askHouse(),wish=takeWish();void askMember().then(()=>{if(member&&wish&&wish===searched)void follow(wish);});
+// The page may come back as it was left, on the way to the sign-in.
+addEventListener('pageshow',event=>{if(event.persisted)takeWish();});
 void known().then(()=>{ready=true;if(searched)void openSearched();else void seat();});
 // A page opened in a background tab is never told that it is hidden.
 feed.hidden(document.hidden);

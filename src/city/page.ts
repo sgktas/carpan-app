@@ -7,7 +7,8 @@ import {counters,type Counters} from './traffic';
 import {awayLine,awayWords,cardOf,changeRows,countLine,dayOf,grownLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
-type Actions={/** What was typed into the box, as it stands there. */search(text:string):void;/** The reader went on to something else. */calm():void;/** A building was chosen from the list. */visit(slot:number):void;/** The camera goes back to the whole city. */home():void;/** The same because the reader asked for it. */leave():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
+type Asking='busy'|'followFull'|'followFailed'|null;
+type Actions={/** The reader wants to follow the guest. */follow(address:string):void;/** What was typed into the box, as it stands there. */search(text:string):void;/** The reader went on to something else. */calm():void;/** A building was chosen from the list. */visit(slot:number):void;/** The camera goes back to the whole city. */home():void;/** The same because the reader asked for it. */leave():void;/** The picture of a building; null when there is none. */share(building:CityBuilding,language:CityLanguage):Promise<Blob|null>;hour(value:number):void;language(next:CityLanguage):void};
 const $=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T,KINDS=['car','van','truck','failed','train'] as const,NEWEST=10;
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',more:Partial<HTMLElementTagNameMap[K]>={})=>Object.assign(document.createElement(tag),{textContent:text},more);
 const link=(text:string,href:string)=>make('a',text,{href,target:'_blank',rel:'noreferrer'});
@@ -15,14 +16,14 @@ const big=(event:CityEvent)=>event.units>=1e9||['in','out','bridge'].includes(ev
 
 /** All words on the page. It works the same with and without the 3D view. */
 export function createPage(start:CityLanguage,act:Actions){
-  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|'away'|'find'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set(),/** Null until it is known whose house it is. */home:CityHome|null=null,/** The building of an address without a place in the list. */guest:Guest|null=null,/** What came to the house before this look, with the time that the record covered then. */away:(CityAway&Pick<CityHome,'counted'>)|null=null,/** The house has told it. */heard=false,/** The words of the caption, as they stand. */written='',/** What stands under the box. */hint:'searchHelp'|'searching'|null=null,member=false;
+  let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|'away'|'find'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set(),/** Null until it is known whose house it is. */home:CityHome|null=null,/** The building of an address without a place in the list. */guest:Guest|null=null,/** What became of the wish to follow the guest. */asking:Asking=null,/** What came to the house before this look, with the time that the record covered then. */away:(CityAway&Pick<CityHome,'counted'>)|null=null,/** The house has told it. */heard=false,/** The words of the caption, as they stand. */written='',/** What stands under the box. */hint:'searchHelp'|'searching'|null=null,member=false;
   const root=document.documentElement,list=$('buildings'),mine=$('mine'),own=$('own'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),balloon=$<HTMLButtonElement>('away'),time=$<HTMLInputElement>('time'),find=$<HTMLFormElement>('find'),asked=find.querySelector('input')!,numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** With the guest, for whatever names a building. */standing=():readonly CityBuilding[]=>guest?[...buildings(),{...guest,slot:GUEST}]:buildings(),/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null,awayNow=()=>state?.mode==='recording'?null:awayWords(away,away?.counted??null,language),small=()=>matchMedia('(max-width:759px)').matches;
 
   const follows=(building:CityBuilding)=>followed.has(building.address.toLowerCase());
   function caption(title:string,rows:(string|HTMLElement|null)[],actions:HTMLElement[]){
     // The house is asked every few seconds; words that stay the same keep the keyboard where it is.
     const next=JSON.stringify([title,...[...rows,...actions].map(item=>item instanceof HTMLElement?item.outerHTML:item)]);if(next===written)return;written=next;
-    $('say').textContent=title;$('rows').replaceChildren(...rows.filter(row=>row!==null&&row!=='').map(row=>typeof row==='string'?make('p',row):row!));$('acts').replaceChildren(...actions);
+    $('say').textContent=title;$('rows').replaceChildren(...rows.filter(row=>row!==null&&row!=='').map(row=>typeof row==='string'?make('p',row):row!));const held=$('acts').contains(document.activeElement);$('acts').replaceChildren(...actions);if(held)$('caption').focus();
   }
   const back=()=>make('button',W().back,{type:'button',onclick:leave});
   /** The payments that came, one by one, in the place of the usual words about the house. */
@@ -36,7 +37,7 @@ export function createPage(start:CityLanguage,act:Actions){
     if(choice&&'slot' in choice){
       const {slot}=choice;if(slot===HOUSE){if(!home?.address)return leave();return caption(w.house,[short(home.address),state?.mode==='recording'?null:houseLine(home,language),w.houseOnly],[link(w.open,`/arc/addresses/${home.address}`),back()]);}
       if(slot===GUEST&&guest){
-        const mine=followed.has(guest.address);return caption(nameOf({...guest,slot},language),[mine?w.mine:null,...(guest.unread?[w.unread]:[state?.mode==='recording'?null:houseLine(guest,language),w[guest.level],mine?null:w.found])],[...(guest.source?[link(w.source,guest.source)]:[]),link(w.open,`/arc/addresses/${guest.address}`),back()]);
+        const mine=followed.has(guest.address);return caption(nameOf({...guest,slot},language),[mine?w.mine:null,...(guest.unread?[w.unread]:[state?.mode==='recording'?null:houseLine(guest,language),w[guest.level],mine?null:w.found]),mine||!asking||asking==='busy'?null:w[asking]],[...(mine?[]:[make('button',w.followIt,{type:'button',className:'go',disabled:asking==='busy',onclick:()=>act.follow(guest!.address)})]),...(guest.source?[link(w.source,guest.source)]:[]),link(w.open,`/arc/addresses/${guest.address}`),back()]);
       }
       const building=buildings().find(item=>item.slot===slot);if(!building)return leave();
       caption(nameOf(building,language),[follows(building)?w.mine:null,countLine(building,state!.counted,language),grownLine(building,changedNow(),language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>void share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
@@ -141,9 +142,11 @@ export function createPage(start:CityLanguage,act:Actions){
     state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();writeAway();if(choice)write();}},
     /** The addresses that the reader follows. */
     follows(next:ReadonlySet<string>){followed=next;writeList();if(choice)write();},
+    /** Where the wish to follow stands. */
+    asking(next:Asking){asking=next;if(choice)write();},
     /** The building of an address without a place, or none. Its open card does not pass to another address. */
     guest(next:Guest|null){
-      const other=guest?.address!==next?.address,open=!!choice&&'slot' in choice&&choice.slot===GUEST;guest=next;writeList();if(open&&other){choice=null;from=null;act.home();}if(open)write();
+      const other=guest?.address!==next?.address,open=!!choice&&'slot' in choice&&choice.slot===GUEST;guest=next;if(other)asking=null;writeList();if(open&&other){choice=null;from=null;act.home();}if(open)write();
     },
     /** The reader's house, or that they have none. What was theirs is not told to the next reader. */
     house(next:CityHome){

@@ -10,6 +10,9 @@ export function walletSetupReturn(value:unknown,requested:boolean):string{
   return requested&&!next.startsWith('/wallet/setup')?'/wallet/setup?continue='+encodeURIComponent(next):next;
 }
 
+/** The city is a page of its own: the router of this app cannot open it. */
+export function leavesApp(path:string):boolean{return /^\/city(?:[/?#]|$)/.test(path);}
+
 /** Preserve an internal product destination across wallet, OAuth and email sign-in. */
 export function normalizeLoginReturn(value: unknown): string {
   if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('/') ||

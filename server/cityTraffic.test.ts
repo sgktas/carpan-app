@@ -1,6 +1,7 @@
 import {expect,test} from 'bun:test';
 import type {CityEvent} from '../src/city/contract';
-import {catchUp,counters,createDispatcher} from '../src/city/traffic';
+import {catchUp,createDispatcher} from '../src/city/dispatcher';
+import {counters} from '../src/city/traffic';
 
 const event=(n:number,more:Partial<CityEvent>={}):CityEvent=>({hash:`0x${String(n).padStart(64,'0')}`,block:n,at:1_800_000_000,say:'app',coin:null,units:0,to:null,...more});
 const paid=(n:number,usdc:number,say:CityEvent['say']='moved')=>event(n,{say,coin:'USDC',units:usdc*1e6});

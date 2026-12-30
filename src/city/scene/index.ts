@@ -24,6 +24,9 @@ export type CityScene={
 type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What the reader follows when the city is built. */followed:ReadonlySet<string>;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;/** The same above the reader's own payment. */ownOf(event:CityEvent):string|null;labels:HTMLElement;/** What the reader's house says; it stands above the name of the house. */balloon:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
 export {loadKit};
 export {shareCard} from './share';
+// Needed only while the city moves, so they come with this code and not with the page.
+export {catchUp,createDispatcher} from '../dispatcher';
+export {createGovernor} from '../quality';
 
 /** Frees everything that the scene put on the graphics card. */
 function release({scene,renderer,trash}:Stage,extra:readonly THREE.Texture[]){

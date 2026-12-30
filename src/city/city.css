@@ -109,6 +109,10 @@ main :is(a,button){pointer-events:auto}
 .now #changes .pace,.now.held #pace{display:none}
 #acts>*{font-weight:600;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px;text-decoration-color:rgba(255,255,255,.45);padding:7px 0}
 #acts>:hover{text-decoration-color:#fff}
+#acts{align-items:center}
+#acts>.go{padding:12px 22px;border-radius:8px;background:#8fb8ff;color:#0b1220;text-decoration:none;text-shadow:none;font-weight:650}
+#acts>.go:hover{background:#a9c8ff}
+#acts>.go:disabled{opacity:.6;cursor:default}
 #latest{display:none;width:min(620px,54vw)}
 .still #latest{display:block}
 .still.held #latest,.still:not(.held) #caption{display:none}
@@ -192,7 +196,9 @@ dialog :is(a,button){padding:6px 0;text-decoration:underline;text-underline-offs
   #say{font-size:23px}
   #rows p{font-size:14px}
   #acts:not(:empty){margin-top:8px}
+  #acts{gap:8px 16px}
   #acts>*{padding:11px 0}
+  #acts>.go{padding:12px 16px}
   #latest a{padding:3px 0;font-size:14px}
   #away{padding:7px 11px 8px}
   #away b{font-size:14.5px}

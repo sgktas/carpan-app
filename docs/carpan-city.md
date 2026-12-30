@@ -146,6 +146,17 @@ Testler: `server/citySearch.test.ts`, `e2e/city-search.spec.ts`.
 
 Testler: `server/cityGuest.test.ts`, `server/cityRoutes.test.ts`, `e2e/city-guest.spec.ts`.
 
+### Şehirden takip
+
+Misafirin kartındaki "Takip et", adresi Terminal'deki takip listesine ekler (`POST /arc/following`). Bina bayrak alır ve sonraki gelişte de yerindedir.
+
+- **Giriş yapmamış kişi** önce giriş sayfasına gider. Adres o sırada yalnız bu sekmede bekler (`sessionStorage`, `carpan-city-follow`). Girişten sonra aynı binaya döner ve takip bir kez yapılır. Giriş penceresini kapatmak da binaya döndürür, o zaman takip yapılmaz.
+- **Bağlantı takip ettirmez:** bekleyen adres kullanılmadan önce silinir, adres satırındakiyle aynı değilse hiçbir şey yapılmaz.
+- **Dolu liste** (100 adres) ve başarısız istek kartta söylenir, düğme yeniden denenebilir.
+- `/city` Terminal uygulamasının sayfası değildir. Giriş ve cüzdan sayfaları oraya tam sayfa yüklemesiyle gider (`leavesApp`, `src/auth-return.ts`).
+
+Testler: `server/authReturn.test.ts`, `e2e/city-follow.spec.ts`.
+
 ## Denenmedi
 
 - Android telefon ve Firefox. Safari yalnız bir iPhone 15'te açıldı; ayrıntılı denemeler Chrome ile yapıldı.
