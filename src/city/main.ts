@@ -18,10 +18,10 @@ let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Privat
 type Test={level?:number;frame?:number};
 const local=['127.0.0.1','localhost'].includes(location.hostname),test:Test=local?(window as unknown as {__cityTest?:Test}).__cityTest??{}:{};
 const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!,balloon=document.getElementById('away')!;
-let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,/** For what piled up while nobody looked. */behind=(_:{event:CityEvent;late:number}[])=>{},lost=false,level=test.level??0,/** The building that the welcome names. */greeted:number|null=null;
+let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,/** For what piled up while nobody looked. */behind=(_:{event:CityEvent;late:number}[])=>{},lost=false,level=test.level??0,/** The building that the welcome names. */greeted:number|null=null,/** The card of the address of the page is not open yet, and the reader did not go on. */due=false;
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
-  search:text=>void search(text),calm:()=>{searches++;},visit:slot=>visit(slot),home:()=>city?.home(),leave:()=>leave(),follow:address=>void follow(address),hour:value=>city?.setHour(value),
+  search:text=>void search(text),calm:()=>{searches++;due=false;},visit:slot=>visit(slot),home:()=>city?.home(),leave:()=>leave(),follow:address=>void follow(address),hour:value=>city?.setHour(value),
   share:building=>void code.then(({openCard})=>{if(city&&wanted)return openCard(city,building,wanted.counted,page.language());}).catch(()=>{}),
   greet:slot=>{greeted=slot;city?.greet(slot);},open:address=>{searched=address;explore(cityPath(location.search,address));void openSearched();},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
@@ -31,6 +31,8 @@ function visit(slot:number){city?.visit(slot,slot===HOUSE&&page.tall());}
 void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>{}).then(()=>requestAnimationFrame(()=>mark('picture')));
 
 const read=async(url:string)=>{const reply=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(8000)});if(!reply.ok)throw Object.assign(Error(String(reply.status)),{status:reply.status});return await reply.json() as CityAnswer;};
+/** What belongs to the reader; everything else is asked without saying who asks. */
+const ofReader=(url:string,more?:RequestInit)=>fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(8000),...more});
 /** The welcome page is not an opening of the city; exploring from there is, once. */
 let opened=!root.classList.contains('welcome');
 const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open&&opened?'?open=1':''}`),recording:()=>read(recordingUrl)});
@@ -41,7 +43,7 @@ let followed:ReadonlySet<string>=new Set(),turn=0;const follows=(building:CityBu
 async function askFollowed(){
   const mine=++turn;
   try{
-    const reply=await fetch('/api/arc/city/following',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;
+    const reply=await ofReader('/api/arc/city/following');if(!reply.ok)return;
     const next=new Set((await reply.json() as CityFollowing).addresses.map(address=>address.toLowerCase()));if(mine!==turn||next.size===followed.size&&[...next].every(address=>followed.has(address)))return;
     followed=next;page.follows(next);city?.flag(next);void seat();
   }catch{/* Asked for again when the page is seen again. */}
@@ -50,19 +52,20 @@ async function askFollowed(){
 /** Only whether somebody is signed in; null until it is known. */
 let member:boolean|null=null;
 async function askMember(){
-  try{const reply=await fetch('/api/auth/status',{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(reply.ok)page.signedIn(member=(await reply.json() as {authenticated?:unknown}).authenticated===true);}catch{/* The way to sign in stays. */}
+  try{const reply=await ofReader('/api/auth/status');if(reply.ok)page.signedIn(member=(await reply.json() as {authenticated?:unknown}).authenticated===true);}catch{/* The way to sign in stays. */}
 }
 
 /** Waits in this tab only while somebody goes to sign in. It is taken out before it is used, and a link cannot put it there. */
 const WISH='carpan-city-follow';
 function takeWish():string|null{try{const wish=sessionStorage.getItem(WISH);sessionStorage.removeItem(WISH);return wish;}catch{/* Private browsing */return null;}}
-function signIn(address:string){page.asking(null);try{sessionStorage.setItem(WISH,address);}catch{/* Private browsing: one more press after the sign-in. */}location.assign(`/login?next=${encodeURIComponent(cityPath(location.search,address))}`);}
+/** The reader may look at something else by the time of an answer. */
+function signIn(address:string){page.asking(address,null);if(page.slot()!==GUEST||guest?.address!==address)return;try{sessionStorage.setItem(WISH,address);}catch{/* Private browsing: one more press after the sign-in. */}location.assign(`/login?next=${encodeURIComponent(cityPath(location.search,address))}`);}
 async function follow(address:string){
-  page.asking('busy');if(member===false)await askMember();if(member===false)return signIn(address);let status=0;
-  try{status=(await fetch('/api/arc/following',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',signal:AbortSignal.timeout(8000),body:JSON.stringify({contractAddress:address})})).status;}catch{/* Said below. */}
+  page.asking(address,'busy');if(member===false)await askMember();if(member===false)return signIn(address);let status=0;
+  try{status=(await ofReader('/api/arc/following',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contractAddress:address})})).status;}catch{/* Said below. */}
   if(status===401)return signIn(address);
   // The address was read whole before, so the only thing that can be wrong is a full list.
-  if(status!==200)return page.asking(status===400?'followFull':'followFailed');await askFollowed();page.asking(null);
+  if(status!==200)return page.asking(address,status===400?'followFull':'followFailed');await askFollowed();page.asking(address,null);
 }
 
 /* ---------- When the reader last looked ---------- */
@@ -86,7 +89,7 @@ let address:string|null=null,look=0;const owns=new Map<string,CityOwn>();
 async function askHouse():Promise<void>{
   const mine=++look,asked=owed;
   try{
-    const reply=await fetch(`/api/arc/city/home${asked?`?since=${asked.at}`:''}`,{credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!reply.ok)return;const next=await reply.json() as CityHome;if(mine!==look)return;
+    const reply=await ofReader(`/api/arc/city/home${asked?`?since=${asked.at}`:''}`);if(!reply.ok)return;const next=await reply.json() as CityHome;if(mine!==look)return;
     // Somebody else looked last on this device.
     if(asked?.who&&next.address&&!next.address.endsWith(asked.who)){owed=NEVER;return await askHouse();}
     const moved=next.address!==address,held=holding();if(moved){owns.clear();early=early.map(({event:{own:_,...event},moment})=>({event,moment}));city?.house(false);dispatcher?.forget();address=next.address;}
@@ -124,7 +127,11 @@ async function search(text:string){
   if(asked.kind==='address'||asked.kind==='name'){
     const slow=setTimeout(()=>{if(mine===searches)page.searching(true);},QUIET);await known();
     const named=asked.kind==='name'?findNamed(asked.value,wanted?.buildings??[]):null,place=asked.kind==='address'?await lookUp(asked.value):named;clearTimeout(slow);if(mine!==searches)return;page.searching(false);
-    if(place){let path='/city';if('guest' in place){searched=place.guest.address;path=cityPath(location.search,searched);}if(!explore(path)&&'guest' in place&&location.pathname+location.search!==path)history.pushState(null,'',path);return arriveAt(place);}
+    if(place){
+      // What is open stands in the address of the page, but never the reader's own house.
+      searched='guest' in place?place.guest.address:wanted!.buildings.find(item=>item.slot===place.slot)?.address.toLowerCase()??null;const path=cityPath(location.search,searched);if(!explore(path)&&location.pathname+location.search!==path)history.pushState(null,'',path);
+      arriveAt(place);if('slot' in place)void seat();return;
+    }
   }
   const url=terminalUrl(asked);if(url)location.assign(url);else page.puzzled();
 }
@@ -139,29 +146,32 @@ async function readGuest(address:string):Promise<Guest>{
 /** The last 24 hours went on while nobody looked. */
 async function refreshGuest(){const old=guest;if(!old)return;const next=await readGuest(old.address);if(guest===old&&!next.unread)stand(next);}
 function stand(next:Guest|null){guest=next;seated=next?.address??null;city?.guest(next);page.guest(next);}
+/** The place of an address, once the list of buildings is known. */
+const spot=(value:string)=>placeFor(value,wanted!.buildings,address);
 /** Gives the place to whom it belongs now. */
 async function seat(){
   if(!ready||!wanted)return;const next=guestOf(searched,[...followed],wanted.buildings,address);if(next===seated&&!guest?.unread)return;
-  if(!next)return stand(null);seated=next;const told=await readGuest(next);if(seated===next)stand(told);
+  // Whoever has a place of their own by now does not wait for the next one.
+  if(!next||guest&&'slot' in spot(guest.address))stand(null);if(!next)return;seated=next;const told=await readGuest(next);if(seated===next)stand(told);
 }
 /** What stands at an address; null while the list of buildings is not known. */
 async function lookUp(value:string):Promise<{slot:number}|{guest:Guest}|null>{
-  if(!wanted)return null;if('slot' in placeFor(value,wanted.buildings,address))return placeFor(value,wanted.buildings,address) as {slot:number};
+  if(!wanted)return null;const now=spot(value);if('slot' in now)return now;
   // The list or the house may have changed in the meantime.
-  const told=guest?.address===value&&!guest.unread?guest:await readGuest(value),place=placeFor(value,wanted.buildings,address);return 'slot' in place?place:{guest:told};
+  const told=guest?.address===value&&!guest.unread?guest:await readGuest(value),place=spot(value);return 'slot' in place?place:{guest:told};
 }
 function arriveAt(place:{slot:number}|{guest:Guest}){if('guest' in place)stand(place.guest);page.found('slot' in place?place.slot:GUEST);}
 /** Opens the card of the building that the address of the page names. */
-async function openSearched(){const mine=++searches,value=searched;if(!value)return;if(!ready)await known();const place=await lookUp(value);if(mine===searches&&place)arriveAt(place);}
+async function openSearched(){const mine=++searches,value=searched;if(!value)return;due=true;if(!ready)await known();const place=await lookUp(value);if(mine===searches&&place)arriveAt(place);}
 /** The back and forward buttons. */
-function turnTo(next:string|null){if(next===searched)return;searched=next;if(next)return void openSearched();if(page.slot()!==null){page.choose(null);city?.home();}void seat();}
+function turnTo(next:string|null){if(next===searched)return;searches++;due=false;searched=next;if(next)return void openSearched();if(page.slot()!==null){page.choose(null);city?.home();}void seat();}
 /** Back to the whole city: what was only searched for goes. */
 function leave(){city?.home();if(!searched)return;searched=null;if(addressIn(location.search))history.pushState(null,'',cityPath(location.search,null));void seat();}
 /** The address whose card is open, when that is the guest's or the one in the address of the page. */
-function holding():string|null{const slot=page.slot();if(slot===GUEST)return guest?.address??null;return slot!==null&&searched&&wanted&&(placeFor(searched,wanted.buildings,address) as {slot?:number}).slot===slot?searched:null;}
+function holding():string|null{const slot=page.slot();if(slot===GUEST)return guest?.address??null;return slot!==null&&searched&&wanted&&(spot(searched) as {slot?:number}).slot===slot?searched:null;}
 /** After the list or the house changed: an open card goes with its address to the place that it has now. */
 function settle(held:string|null){
-  if(held&&wanted){const place=placeFor(held,wanted.buildings,address);if('slot' in place){if(place.slot!==page.slot()){page.choose(place);visit(place.slot);}}else if(page.slot()!==GUEST){page.choose(null);void openSearched();}}void seat();
+  if(held&&wanted){const place=spot(held);if('slot' in place){if(place.slot!==page.slot()){page.choose(place);visit(place.slot);}}else if(page.slot()!==GUEST){page.choose(null);void openSearched();}}void seat();
 }
 
 /* ---------- The 3D view ---------- */
@@ -197,7 +207,7 @@ const open=()=>opening??=(async()=>{try{do{const state=wanted!;shown=key(state);
 let replaying:boolean|null=null;
 feed.onChange(state=>{
   const replay=state.mode==='recording';if(replaying!==null&&replay!==replaying){early=[];dispatcher?.clear();city?.clear();page.forget();}replaying=replay;
-  const held=holding();wanted=state;arrived();const changed=key(state)!==shown;if(changed&&shown&&!held)page.choose(null);page.state(state);settle(held);if(changed&&!lost&&!opening)void open().catch(withoutScene);
+  const held=holding();wanted=state;arrived();const changed=key(state)!==shown;if(changed&&shown&&!held)page.choose(null);page.state(state);settle(held);if(changed&&ready&&due)void openSearched();if(changed&&!lost&&!opening)void open().catch(withoutScene);
   // Without a city nothing is built again, so the list on the page is the one that is shown.
   if(lost)shown=key(state);
 });

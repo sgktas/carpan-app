@@ -68,3 +68,15 @@ test('whoever signed in in another tab meanwhile follows at once',async({page})=
   const {state,followed,more}=account(false);await openCity(page,live(),{language:'tr',flat:true,path:HERE,followed,more});await expect(say(page)).toHaveText(SHORT);await page.waitForTimeout(500);state.signedIn=true;
   await page.getByRole('button',{name:'Takip et',exact:true}).click();await expect(rows(page).first()).toHaveText('Takip ediyorsun');expect(where(page)).toBe(HERE);expect(state.posts).toHaveLength(1);await expect(page.locator('#enter')).toHaveText('Hesabım');
 });
+
+/* From the review: an answer belongs to the building that was asked about. */
+test('a refusal that comes before the card is still told, aloud as well',async({page})=>{
+  const {state,followed,more}=account(true,()=>new Refusal(400,'closed')),building=more['/arc/city/building'];
+  await page.addInitScript(([key,address])=>sessionStorage.setItem(key,address),[KEY,X]);await openCity(page,live(),{language:'tr',flat:true,path:HERE,early:true,followed,more:{...more,'/arc/city/building':async(call:Call)=>{await new Promise(done=>setTimeout(done,1500));return building(call);}}});
+  await expect(say(page)).toHaveText(SHORT);expect(state.posts).toHaveLength(1);await expect(page.locator('#rows').getByRole('alert')).toHaveText(words('tr').followFull);
+});
+for(const status of [503,401])test(`an answer about one building says nothing about the next (${status})`,async({page})=>{
+  let ready=()=>{};const held=new Promise<void>(done=>{ready=done;}),{followed,more}=account(true);await openCity(page,live(),{language:'tr',flat:true,path:HERE,followed,more:{...more,'POST /arc/following':async()=>{await held;return new Refusal(status,'closed');}}});await expect(page.locator('#enter')).toHaveText('Hesabım');
+  await page.getByRole('button',{name:'Takip et',exact:true}).click();await page.locator('#find input').fill(Y);await page.keyboard.press('Enter');await expect(say(page)).toHaveText('0xb318…b318');ready();await page.waitForTimeout(800);
+  await expect(page.getByRole('button',{name:'Takip et',exact:true})).toBeEnabled();await expect(page.locator('#rows')).not.toContainText(words('tr').followFailed);expect(where(page)).toBe(`/city?building=${Y}`);expect(await waiting(page)).toBeNull();
+});

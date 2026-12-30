@@ -154,3 +154,27 @@ for(const language of ['tr','en'] as const)test(`on a phone the words of the car
   const [roof,words]=await page.evaluate(()=>[(window as unknown as Hook).__city.city!.inspect().guest![1],document.querySelector('#say')!.getBoundingClientRect().top]);expect(words-roof).toBeGreaterThan(150);
   await expect(page.locator('#legend')).toBeHidden();await page.locator('#acts button').last().click();await expect(page.locator('#legend')).toBeVisible();await expect(page.locator('#notes')).toBeVisible();
 });
+
+/* From the review: slow answers, and an address that always says what is open. */
+const USDC=RECORDED.buildings.find(b=>b.name==='USDC')!;
+for(const [what,path,name] of [['a guest',PLACE,SHORT],['one of the 21',`/city?building=${USDC.address.toLowerCase()}`,'USDC']] as const)test(`a link to ${what} opens also when the city answers late`,async({page})=>{
+  const answer=live(),began=Date.now();await openCity(page,async()=>{await new Promise(done=>setTimeout(done,Math.max(0,began+6500-Date.now())));return answer();},{flat:true,path,early:true,more:told()});await expect(say(page)).toHaveText(name,{timeout:15_000});expect(where(page)).toBe(path);
+});
+test('whoever went on is not called back by a late link',async({page})=>{
+  const answer=live(),began=Date.now();await openCity(page,async()=>{await new Promise(done=>setTimeout(done,Math.max(0,began+6500-Date.now())));return answer();},{flat:true,path:PLACE,early:true,more:told()});await page.waitForTimeout(4500);await box(page).fill('us');await page.waitForTimeout(5000);await expect(page.locator('html')).not.toHaveClass(/held/);
+});
+test('a list that changes while the building is read does not close the way to it',async({page})=>{
+  const began=Date.now();let slow=false,ready=()=>{};const held=new Promise<void>(done=>{ready=done;}),answer=told()[ASK],changed=()=>Date.now()-began>9000;
+  await openCity(page,()=>live(changed()?{buildings:RECORDED.buildings.map(b=>b.slot===9?{...b,count:7_654_321}:b)}:{})(),{flat:true,path:PLACE,more:{[ASK]:async(call:{path:string})=>{if(slow)await held;return answer(call);}}});
+  await expect(say(page)).toHaveText(SHORT);await page.getByRole('button',{name:'Back to the city'}).click();slow=true;await page.waitForTimeout(Math.max(0,8000-(Date.now()-began)));
+  // The list is asked for every ten seconds, the building waits for four.
+  await page.goBack();await expect.poll(()=>page.evaluate(()=>[...document.querySelectorAll('#buildings span')].some(item=>item.textContent==='7,654,321')),{intervals:[50],timeout:15_000}).toBe(true);ready();await expect(say(page)).toHaveText(SHORT);await expect(rows(page).first()).toHaveText('2 transactions in the last 24 hours');
+});
+test('after a guest a search for one of the 21 stands in the address as well',async({page})=>{
+  await openCity(page,live(),{flat:true,more:told()});await search(page,X);await expect(say(page)).toHaveText(SHORT);await search(page,'usdc');await expect(say(page)).toHaveText('USDC');const path=`/city?building=${USDC.address.toLowerCase()}`;expect(where(page)).toBe(path);
+  await page.reload();await expect(say(page)).toHaveText('USDC');await page.goBack();await expect(say(page)).toHaveText(SHORT);expect(where(page)).toBe(PLACE);
+});
+test('the own house never stands in the address, and following it is not counted as an address without a building',async({page})=>{
+  await openCity(page,live(),{flat:true,followed:()=>({addresses:[Y]}),more:told(),house:()=>({address:Y,count:1,counted:{from:T-86400,to:T},events:[]})});await search(page,X);await expect(say(page)).toHaveText(SHORT);await search(page,Y);await expect(say(page)).toHaveText('Your house');expect(where(page)).toBe('/city');
+  await page.getByRole('button',{name:'Buildings'}).click();await expect(page.locator('#own')).toBeVisible();await expect(page.locator('#mine')).toBeHidden();
+});

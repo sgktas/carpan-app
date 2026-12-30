@@ -15,9 +15,10 @@ test('a searched building is visited, by its name or by its address',async({page
   await expect(page.locator('#say')).toHaveText('Uniswap');await expect(page.locator('html')).toHaveClass(/held/);await expect(page.locator('#caption')).toBeFocused();
   await expect.poll(async()=>{const now=await camera(page);return Math.hypot(...now.map((value,k)=>value-before[k]));}).toBeGreaterThan(10);
   await search(page,` ${GATEWAY.address.toUpperCase().replace('0X','0x')} `);await expect(page.locator('#say')).toHaveText('Circle Gateway');
-  expect(new URL(page.url()).pathname+new URL(page.url()).search).toBe('/city');expect(await still(page)).toBe(true);
+  // What was searched for stands in the address of the page, until the way back.
+  expect(new URL(page.url()).pathname+new URL(page.url()).search).toBe(`/city?building=${GATEWAY.address.toLowerCase()}`);expect(await still(page)).toBe(true);
   // The way back empties the box and returns the keyboard to it.
-  await page.getByRole('button',{name:'Back to the city'}).click();await expect(box(page)).toBeFocused();await expect(box(page)).toHaveValue('');expect(errors).toEqual([]);
+  await page.getByRole('button',{name:'Back to the city'}).click();await expect(box(page)).toBeFocused();await expect(box(page)).toHaveValue('');expect(new URL(page.url()).search).toBe('');expect(errors).toEqual([]);
 });
 
 test('a search before the city was drawn still moves the camera',async({page})=>{
@@ -38,9 +39,16 @@ test('the own house is found although somebody else looked last on this device',
   await page.addInitScript(at=>localStorage.setItem('carpan-city-look',`${at}.ffff`),RECORDED.events[0].at);let calls=0;const mine={address:MINE,count:1,counted:{from:1,to:2},events:[]};
   await openCity(page,live(),{language:'tr',flat:true,early:true,house:async()=>{if(++calls>1)await new Promise(done=>setTimeout(done,1500));return mine;}});await search(page,MINE);await expect(page.locator('#say')).toHaveText('Evin');expect(calls).toBeGreaterThan(1);
 });
-test('a new list of buildings closes the card and empties the box',async({page})=>{
-  const now=live();let fresh=false;await openCity(page,()=>{const answer=now();return fresh?{...answer,buildings:answer.buildings.map((building,k)=>k===20?{...building,address:AWAY,name:null}:building)}:answer;},{flat:true});
-  await search(page,'uniswap');await expect(page.locator('#say')).toHaveText('Uniswap');await expect(box(page)).toHaveValue('uniswap');fresh=true;await expect(page.locator('html')).not.toHaveClass(/held/,{timeout:25_000});await expect(box(page)).toHaveValue('');
+/** A city whose last building changes as soon as `fresh` is set. */
+const renewed=()=>{const now=live(),state={fresh:false,answer:()=>{const answer=now();return state.fresh?{...answer,buildings:answer.buildings.map((building,k)=>k===20?{...building,address:AWAY,name:null}:building)}:answer;}};return state;};
+const listed=(page:Page)=>expect.poll(()=>page.evaluate(()=>document.querySelector('#buildings>ol')!.textContent!.includes('0xb2b2')),{timeout:25_000});
+test('a new list of buildings closes the card that was chosen from the old one, and empties the box',async({page})=>{
+  const state=renewed();await openCity(page,state.answer,{flat:true});await page.getByRole('button',{name:'Buildings'}).click();await page.locator('#buildings>ol button').filter({hasText:'Uniswap'}).first().click();await expect(page.locator('html')).toHaveClass(/held/);
+  await box(page).fill('us');state.fresh=true;await expect(page.locator('html')).not.toHaveClass(/held/,{timeout:25_000});await expect(box(page)).toHaveValue('');
+});
+test('a new list of buildings keeps the card of a searched building that is still there',async({page})=>{
+  const state=renewed();await openCity(page,state.answer,{flat:true});await search(page,'uniswap');await expect(page.locator('#say')).toHaveText('Uniswap');state.fresh=true;await listed(page).toBe(true);
+  await expect(page.locator('html')).toHaveClass(/held/);await expect(page.locator('#say')).toHaveText('Uniswap');
 });
 
 for(const [what,text,path] of [['a transaction',`https://explorer.arc.io/tx/${TX}`,`/arc/tx/${TX}`],['a block','1234567','/arc/blocks/1234567']] as const)test(`${what} opens in the Terminal, in the same tab`,async({page,context})=>{

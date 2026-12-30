@@ -139,7 +139,7 @@ Testler: `server/citySearch.test.ts`, `e2e/city-search.spec.ts`.
 - **Kimin binası:** aranan adres, yoksa en son takip edilen ve şehirde yeri olmayan adres. Aynı anda bir tanedir. Adres 21 binadan biriyse ya da okurun kendi eviyse ikinci bina çıkmaz.
 - **Kart:** kısa adres (ad yalnız `server/cityNames.ts` listesinden gelir), son 24 saatin işlemi ve bilinen doğruluk düzeyi. 21 bina dünün tamamını sayar, bu yüzden misafirin sayısı "Binalar" listesinde onların yanına yazılmaz.
 - **Telefonda** kart açıkken son 60 saniyenin sayaçları ve model künyesi gizlenir, bina yazıların üstünde açıkta kalır. "Şehre dön" ile geri gelirler.
-- **Bağlantı:** bina `/city?building=0x…` adresindedir. Yenileme, geri düğmesi ve paylaşılan bağlantı aynı binayı açar. "Şehre dön" aranan binayı kaldırır, takip edileni bırakır.
+- **Bağlantı:** bina `/city?building=0x…` adresindedir. Yenileme, geri düğmesi ve paylaşılan bağlantı aynı binayı açar; sunucu geç yanıt verirse bina yanıt gelince açılır. Aranan 21 binadan biri de adreste durur, okurun kendi evi hiçbir zaman yazılmaz. Haritadan ya da listeden seçmek adresi değiştirmez. "Şehre dön" aranan binayı kaldırır, takip edileni bırakır.
 - **Gece liste değişince:** adres 21 bina arasına girerse misafir gider, açık kart adresin yeni yerine geçer.
 - **Kesinti:** kayıt oynarken sayı yazmaz. Sunucu yanıt vermezse kart bunu söyler ve Terminal bağlantısını verir; sayfaya dönünce yeniden sorulur. 3B açılmayan cihazda kart aynı çalışır.
 - **Şehir yeniden kurulmaz:** misafirin duvarları ayrıdır. Misafir yokken şehrin her duvarı ve ağacı eskisiyle aynıdır; `e2e/city-guest.spec.ts` bunu bir sayıyla denetler.
