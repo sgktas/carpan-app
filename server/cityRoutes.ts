@@ -1,11 +1,12 @@
 import type {Database} from 'bun:sqlite';
 import {Router,type Request,type Response} from 'express';
 import type {LiveTx} from '../src/chain-explorer';
-import {BUILD_MS,DELAY_S,WINDOW_S,type CityAnswer,type CityAway,type CityFollowing,type CityHome,type Counted} from '../src/city/contract';
+import {BUILD_MS,DELAY_S,WINDOW_S,type CityAnswer,type CityAway,type CityFollowing,type CityGuest,type CityHome,type Counted} from '../src/city/contract';
 import {methodNames} from './arcMethodNames';
 import {openRecordReader,recordPath,type RecordReader} from './arcRecord';
 import {crawler} from './arcWalletRateLimit';
 import {cityAway,cityEvent,cityOwn} from './cityEvents';
+import {nameFor} from './cityNames';
 import {createCityPlaces} from './cityPlaces';
 import {safeError} from './safeLog';
 
@@ -40,6 +41,12 @@ export function createCityRoutes(db:Database,{userOf=()=>null,file=recordPath(db
     return {made:clock(),at:head&&head.at,head:JSON.stringify({buildings,counted,changed,head}).slice(0,-1),rest:`,"events":${JSON.stringify(events)}}`,txs:span?txs:[],covered:span,counts:new Map<string,number>()};
   };
   const fresh=()=>{const now=clock();if(!summary||now-summary.made>=BUILD_MS||now<summary.made)summary=build();return summary;};
+  /** Transactions of one address and the time they cover; asked of the record at most once for each summary. */
+  const countFor=(address:string):Pick<CityHome,'count'|'counted'>=>{
+    const {covered,counts}=fresh();if(!covered)return {count:null,counted:null};let count=counts.get(address)??null;
+    if(count===null)try{count=open()?.countOf(address)??null;if(count!==null)counts.set(address,count);}catch(error){failed(error);}
+    return {count,counted:count===null?null:covered};
+  };
   /** From what the city still had to show at the last look, up to the minute that it shows now. */
   const awayOf=(address:string,since:number,{from,to}:Counted):CityAway|null=>{
     const after=since-DELAY_S,whole=after>=from;
@@ -75,9 +82,15 @@ export function createCityRoutes(db:Database,{userOf=()=>null,file=recordPath(db
     if(asked.length>1||asked.length===1&&!(typeof since==='string'&&/^\d{1,10}$/.test(since)))return void res.status(400).json({error:'Şehir isteği okunamadı.',code:'invalid_query'});
     const user=userOf(req),wallet=user?db.query('SELECT wallet_address AS address,wallet_verified_at AS proven FROM users WHERE id=?').get(user) as {address:string|null;proven:string|null}|null:null,address=wallet?.proven&&/^0x[0-9a-f]{40}$/i.test(wallet.address||'')?wallet.address!.toLowerCase():null;
     if(!address)return void res.json({address:null,count:null,counted:null,events:[]} satisfies CityHome);
-    const {txs,covered,counts}=fresh();let count=covered?counts.get(address)??null:null;
-    if(covered&&count===null)try{count=open()?.countOf(address)??null;if(count!==null)counts.set(address,count);}catch(error){failed(error);}
-    res.json({address,count,counted:count===null?null:covered,events:txs.flatMap(tx=>cityOwn(tx,address)??[]),...(since===undefined?{}:{away:covered&&count!==null?awayOf(address,Number(since),covered):null})} satisfies CityHome);
+    const {txs}=fresh(),{count,counted}=countFor(address);
+    res.json({address,count,counted,events:txs.flatMap(tx=>cityOwn(tx,address)??[]),...(since===undefined?{}:{away:counted?awayOf(address,Number(since),counted):null})} satisfies CityHome);
+  });
+  /** The building of a searched address. Everybody may ask, so it says nothing about who does, and the address is not written down. */
+  router.get('/building',(req:Request,res:Response)=>{
+    res.set('Cache-Control','no-store');res.set('X-Robots-Tag','noindex, nofollow');
+    const asked=Object.keys(req.query),value=req.query.address;
+    if(asked.length!==1||typeof value!=='string'||!/^0x[0-9a-f]{40}$/i.test(value))return void res.status(400).json({error:'Şehir isteği okunamadı.',code:'invalid_query'});
+    const address=value.toLowerCase();res.json({address,...nameFor(db,address),...countFor(address)} satisfies CityGuest);
   });
   return {router,refresh:()=>places.refresh().catch(error=>{failed(error);return false;})};
 }

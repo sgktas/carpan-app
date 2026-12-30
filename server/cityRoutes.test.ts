@@ -6,7 +6,7 @@ import type {Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {LiveTx} from '../src/chain-explorer';
-import type {CityAnswer,CityFollowing,CityHome} from '../src/city/contract';
+import type {CityAnswer,CityFollowing,CityGuest,CityHome} from '../src/city/contract';
 import {toldAmounts,type RecordPage} from '../src/tx-filter';
 import {initArcMovements} from './arcMovements';
 import {initMethodNames} from './arcMethodNames';
@@ -36,7 +36,8 @@ async function city(options:{limit?:number;break?:(reader:RecordReader)=>RecordR
   closing.push(async()=>{now+=3600_000;await get();await fetch(`${base}/arc/transactions`);server.close();db.close();});
   const following=async(user='',query='')=>{const response=await fetch(`${base}/arc/city/following${query}`,{headers:{'x-forwarded-for':'10.0.0.1',...(user?{'x-user':user}:{})}});return {status:response.status,headers:response.headers,body:await response.json() as CityFollowing};};
   const home=async(user='',query='')=>{const response=await fetch(`${base}/arc/city/home${query}`,{headers:{'x-forwarded-for':'10.0.0.1',...(user?{'x-user':user}:{})}});return {status:response.status,headers:response.headers,body:await response.json() as CityHome};};
-  return {db,file,base,get,following,home,counts:()=>counts,refresh:own.refresh,summaries:()=>summaries,pass:(ms:number)=>{now+=ms;}};
+  const building=async(query='')=>{const response=await fetch(`${base}/arc/city/building${query}`,{headers:{'x-forwarded-for':'10.0.0.1'}});return {status:response.status,headers:response.headers,body:await response.json() as CityGuest&{code?:string}};};
+  return {db,file,base,get,following,home,building,counts:()=>counts,refresh:own.refresh,summaries:()=>summaries,pass:(ms:number)=>{now+=ms;}};
 }
 const recorded=(file:string)=>{const store=openRecord(file);closing.unshift(()=>store.close());return store;};
 
@@ -176,3 +177,32 @@ test('what came is not added up for a program with a thousand transactions, nor 
   const quiet=spyOn(console,'error').mockImplementation(()=>{});
   try{const broken=await city({break:reader=>({...reader,ownOf:()=>{throw new Error('disk');}})}),other=recorded(broken.file);other.add({number:10,at:START,txs:[sent(1)]},{});owner(broken,'alice',B);const {status,body}=await broken.home('alice','?since=0');expect([status,body.count,body.away]).toEqual([200,1,null]);}finally{quiet.mockRestore();}
 });
+
+/* The building of a searched address. */
+const UNKNOWN={address:B,name:null,level:'address',source:null,count:null,counted:null} as const;
+test('any address can be asked about, with its own span and no made-up name',async()=>{
+  const one=await city(),store=recorded(one.file);store.add({number:10,at:START-3,txs:[sent(1),sent(2)]},{});
+  const {status,headers,body}=await one.building(`?address=${B.toUpperCase().replace('0X','0x')}`);
+  expect(status).toBe(200);expect(headers.get('cache-control')).toBe('no-store');expect(headers.get('x-robots-tag')).toContain('noindex');
+  expect(body).toEqual({address:B,name:null,level:'address',source:null,count:2,counted:{from:START-3,to:START-3}});
+  expect((await one.building('?address=0x'+'c3'.repeat(20))).body.count).toBe(0);
+  // What everybody gets does not learn who was searched for.
+  expect(JSON.stringify((await one.get()).body.buildings)).not.toContain(B);
+});
+test('a name comes only from the list of the city',async()=>{expect((await (await city()).building('?address=0x3600000000000000000000000000000000000000')).body).toMatchObject({name:'USDC',level:'verified'});});
+test('without a record, or with one that cannot be read, there is an address and no number',async()=>{
+  const quiet=spyOn(console,'error').mockImplementation(()=>{});
+  try{
+    expect((await (await city()).building(`?address=${B}`)).body).toEqual(UNKNOWN);
+    const broken=await city({break:reader=>({...reader,countOf:()=>{throw new Error('disk');}})}),store=recorded(broken.file);store.add({number:10,at:START,txs:[sent(1)]},{});expect(await broken.building(`?address=${B}`)).toMatchObject({status:200,body:UNKNOWN});
+  }finally{quiet.mockRestore();}
+});
+test('a hundred questions about one address read the record once',async()=>{
+  const one=await city(),store=recorded(one.file);store.add({number:10,at:START-3,txs:[sent(1)]},{});
+  const answers=await Promise.all(Array.from({length:100},()=>one.building(`?address=${B}`)));expect(answers.every(item=>item.body.count===1)).toBe(true);expect([one.summaries(),one.counts()]).toEqual([1,1]);
+});
+test('anything but one whole address is refused',async()=>{
+  const one=await city();for(const query of ['','?address=','?address=0x12',`?address=${B}0`,`?address=${A}&address=${B}`,`?address=${A}&x=1`,`?address[]=${A}`])expect([query,await one.building(query)]).toMatchObject([query,{status:400,body:{code:'invalid_query'}}]);
+  expect(one.counts()).toBe(0);
+});
+test('the live guard covers the question about a building',async()=>{const one=await city({limit:1});expect((await one.building(`?address=${B}`)).status).toBe(200);expect(await one.building(`?address=${B}`)).toMatchObject({status:429,body:{code:'live_rate_limited'}});});
