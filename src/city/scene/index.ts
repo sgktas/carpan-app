@@ -27,6 +27,7 @@ export {openCard} from './share';
 // Needed only while the city moves, so they come with this code and not with the page.
 export {catchUp,createDispatcher} from '../dispatcher';
 export {createGovernor} from '../quality';
+export {ownLabel,signOf} from '../signs';
 
 /** Frees everything that the scene put on the graphics card. */
 function release({scene,renderer,trash}:Stage,extra:readonly THREE.Texture[]){

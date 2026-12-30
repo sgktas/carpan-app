@@ -8,7 +8,7 @@ import type {createDispatcher} from './dispatcher';
 import type {CityScene} from './scene';
 import {findNamed,readSearch,terminalUrl} from './search';
 import {markOwn} from './traffic';
-import {amount,ownLabel,signOf} from './words';
+import {amount} from './words';
 
 const STORED='carpan-language',root=document.documentElement,mark=(name:string)=>performance.mark(`city:${name}`);
 // An address with a # belongs to the Terminal; a server never sees that part.
@@ -186,7 +186,7 @@ let wanted:FeedState|null=null,shown='',opening:Promise<void>|null=null;
 const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state.changed]);
 async function build({buildings,counted,changed}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=scene.createGovernor(level);
-  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,balloon,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
+  const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,balloon,signOf:building=>scene.signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>scene.ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
   if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);next.guest(guest);next.greet(greeted);const sent=dispatcher=scene.createDispatcher(next);behind=taken=>scene.catchUp(next,sent,taken);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');

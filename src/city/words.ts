@@ -1,4 +1,4 @@
-import {GUEST,HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CitySum,type Counted} from './contract';
+import {type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CitySum,type Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -76,26 +76,10 @@ export function sentence(event:CityEvent,language:CityLanguage):string{
   return turkish?'Bir uygulama kullanıldı':'An app was used';
 }
 
-/** What rides above the reader's own payment; null when no money came or left. */
-export function ownLabel(event:CityEvent,language:CityLanguage):string|null{
-  const sum=amount(event,language);if(!sum||!event.own||event.own.way==='act')return null;const turkish=language==='tr';return event.own.way==='in'?turkish?`Sana ${sum}`:`To you: ${sum}`:turkish?`Senden ${sum}`:`From you: ${sum}`;
-}
-
 export const short=(address:string)=>`${address.slice(0,6)}…${address.slice(-4)}`;
 /** Uniswap has two routers in the city; the older one says so. */
 const EARLIER='0x4fca4a51ab4f23a7447b3284fbd7d73289a89fb1';
 export const nameOf=(building:CityBuilding,language:CityLanguage)=>building.name===null?short(building.address):building.address===EARLIER?`${building.name} (${words(language).earlier})`:building.name;
-/** What a building's roof says about the last day; null when nothing stands out. */
-function markOf({slot,count}:CityBuilding,changed:CityChange|null|undefined,language:CityLanguage):string|null{
-  const w=words(language);if(changed?.fresh?.slot===slot)return w.fresh;if(changed?.grown?.slot!==slot)return null;
-  const {was}=changed.grown,percent=was?Math.round(((count??0)/was-1)*100):0;return percent<1?w.grown:language==='tr'?`+%${number(percent,language)}`:`+${number(percent,language)}%`;
-}
-/** What stands on the roof. A name that only the contract gives itself never stands alone. The building that somebody searched for always says who it is. */
-export function signOf(building:CityBuilding,language:CityLanguage,changed?:CityChange|null,/** The reader follows it. */mine=false):{name:string;note:string|null}|null{
-  if(building.slot===HOUSE)return {name:words(language).house,note:null};
-  const mark=[mine?words(language).mine:null,markOf(building,changed,language)].filter(Boolean).join(', ')||null,warning=building.level==='contract'?words(language).contract:null;
-  return building.name===null&&!mark&&building.slot!==GUEST?null:{name:nameOf(building,language),note:mark&&warning?`${mark}. ${warning}`:mark??warning};
-}
 /** Followed addresses that are not among the buildings; null when there is none. */
 export const awayLine=(n:number,language:CityLanguage):string|null=>n?words(language)[n===1?'awayOne':'away'].replace('{n}',number(n,language)):null;
 const clock=(at:number,language:CityLanguage,zone:string|undefined,seconds:boolean)=>{
