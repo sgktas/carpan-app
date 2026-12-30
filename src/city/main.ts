@@ -18,11 +18,12 @@ let stored:unknown=null;try{stored=localStorage.getItem(STORED);}catch{/* Privat
 type Test={level?:number;frame?:number};
 const local=['127.0.0.1','localhost'].includes(location.hostname),test:Test=local?(window as unknown as {__cityTest?:Test}).__cityTest??{}:{};
 const canvas=document.getElementById('city') as HTMLCanvasElement,labels=document.getElementById('labels')!,balloon=document.getElementById('away')!;
-let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,/** For what piled up while nobody looked. */behind=(_:{event:CityEvent;late:number}[])=>{},lost=false,level=test.level??0;
+let /** Grows with every search, and when the reader goes on to something else. */searches=0,city:CityScene|null=null,dispatcher:ReturnType<typeof createDispatcher>|null=null,/** For what piled up while nobody looked. */behind=(_:{event:CityEvent;late:number}[])=>{},lost=false,level=test.level??0,/** The building that the welcome names. */greeted:number|null=null;
 
 const page=createPage(cityLanguage(new URLSearchParams(location.search).get('lang'),stored,navigator.languages),{
   search:text=>void search(text),calm:()=>{searches++;},visit:slot=>visit(slot),home:()=>city?.home(),leave:()=>leave(),follow:address=>void follow(address),hour:value=>city?.setHour(value),
-  async share(building,language){const {shareCard}=await code;return city&&wanted?shareCard(city,building,wanted.counted,language):null;},
+  share:building=>void code.then(({openCard})=>{if(city&&wanted)return openCard(city,building,wanted.counted,page.language());}).catch(()=>{}),
+  greet:slot=>{greeted=slot;city?.greet(slot);},open:address=>{searched=address;explore(cityPath(location.search,address));void openSearched();},
   language(next){try{localStorage.setItem(STORED,next);}catch{/* Private browsing */}city?.rename();},
 });
 function visit(slot:number){city?.visit(slot,slot===HOUSE&&page.tall());}
@@ -110,7 +111,7 @@ function driveEarly(){const now=performance.now(),list=early;early=[];if(city&&d
 let moving=false;setInterval(()=>{if(!moving&&!document.hidden)tick(.25);},250);
 
 /* ---------- The welcome in front of the city ---------- */
-function explore(){if(!root.classList.contains('welcome'))return;history.pushState(null,'','/city');page.welcome(false);if(!opened){opened=true;feed.open();}}
+function explore(path='/city'){if(!root.classList.contains('welcome'))return false;history.pushState(null,'',path);page.welcome(false);if(!opened){opened=true;feed.open();}return true;}
 document.getElementById('explore')!.addEventListener('click',event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();explore();});
 addEventListener('popstate',()=>{const home=!location.pathname.startsWith('/city');if(home!==root.classList.contains('welcome'))page.welcome(home);turnTo(home?null:addressIn(location.search));});
 
@@ -123,7 +124,7 @@ async function search(text:string){
   if(asked.kind==='address'||asked.kind==='name'){
     const slow=setTimeout(()=>{if(mine===searches)page.searching(true);},QUIET);await known();
     const named=asked.kind==='name'?findNamed(asked.value,wanted?.buildings??[]):null,place=asked.kind==='address'?await lookUp(asked.value):named;clearTimeout(slow);if(mine!==searches)return;page.searching(false);
-    if(place){explore();if('guest' in place){searched=place.guest.address;const path=cityPath(location.search,searched);if(location.pathname+location.search!==path)history.pushState(null,'',path);}return arriveAt(place);}
+    if(place){let path='/city';if('guest' in place){searched=place.guest.address;path=cityPath(location.search,searched);}if(!explore(path)&&'guest' in place&&location.pathname+location.search!==path)history.pushState(null,'',path);return arriveAt(place);}
   }
   const url=terminalUrl(asked);if(url)location.assign(url);else page.puzzled();
 }
@@ -137,7 +138,7 @@ async function readGuest(address:string):Promise<Guest>{
 }
 /** The last 24 hours went on while nobody looked. */
 async function refreshGuest(){const old=guest;if(!old)return;const next=await readGuest(old.address);if(guest===old&&!next.unread)stand(next);}
-function stand(next:Guest|null){guest=next;seated=next?.address??null;page.guest(next);city?.guest(next);}
+function stand(next:Guest|null){guest=next;seated=next?.address??null;city?.guest(next);page.guest(next);}
 /** Gives the place to whom it belongs now. */
 async function seat(){
   if(!ready||!wanted)return;const next=guestOf(searched,[...followed],wanted.buildings,address);if(next===seated&&!guest?.unread)return;
@@ -176,7 +177,7 @@ const key=(state:FeedState)=>JSON.stringify([state.buildings,state.counted,state
 async function build({buildings,counted,changed}:FeedState){
   const scene=await code,kit=scene.kit??scene.loadKit();scene.kit=null;const governor=scene.createGovernor(level);
   const next=await scene.createCity(canvas,{buildings,counted,kit,level,labels,balloon,signOf:building=>signOf(building,page.language(),changed,follows(building)),followed,marked:[changed?.fresh?.slot,changed?.grown?.slot].filter(slot=>slot!==undefined),amountOf:event=>amount(event,page.language()),ownOf:event=>ownLabel(event,page.language()),phone:innerWidth<760,calm:matchMedia('(prefers-reduced-motion:reduce)').matches});
-  if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);next.guest(guest);const sent=dispatcher=scene.createDispatcher(next);behind=taken=>scene.catchUp(next,sent,taken);if(page.hour()!==1)next.setHour(page.hour());
+  if(lost)return next.dispose();city=next;next.flag(followed);next.house(!!address);next.guest(guest);next.greet(greeted);const sent=dispatcher=scene.createDispatcher(next);behind=taken=>scene.catchUp(next,sent,taken);if(page.hour()!==1)next.setHour(page.hour());
   next.onPick(picked=>{if(picked)explore();page.choose(picked);if(!picked)return;if('slot' in picked)visit(picked.slot);else next.follow(picked.event.hash);});
   driveEarly();await next.ready;if(city!==next)return;mark('ready');
   // Opened from the search or the list before there was a camera.

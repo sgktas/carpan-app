@@ -1,6 +1,9 @@
 import {expect,test,type Page} from '@playwright/test';
-import {mockApi,openAs} from './support/api';
+import {GUEST,type CityGuest} from '../src/city/contract';
+import {countLine,nameOf,words} from '../src/city/words';
+import {MEMBER,Refusal,mockApi,openAs,type Call} from './support/api';
 import {laterFiles} from './support/built';
+import {RECORDED,T,live,openCity,type Hook as CityHook} from './support/city';
 
 // nginx gives this file for the plain address on a first visit (server/releaseNginx.test.ts); here it is opened by its own name.
 const HOME='/welcome.html',NOW=1_798_470_000,ANSWER={buildings:[],counted:null,head:{block:1,at:NOW},age:0,events:[{hash:'0x'+'a'.repeat(64),at:NOW-21,block:1,say:'sent',coin:'USDC',units:5_000_000_000,to:null}]};
@@ -64,4 +67,76 @@ test('in the moving city the words stay free, and only a vehicle or a building l
   await expect(async()=>{const at=await page.evaluate(()=>{const {city}=(window as unknown as Hook).__city;return city!.inspect().vehicles.map(car=>city!.screenOf(car.event.hash)).find(p=>p&&p[0]>760&&p[0]<1200&&p[1]>200&&p[1]<560)??null;});expect(at).not.toBeNull();await page.mouse.click(at![0],at![1]);await expect(hero(page)).toBeHidden({timeout:500});}).toPass({timeout:40_000});
   expect(new URL(page.url()).pathname).toBe('/city');await expect(page.locator('#acts>*').first()).toBeVisible();
   await page.goBack();await expect(hero(page)).toBeVisible();await expect(page.locator('#acts')).toBeHidden();
+});
+
+/* Whoever follows a building finds it on the welcome page. */
+const X='0x'+'a207'.repeat(10),SHORT='0xa207…a207',GUEST_X:CityGuest={address:X,name:null,level:'address',source:null,count:2,counted:{from:T-86400,to:T}};
+const back=(page:Page)=>page.locator('#back'),about=(page:Page)=>page.locator('#hero>p'),mine=(more:Record<string,unknown>={})=>({'/auth/status':MEMBER,'/arc/city/building':(call:Call)=>({...GUEST_X,address:new URLSearchParams(call.path.split('?')[1]).get('address')!}),...more});
+const where=(page:Page)=>{const {pathname,search}=new URL(page.url());return pathname+search;};
+
+for(const [language,line] of [['tr','Takip ediyorsun. Son 24 saatte 2 işlem'],['en','Following. 2 transactions in the last 24 hours']] as const)test(`whoever follows a building finds it on the welcome page (${language})`,async({page})=>{
+  test.setTimeout(120_000);const errors=await openCity(page,live(),{language,path:HOME,followed:()=>({addresses:[X]}),more:mine()}),w=words(language);
+  await expect(back(page).locator('b')).toHaveText(SHORT);await expect(back(page).locator('small')).toHaveText(line);await expect(about(page)).toBeHidden();await expect(page.locator('#enter')).toHaveText(w.account);
+  // It stands below the box, as the draft shows.
+  expect((await back(page).boundingBox())!.y).toBeGreaterThan((await page.locator('#find').boundingBox())!.y);
+  await expect.poll(()=>page.evaluate(()=>(window as unknown as CityHook).__city.city!.inspect().flags.map(flag=>flag.slot))).toEqual([GUEST]);
+  await expect(back(page)).toHaveAttribute('href',`/city?building=${X}`);await back(page).click();await expect(hero(page)).toBeHidden();await expect(page.locator('#say')).toHaveText(SHORT);await expect(page.locator('#rows p').first()).toHaveText(w.mine);expect(where(page)).toBe(`/city?building=${X}`);
+  // One press on the back button is enough.
+  await page.goBack();await expect(hero(page)).toBeVisible();await expect(back(page)).toBeVisible();expect(where(page)).toBe(HOME);expect(errors).toEqual([]);
+});
+
+test('a followed building of the 21 is shown as well',async({page})=>{
+  const [older,newest]=RECORDED.buildings.filter(b=>b.name);let asked=0;await openCity(page,live(),{language:'tr',flat:true,path:HOME,followed:()=>({addresses:[newest.address,X,older.address]}),more:mine({'/arc/city/building':()=>{asked++;return GUEST_X;}})});
+  // Yesterday is told as yesterday: the two ways of counting never mix.
+  await expect(back(page).locator('b')).toHaveText(nameOf(newest,'tr'));await expect(back(page).locator('small')).toHaveText(`Takip ediyorsun. ${countLine(newest,RECORDED.counted,'tr')}`);expect(asked).toBe(1);
+  await back(page).click();await expect(page.locator('#say')).toHaveText(nameOf(newest,'tr'));expect(where(page)).toBe(`/city?building=${newest.address.toLowerCase()}`);await page.reload();await expect(page.locator('#say')).toHaveText(nameOf(newest,'tr'));
+});
+
+test('a member without follows sees the first page with Account',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,path:HOME,more:mine()});await expect(page.locator('#enter')).toHaveText('Hesabım');await expect(back(page)).toBeHidden();await expect(about(page)).toHaveText('Bu şehirdeki her araç gerçek bir işlem. Adresini ya da kontratını ara, şehirdeki binasını gör. Bakmak için üyelik gerekmez.');
+  await page.getByRole('button',{name:'EN'}).click();await expect(about(page)).toHaveText('Every vehicle in this city is a real transaction. Search for your address or contract and see its building. No account needed to look.');
+});
+
+test('without an answer the page is that of a first visit',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,path:HOME,followed:()=>new Refusal(503,'closed'),more:{'/auth/status':()=>new Refusal(503,'closed')}});await page.waitForTimeout(700);
+  await expect(back(page)).toBeHidden();await expect(about(page)).toBeVisible();await expect(page.locator('#enter')).toHaveText('Giriş yap');
+});
+
+test('an address that could not be read is shown without a number',async({page})=>{
+  await openCity(page,live(),{language:'tr',flat:true,path:HOME,followed:()=>({addresses:[X]}),more:mine({'/arc/city/building':()=>new Refusal(503,'closed')})});await expect(back(page).locator('b')).toHaveText(SHORT);await expect(back(page).locator('small')).toHaveText('Takip ediyorsun');
+});
+
+for(const [width,height] of [[320,568],[360,560],[393,660],[390,844],[667,375],[852,340],[820,1180],[1280,620],[1440,860]] as const)test(`the row of the followed building covers nothing, ${width} by ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});await hold(page);await mockApi(page,{'/arc/city':live(),'/arc/city/following':()=>({addresses:[X]}),'/arc/city/home':{address:null,count:null,counted:null,events:[]},...mine()});
+  for(const language of ['tr','en'] as const){
+    await openAs(page,HOME,{language});await expect(back(page)).toBeVisible();await expect(page.locator('#pace')).not.toBeEmpty();
+    expect([language,await page.evaluate(()=>{const boxes=['#site','.tools','#hero','#caption','#notes'].map(name=>{const {left,top,right,bottom}=document.querySelector(name)!.getBoundingClientRect();return {name,left,top,right,bottom};}),bad:string[]=[];
+      for(const box of boxes)if(box.left<0||box.top<0||box.right>innerWidth+.5||box.bottom>innerHeight+.5)bad.push(`${box.name} leaves the screen`);
+      boxes.forEach((a,k)=>{for(const b of boxes.slice(k+1))if(a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5)bad.push(`${a.name} and ${b.name}`);});return bad;})]).toEqual([language,[]]);
+  }
+});
+
+const upper=(page:Page,slot:number)=>page.evaluate(slot=>{const seen=(window as unknown as CityHook).__city.city!.inspect(),box=seen.signs.find(sign=>sign.slot===slot)?.box,flag=seen.flags.find(item=>item.slot===slot)?.at,top=Math.max(...['#site','.tools'].map(name=>document.querySelector(name)!.getBoundingClientRect().bottom)),low=document.querySelector('#hero h1')!.getBoundingClientRect().top;
+  return !!box&&!!flag&&box[0]>=0&&box[2]<=innerWidth&&box[1]>=top&&box[3]<=low&&flag[0]>0&&flag[0]<innerWidth&&flag[1]>top&&flag[1]<low;},slot);
+for(const [width,height] of [[393,660],[360,560]] as const)for(const language of ['tr','en'] as const)test(`on a phone the followed building and its name are on the screen, above the words (${width} by ${height}, ${language})`,async({page})=>{
+  test.setTimeout(120_000);await page.setViewportSize({width,height});await openCity(page,live(),{language,path:HOME,followed:()=>({addresses:[X]}),more:mine()});await expect.poll(()=>upper(page,GUEST),{timeout:20_000}).toBe(true);
+  // The name does not come and go.
+  await page.waitForTimeout(1500);expect(await upper(page,GUEST)).toBe(true);
+});
+test('on a phone every one of the 21 can be greeted',async({page})=>{
+  test.setTimeout(240_000);await page.setViewportSize({width:393,height:660});let list=[RECORDED.buildings[0].address];await openCity(page,live(),{language:'tr',path:HOME,followed:()=>({addresses:list}),more:mine()});const hidden:string[]=[];
+  for(const building of RECORDED.buildings){
+    list=[building.address];await page.evaluate(()=>{for(const hidden of [true,false]){Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});document.dispatchEvent(new Event('visibilitychange'));}});await expect(back(page).locator('b')).toHaveText(nameOf(building,'tr'));
+    await expect.poll(()=>upper(page,building.slot),{timeout:8000}).toBe(true).catch(()=>{hidden.push(`${building.slot} ${nameOf(building,'tr')}`);});
+  }
+  expect(hidden).toEqual([]);
+});
+test('a computer keeps its view, and with reduced motion a phone does not fly',async({page,context})=>{
+  test.setTimeout(120_000);const camera=(tab:Page)=>tab.evaluate(()=>(window as unknown as CityHook).__city.city!.inspect().camera);
+  await page.setViewportSize({width:1280,height:800});await page.emulateMedia({reducedMotion:'reduce'});await openCity(page,live(),{path:HOME,more:mine()});await page.waitForTimeout(500);const usual=await camera(page);
+  let list:string[]=[];const other=await context.newPage();await other.setViewportSize({width:1280,height:800});await other.emulateMedia({reducedMotion:'reduce'});await openCity(other,live(),{path:HOME,followed:()=>({addresses:[X]}),more:mine()});await expect(back(other)).toBeVisible();await other.waitForTimeout(500);expect((await camera(other)).every((n,k)=>Math.abs(n-usual[k])<.5)).toBe(true);await other.close();
+  const phone=await context.newPage();await phone.setViewportSize({width:393,height:660});await phone.emulateMedia({reducedMotion:'reduce'});await openCity(phone,live(),{path:HOME,followed:()=>({addresses:list}),more:mine()});await phone.waitForTimeout(500);const before=await camera(phone);list=[X];
+  // Every place that the camera takes until it stands at the building.
+  const places=await phone.evaluate(async()=>{const city=(window as unknown as CityHook).__city.city!,seen=new Set([city.inspect().camera.map(Math.round).join()]);for(const hidden of [true,false]){Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});document.dispatchEvent(new Event('visibilitychange'));}const end=performance.now()+15_000;for(let left=30;left&&performance.now()<end;){await new Promise(requestAnimationFrame);seen.add(city.inspect().camera.map(Math.round).join());if(seen.size>1)left--;}return [...seen];});
+  expect(places).toHaveLength(2);expect((await camera(phone)).some((n,k)=>Math.abs(n-before[k])>5)).toBe(true);
 });

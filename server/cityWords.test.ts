@@ -1,7 +1,8 @@
 import {expect,test} from 'bun:test';
 import {GUEST,HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityOwn} from '../src/city/contract';
 import {markOwn} from '../src/city/traffic';
-import {awayLine,awayWords,cardOf,changeRows,grownLine,houseLine,nameOf,ownLabel,period,place,sentence,signOf,words} from '../src/city/words';
+import {cardOf} from '../src/city/card';
+import {awayLine,awayWords,changeRows,grownLine,houseLine,nameOf,ownLabel,period,place,sentence,signOf,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};

@@ -66,13 +66,14 @@
     <main>
       <section id="hero">
         <h1 data-word="ask">What is happening on Arc right now?</h1>
-        <p data-word="about">Every vehicle in this city is a real transaction. Search transactions, addresses and contracts in the Terminal and open their details. No account needed to look.</p>
+        <p data-word="about">Every vehicle in this city is a real transaction. Search for your address or contract and see its building. No account needed to look.</p>
         <form id="find" role="search">
           <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.6" /><path d="m13 13 4.2 4.2" /></svg>
           <input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Address or transaction" aria-describedby="hint" placeholder="Address or transaction" />
           <button data-word="search">Search</button>
           <p id="hint" role="alert"></p>
         </form>
+        <a id="back" href="/city" hidden><i></i><span><b></b> <small></small></span></a>
         <div><a id="terminal" href="/arc" data-word="enter">Open the Terminal</a><a id="explore" href="/city" data-word="explore">Explore the city</a></div>
       </section>
       <section id="changes" hidden>

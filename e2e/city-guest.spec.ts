@@ -139,5 +139,18 @@ test('a new list keeps the guest and its open card',async({page})=>{
 });
 test('a search from the welcome page goes to the new building',async({page})=>{
   await openCity(page,live(),{flat:true,path:'/welcome.html',more:told()});await search(page,X);await expect(page.locator('#hero')).toBeHidden();await expect(say(page)).toHaveText(SHORT);expect(where(page)).toBe(PLACE);
-  await page.goBack();await page.goBack();await expect(page.locator('#hero')).toBeVisible();await expect(box(page)).toHaveValue('');
+  await page.goBack();await expect(page.locator('#hero')).toBeVisible();await expect(box(page)).toHaveValue('');
+});
+
+test('a link flies to the building also where the city comes with its first flight',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});await page.setViewportSize({width:393,height:660});await openCity(page,live(),{path:PLACE,more:told()});await expect(say(page)).toHaveText(SHORT);
+  const middle=()=>page.evaluate(()=>{const at=(window as unknown as Hook).__city.city!.inspect().guest!;return Math.abs(at[0]-innerWidth/2)<60&&at[1]>60&&at[1]<innerHeight*.7;});
+  await expect.poll(middle,{timeout:20_000}).toBe(true);await page.waitForTimeout(3000);expect(await middle()).toBe(true);
+});
+
+for(const language of ['tr','en'] as const)test(`on a phone the words of the card leave the building in sight (${language})`,async({page})=>{
+  await page.setViewportSize({width:393,height:660});await openCity(page,live(),{language,path:PLACE,more:told()});await expect(say(page)).toHaveText(SHORT);await page.waitForTimeout(800);
+  // The roof and most of the walls stand between the bar and the words; the numbers of the last minute come back with the city.
+  const [roof,words]=await page.evaluate(()=>[(window as unknown as Hook).__city.city!.inspect().guest![1],document.querySelector('#say')!.getBoundingClientRect().top]);expect(words-roof).toBeGreaterThan(150);
+  await expect(page.locator('#legend')).toBeHidden();await page.locator('#acts button').last().click();await expect(page.locator('#legend')).toBeVisible();await expect(page.locator('#notes')).toBeVisible();
 });

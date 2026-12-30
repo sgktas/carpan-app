@@ -19,11 +19,11 @@ export type CityScene={
   inspect():{camera:number[];vehicles:readonly Vehicle[];trains:number;badNumbers:number;/** Roof names on the screen: left, top, right, bottom. */signs:{slot:number;box:readonly number[]|null;at:readonly number[]}[];/** The middle of each cloth on the screen. */flags:{slot:number;at:[number,number]}[];/** The middle of the reader's house on the screen; null while there is none. */house:[number,number]|null;/** The roof of the guest on the screen; null while there is none. */guest:[number,number]|null;/** The same number is the same city, whoever looks at it. */walls:number;geometries:number;textures:number;calls:number;triangles:number};
   /** For pictures and measurements. */
   /** A building from its best side, without signs, flags, words and the reader's house: what is theirs stays on the page. */photo(slot:number,width:number,height:number):HTMLCanvasElement|null;
-  draw():void;/** After the language was changed. */rename():void;/** Puts a flag on the buildings with these addresses, in small letters, and takes it off all others. */flag(followed:ReadonlySet<string>):void;/** Puts the reader's own house on the coast road, or the ordinary block back in its place. */house(on:boolean):void;/** Gives an address without a place in the list a building of its own; null takes it away. */guest(building:CityGuest|null):void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
+  draw():void;/** After the language was changed. */rename():void;/** Puts a flag on the buildings with these addresses, in small letters, and takes it off all others. */flag(followed:ReadonlySet<string>):void;/** Puts the reader's own house on the coast road, or the ordinary block back in its place. */house(on:boolean):void;/** Gives an address without a place in the list a building of its own; null takes it away. */guest(building:CityGuest|null):void;/** On a phone the usual view turns to a building, so it stands above the words of the welcome; null turns it back. A computer shows every building already. */greet(slot:number|null):void;/** Where a vehicle is on the screen. */screenOf(hash:string):[number,number]|null;look(u:number,v:number,y:number,az:number,el:number,distance:number):void;
 };
 type Options={buildings:readonly CityBuilding[];counted:Counted|null;signOf(building:CityBuilding):{name:string;note:string|null}|null;/** Buildings whose signs come first. */marked:readonly number[];/** What the reader follows when the city is built. */followed:ReadonlySet<string>;/** What is written above a payment, into `labels`. */amountOf(event:CityEvent):string|null;/** The same above the reader's own payment. */ownOf(event:CityEvent):string|null;labels:HTMLElement;/** What the reader's house says; it stands above the name of the house. */balloon:HTMLElement;phone:boolean;calm:boolean;level:number;/** Asked for before the rest is known. */kit:Promise<Kit>};
 export {loadKit};
-export {shareCard} from './share';
+export {openCard} from './share';
 // Needed only while the city moves, so they come with this code and not with the page.
 export {catchUp,createDispatcher} from '../dispatcher';
 export {createGovernor} from '../quality';
@@ -109,6 +109,7 @@ export async function createCity(canvas:HTMLCanvasElement,options:Options):Promi
       for(const car of traffic.vehicles())if(car.slot===GUEST&&car.event.to?.toLowerCase()!==to)car.slot=null;
       city.setGuest(next);if(to&&!slots.has(to))slots.set(to,GUEST);
     },
+    greet(slot){if(!closed)view.greet(city.places.find(p=>p.slot===slot)??null);},
     train:event=>bridge.call(event),
     warm(seconds){for(let t=0;t<seconds;t+=.1)simulate(.1);labels.clear();},clear(){traffic.clear();bridge.clear();labels.clear();if(followed){followed=null;view.home();for(const listen of picks)listen(null);}},
     visit(slot,tall){const place=city.places.find(p=>p.slot===slot);if(!place)return;followed=null;city.open(slot);view.visit(place,tall);},

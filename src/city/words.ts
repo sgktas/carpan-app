@@ -7,7 +7,7 @@ const en={
   tagline:'The Arc network, live as a city',
   home:'Carpan — Arc Finance, Terminal & Ecosystem',
   ask:'What is happening on Arc right now?',
-  about:'Every vehicle in this city is a real transaction. Search transactions, addresses and contracts in the Terminal and open their details. No account needed to look.',
+  about:'Every vehicle in this city is a real transaction. Search for your address or contract and see its building. No account needed to look.',
   enter:'Open the Terminal',explore:'Explore the city',signIn:'Sign in',account:'Account',finance:'Finance',bridge:'Bridge',
   searchBox:'Address or transaction',search:'Search',searching:'Searching…',searchHelp:'Type the whole address or transaction hash (it starts with 0x). You can also search by building name.',
   every:'Every vehicle is a real Arc transaction',
@@ -20,7 +20,7 @@ const en={
   verified:'The name is written in an official source.',contract:'Contract name. Project not verified.',address:'The owner of this building is unknown.',transactions:'transactions',one:'transaction',counts:'Transactions',earlier:'earlier router',
   changes:'What changed since yesterday',fresh:'New building',grown:'Grew the most',paid:'Largest transfer',before:'{n} the day before',more:'{n} transactions more than the day before',compared:'{day} (UTC), compared with the day before.',
   found:'This building is here because you searched for it. Follow it and it stays here every time you come back.',unread:'The details of this address could not be read right now.',followIt:'Follow',followFull:'Your list is full. Remove one in the Terminal to follow this building.',followFailed:'This could not be followed. Try again shortly.',
-  mine:'You follow this building',mineList:'You follow',away:'{n} addresses you follow have no building here. See them in the Terminal',awayOne:'{n} address you follow has no building here. See it in the Terminal',
+  mine:'You follow this building',greeting:'Following',mineList:'You follow',away:'{n} addresses you follow have no building here. See them in the Terminal',awayOne:'{n} address you follow has no building here. See it in the Terminal',
   house:'Your house',houseOnly:'Only you can see this house.',invite:'Get a house in the city',inviteText:'Link your wallet to your account and your house appears on the coast road. Only you will see it.',link:'Link your wallet',yours:'Your transaction',sender:'From',receiver:'To',recordStart:'The record does not go back further.',
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
@@ -31,7 +31,7 @@ const tr:CityWords={
   tagline:'Arc ağı, canlı bir şehir olarak',
   home:'Carpan — Arc Finance, Terminal & Ecosystem',
   ask:'Arc ağında şu\u00a0an ne\u00a0oluyor?',
-  about:'Bu şehirdeki her araç gerçek bir işlem. Terminal’de işlemleri, adresleri ve kontratları arayıp ayrıntısına bakabilirsin. Bakmak için üyelik gerekmez.',
+  about:'Bu şehirdeki her araç gerçek bir işlem. Adresini ya da kontratını ara, şehirdeki binasını gör. Bakmak için üyelik gerekmez.',
   enter:'Terminal’i aç',explore:'Şehirde gez',signIn:'Giriş yap',account:'Hesabım',finance:'Finans',bridge:'Köprü',
   searchBox:'Adres, kontrat veya işlem ara',search:'Ara',searching:'Aranıyor…',searchHelp:'Adresin ya da işlemin tamamını yaz (0x ile başlar). Bina adıyla da arayabilirsin.',
   every:'Her araç gerçek bir Arc işlemi',
@@ -44,7 +44,7 @@ const tr:CityWords={
   verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
   changes:'Dünden beri ne değişti',fresh:'Yeni bina',grown:'En çok büyüyen',paid:'En büyük transfer',before:'önceki gün {n}',more:'Önceki güne göre {n} işlem fazla',compared:'{day} (UTC), bir önceki günle karşılaştırıldı.',
   found:'Bu bina, aradığın için burada. Takip edersen her gelişinde burada durur.',unread:'Bu adresin bilgisi şu an alınamadı.',followIt:'Takip et',followFull:"Takip listen dolu. Yeni bir bina için Terminal'den birini çıkar.",followFailed:'Takip edilemedi. Biraz sonra yeniden dene.',
-  mine:'Takip ediyorsun',mineList:'Takip ettiklerin',away:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',awayOne:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',
+  mine:'Takip ediyorsun',greeting:'Takip ediyorsun',mineList:'Takip ettiklerin',away:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',awayOne:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',
   house:'Evin',houseOnly:'Bu evi yalnız sen görüyorsun.',invite:'Şehirde senin de evin olsun',inviteText:'Cüzdanını hesabına bağla, evin sahil yolunda belirsin. Evini yalnız sen görürsün.',link:'Cüzdanını bağla',yours:'Senin işlemin',sender:'Gönderen',receiver:'Alan',recordStart:'Kayıtta daha eskisi yok.',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
@@ -134,10 +134,6 @@ export function changeRows(changed:CityChange|null,buildings:readonly CityBuildi
 }
 /** "18,289 transactions more than the day before", for the building that grew most. */
 export const grownLine=({slot,count}:CityBuilding,changed:CityChange|null,language:CityLanguage)=>changed?.grown?.slot===slot&&count!==null?words(language).more.replace('{n}',number(count-changed.grown.was,language)):null;
-/** The words of a building's share card. It leaves the page, so it says itself what is not proven. */
-export function cardOf(building:CityBuilding,counted:Counted|null,language:CityLanguage):{name:string;lines:string[]}{
-  return {name:nameOf(building,language),lines:[countLine(building,counted,language),building.level==='contract'?words(language).contract:null].filter(line=>line!==null)};
-}
 
 /** "in the last 24 hours": the time that was really counted, rounded down. */
 function within({from,to}:Counted,language:CityLanguage):string{

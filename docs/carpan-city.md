@@ -75,7 +75,7 @@ Giriş yapmış kişi, Terminal'de "İzle" dediği adreslerin binasını şehird
 
 - **Liste ayrı bir istekle gelir:** `GET /arc/city/following` yalnız adresleri döner, `private, no-store`. Giriş yoksa hata değil, boş liste verir. Herkese giden `/arc/city` cevabı aynı kalır ve sayfa onu kimlik göndermeden ister.
 - **Ne zaman sorulur:** sayfa açılınca ve sekmeye geri dönülünce. Terminal'de yeni takip edilen adres dönüşte bayrağını alır, oturum kapandıysa bayraklar kalkar. Şehir bunun için yeniden kurulmaz. Cevap gelmezse şehir bayraksız çalışır.
-- **Binası olmayan adresler:** şehirde 21 yer olduğu için takip edilen adreslerin çoğunun binası olmayabilir. Liste bunların sayısını yazar ve Terminal'deki takip listesine götürür.
+- **Binası olmayan adresler:** en son takip edilen, sahil yolundaki misafir yerini alır ([Aranan adresin binası](#aranan-adresin-binası)). Diğerlerinin binası olmaz. Liste bunların sayısını yazar ve Terminal'deki takip listesine götürür.
 - **Paylaşım kartında bayrak yoktur;** kart sayfadan çıkar ve kimin neyi takip ettiğini söylerdi.
 - **Sayılmaz:** bu istek ne açılış sayısına ne de kullanım ölçümüne girer.
 - **Hareketi azalt** ayarında bayrak dalgalanmaz.
@@ -138,6 +138,7 @@ Testler: `server/citySearch.test.ts`, `e2e/city-search.spec.ts`.
 
 - **Kimin binası:** aranan adres, yoksa en son takip edilen ve şehirde yeri olmayan adres. Aynı anda bir tanedir. Adres 21 binadan biriyse ya da okurun kendi eviyse ikinci bina çıkmaz.
 - **Kart:** kısa adres (ad yalnız `server/cityNames.ts` listesinden gelir), son 24 saatin işlemi ve bilinen doğruluk düzeyi. 21 bina dünün tamamını sayar, bu yüzden misafirin sayısı "Binalar" listesinde onların yanına yazılmaz.
+- **Telefonda** kart açıkken son 60 saniyenin sayaçları ve model künyesi gizlenir, bina yazıların üstünde açıkta kalır. "Şehre dön" ile geri gelirler.
 - **Bağlantı:** bina `/city?building=0x…` adresindedir. Yenileme, geri düğmesi ve paylaşılan bağlantı aynı binayı açar. "Şehre dön" aranan binayı kaldırır, takip edileni bırakır.
 - **Gece liste değişince:** adres 21 bina arasına girerse misafir gider, açık kart adresin yeni yerine geçer.
 - **Kesinti:** kayıt oynarken sayı yazmaz. Sunucu yanıt vermezse kart bunu söyler ve Terminal bağlantısını verir; sayfaya dönünce yeniden sorulur. 3B açılmayan cihazda kart aynı çalışır.
@@ -169,6 +170,9 @@ Testler: `server/authReturn.test.ts`, `e2e/city-follow.spec.ts`.
 - Açık olduğunda hangi sayfanın geleceğini nginx seçer; bugünkü ayar yalnız Terminal'i verir (`server/releaseNginx.test.ts`).
 - `welcome.html` gövdesi `city.html` ile aynı kalmalıdır; `server/cityPage.test.ts` bunu denetler.
 - **Telefonda açılış:** 3B kodu ve modeller sayfanın başında haber verilir (`vite.config.ts`, `announceCity`). iPhone 15 boyutunda, saniyede 15 megabit ve yarı hızda işlemciyle altışar açılışta ortanca değer yaklaşık 3,4 saniyeden 3,3 saniyeye indi. Kazanç küçüktür: dosyalar 1,3 saniyede iner, kalan süre şehrin telefonda kurulmasıdır. Bu yüzden HTTP/2 açılmadı.
+- **Yeniden geliş:** bir bina takip eden kişi açıklama yerine o binanın satırını görür: ad ya da kısa adres, altında "Takip ediyorsun" ve işlem sayısı. En son takip edilen adres gösterilir. Misafir için sayı son 24 saatindir, 21 binadan biri için dünündür; satır hangisi olduğunu yazar. Satıra basınca bina kartıyla açılır, geri düğmesi karşılamaya döner.
+- **Telefonda** şehir o binaya döner ve bina yazıların üstünde kalır (`greet`). Bilgisayarda kamera değişmez. "Hareketi azalt" ayarında uçuş olmaz.
+- Takip listesi ya da hesap yanıt vermezse sayfa ilk gelişteki gibidir. Testler: `e2e/city-welcome.spec.ts`.
 
 ## Bakım
 

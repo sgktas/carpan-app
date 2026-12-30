@@ -1,8 +1,16 @@
 import type {CityBuilding,Counted} from '../contract';
 import type {CityLanguage} from '../language';
-import {cardOf} from '../words';
+import {cardOf} from '../card';
+import {nameOf} from '../words';
 import {FONT} from './buildings';
 import type {CityScene} from '.';
+
+/** Shows the picture of a building, to look at and to save. */
+export async function openCard(...[scene,building,counted,language]:Parameters<typeof shareCard>){
+  const dialog=document.getElementById('share') as HTMLDialogElement,picture=await shareCard(scene,building,counted,language).catch(()=>null);if(!picture||dialog.open)return;const url=URL.createObjectURL(picture),image=dialog.querySelector('img')!,save=dialog.querySelector('a')!;
+  image.src=url;const {name,lines}=cardOf(building,counted,language);image.alt=[name,...lines].join(', ');save.href=url;save.download=`carpan-city-${(building.name?nameOf(building,'en'):building.address).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'')}.jpg`;
+  dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});dialog.showModal();
+}
 
 /** A building with its real number and the day it was counted, 1200 by 630. */
 export async function shareCard(scene:Pick<CityScene,'photo'>,building:CityBuilding,counted:Counted|null,language:CityLanguage):Promise<Blob>{
