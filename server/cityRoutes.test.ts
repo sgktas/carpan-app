@@ -213,5 +213,14 @@ test('the building of a known project has its name, its source and all its trans
   const [address,{name,source}]=Object.entries(PROJECTS)[0],{body}=await one.building(`?address=0x${address.slice(2).toUpperCase()}`);
   expect(body).toMatchObject({address,name,source,level:'verified',count:0,total:49});expect(asked).toEqual([address]);
   // What a reader searches for is told to nobody else.
-  const other=(await one.building(`?address=${B}`)).body;expect(other).toMatchObject({address:B,name:null,level:'address',count:1});expect(other).not.toHaveProperty('total');expect(asked).toEqual([address]);
+  const other=(await one.building(`?address=${B}`)).body;expect(other).toMatchObject({address:B,name:null,level:'address',count:1});expect(other).not.toHaveProperty('total');
+  const silent=await city({totalOf:async()=>{throw new Error('closed');}});expect((await silent.building(`?address=${address}`)).body).toMatchObject({name,total:null});expect(asked).toEqual([address]);
+});
+test('a database that cannot be read ends one answer, not the whole service',async()=>{
+  const loose:unknown[]=[],note=(error:unknown)=>{loose.push(error);},quiet=spyOn(console,'error').mockImplementation(()=>{});process.on('unhandledRejection',note);
+  try{
+    const one=await city({totalOf:async()=>49});one.db.run('DROP TABLE project_addresses');
+    for(const address of [Object.keys(PROJECTS)[0],B])expect((await fetch(`${one.base}/arc/city/building?address=${address}`,{signal:AbortSignal.timeout(2000)})).status).toBe(500);
+    expect(loose).toEqual([]);
+  }finally{process.off('unhandledRejection',note);quiet.mockRestore();}
 });

@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openRecord,openRecordReader,type RecordReader,type RecordTx} from './arcRecord';
-import {FIXED,nameFor} from './cityNames';
+import {FIXED,nameFor,PROJECTS} from './cityNames';
 import {createCityPlaces,pickPlaces} from './cityPlaces';
 import {initProjectAddresses} from './projectAddresses';
 
@@ -103,6 +103,8 @@ test('names: fixed, one approved project, reviewed contract name, otherwise none
   expect(nameFor(db,A)).toEqual(none);add('one',A);expect(nameFor(db,A)).toEqual({name:'Project one',level:'verified',source:'https://one.example/contracts'});
   add('two',A);expect(nameFor(db,A)).toEqual(none);
   add('demo',B,{demo:1});add('gone',C,{revoked:'2026-12-02T00:00:00Z'});add('new',D,{status:'pending'});for(const to of [B,C,D])expect(nameFor(db,to)).toEqual(none);
+  // A project that the city knows by name: what the team looked at in the table goes first, and two claims leave no name.
+  const [known,{name,source}]=Object.entries(PROJECTS)[0];expect(nameFor(db,known)).toEqual({name,level:'verified',source});add('first',known);expect(nameFor(db,known).name).toBe('Project first');add('second',known);expect(nameFor(db,known)).toEqual(none);
   expect(nameFor(db,'0x4445aacacc2de174b77b37eb27529ce0b36bc580')).toEqual({name:'PerpSettlement',level:'contract',source:null});
   expect(nameFor(db,'0xc1db5b459bbaf9aedb52e71937566856fee67c4a')).toEqual({name:'FundsManagement',level:'contract',source:null});
 });

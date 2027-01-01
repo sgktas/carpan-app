@@ -1,5 +1,5 @@
 import type {Database} from 'bun:sqlite';
-import {Router,type Request,type Response} from 'express';
+import {Router,type NextFunction,type Request,type Response} from 'express';
 import type {LiveTx} from '../src/chain-explorer';
 import {BUILD_MS,DELAY_S,WINDOW_S,type CityAnswer,type CityAway,type CityFollowing,type CityGuest,type CityHome,type Counted} from '../src/city/contract';
 import {methodNames} from './arcMethodNames';
@@ -86,11 +86,12 @@ export function createCityRoutes(db:Database,{totalOf,userOf=()=>null,file=recor
     res.json({address,count,counted,events:txs.flatMap(tx=>cityOwn(tx,address)??[]),...(since===undefined?{}:{away:counted?awayOf(address,Number(since),counted):null})} satisfies CityHome);
   });
   /** The building of a searched address. Everybody may ask, so it says nothing about who does, and the address is not written down. */
-  router.get('/building',async(req:Request,res:Response)=>{
+  router.get('/building',(req:Request,res:Response,next:NextFunction)=>{
     res.set('Cache-Control','no-store');res.set('X-Robots-Tag','noindex, nofollow');
     const asked=Object.keys(req.query),value=req.query.address;
     if(asked.length!==1||typeof value!=='string'||!/^0x[0-9a-f]{40}$/i.test(value))return void res.status(400).json({error:'Şehir isteği okunamadı.',code:'invalid_query'});
-    const address=value.toLowerCase(),total=totalOf&&address in PROJECTS?await totalOf(address).catch(()=>null):undefined;res.json({address,...nameFor(db,address),...countFor(address),...(total===undefined?{}:{total})} satisfies CityGuest);
+    const address=value.toLowerCase(),guest:CityGuest={address,...nameFor(db,address),...countFor(address)};if(!totalOf||!Object.hasOwn(PROJECTS,address))return void res.json(guest);
+    totalOf(address).catch(()=>null).then(total=>{res.json({...guest,total} satisfies CityGuest);}).catch(next);
   });
   return {router,refresh:()=>places.refresh().catch(error=>{failed(error);return false;})};
 }
