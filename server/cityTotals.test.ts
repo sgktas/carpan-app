@@ -26,6 +26,6 @@ test('an old number outlives a source that fails for a while, but not a whole da
   one.pass(5*HOUR);expect(await one.of(A)).toBe(7);await settle();one.pass(20*HOUR);expect(await one.of(A)).toBeNull();
 });
 test('each project stands once, by its own lower-case address and with an official page',()=>{
-  const list=Object.entries(PROJECTS);expect(list.map(([,item])=>item.name).sort()).toEqual(['AchSwap','FlowFi','Ordenfi','Peach','SocialPay','UnitFlow']);
+  const list=Object.entries(PROJECTS);expect(list.map(([,item])=>item.name).sort()).toEqual(['AchSwap','Aero','Astock','FlowFi','Ordenfi','Peach','SocialPay','UnitFlow','Wirex (AnimusSettler)','Wirex (FundsManagement)']);
   for(const [address,{source}] of list){expect(address).toMatch(/^0x[0-9a-f]{40}$/);expect(source).toMatch(/^https:\/\//);expect(FIXED.some(item=>item.address===address)||address in CONTRACT_NAMES).toBe(false);}
 });

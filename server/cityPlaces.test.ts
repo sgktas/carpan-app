@@ -106,7 +106,12 @@ test('names: fixed, one approved project, reviewed contract name, otherwise none
   // A project that the city knows by name: what the team looked at in the table goes first, and two claims leave no name.
   const [known,{name,source}]=Object.entries(PROJECTS)[0];expect(nameFor(db,known)).toEqual({name,level:'verified',source});add('first',known);expect(nameFor(db,known).name).toBe('Project first');add('second',known);expect(nameFor(db,known)).toEqual(none);
   expect(nameFor(db,'0x4445aacacc2de174b77b37eb27529ce0b36bc580')).toEqual({name:'PerpSettlement',level:'contract',source:null});
-  expect(nameFor(db,'0xc1db5b459bbaf9aedb52e71937566856fee67c4a')).toEqual({name:'FundsManagement',level:'contract',source:null});
+  // Two contracts of one company keep apart by the names in its own registry on Arc.
+  const WIREX='https://docs.wirexapp.com/docs/retail-environments';
+  expect(nameFor(db,'0x03a13352ef67977d1601ec1276e9bc27c0ee7b75')).toEqual({name:'Wirex (AnimusSettler)',level:'verified',source:WIREX});
+  expect(nameFor(db,'0xc1db5b459bbaf9aedb52e71937566856fee67c4a')).toEqual({name:'Wirex (FundsManagement)',level:'verified',source:WIREX});
+  expect(nameFor(db,'0x4857db576ee0e45f10525ec59527bfd10beec60b')).toMatchObject({name:'Aero',level:'verified'});
+  expect(nameFor(db,'0x77905f095fa62fc472e56f17bdc039dc764c1595')).toMatchObject({name:'Astock',level:'verified'});
 });
 
 test('the count lets other work run between stretches',async()=>{
