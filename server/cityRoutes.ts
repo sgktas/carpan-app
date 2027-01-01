@@ -6,7 +6,7 @@ import {methodNames} from './arcMethodNames';
 import {openRecordReader,recordPath,type RecordReader} from './arcRecord';
 import {crawler} from './arcWalletRateLimit';
 import {cityAway,cityEvent,cityOwn} from './cityEvents';
-import {nameFor} from './cityNames';
+import {nameFor,PROJECTS} from './cityNames';
 import {createCityPlaces} from './cityPlaces';
 import {safeError} from './safeLog';
 
@@ -19,9 +19,9 @@ export function cityOpens(db:Database,days:number,now=Date.now()):{day:string;op
   return list.map(day=>({day,opens:known.get(day)||0}));
 }
 
-type Options={/** The signed-in reader; asked only for the followed buildings and the house. */userOf?(req:Request):string|null;file?:string;clock?:()=>number;read?:(file:string)=>RecordReader|null};
+type Options={/** All transactions of an address; asked only for the projects that the city knows by name, so that no address a reader searches for is told to anybody. */totalOf?(address:string):Promise<number|null>;/** The signed-in reader; asked only for the followed buildings and the house. */userOf?(req:Request):string|null;file?:string;clock?:()=>number;read?:(file:string)=>RecordReader|null};
 /** The city page's only source: one summary for everybody, made at most once in five seconds however many people watch. */
-export function createCityRoutes(db:Database,{userOf=()=>null,file=recordPath(db.filename),clock=Date.now,read=openRecordReader}:Options={}):{router:Router;/** Chooses the buildings of a new day. */refresh():Promise<boolean>}{
+export function createCityRoutes(db:Database,{totalOf,userOf=()=>null,file=recordPath(db.filename),clock=Date.now,read=openRecordReader}:Options={}):{router:Router;/** Chooses the buildings of a new day. */refresh():Promise<boolean>}{
   let reader:RecordReader|null=null,opened=-Infinity,summary:{made:number;/** Unix seconds of the newest block. */at:number|null;head:string;rest:string;/** The same minute, for the houses of the readers. */txs:LiveTx[];covered:Counted|null;/** Transactions of each address that was asked for. */counts:Map<string,number>}|null=null;
   const close=()=>{try{reader?.close();}catch{/* It is gone either way. */}reader=null;};
   const open=()=>{if(!reader&&clock()-opened>=REOPEN_MS){opened=clock();reader=read(file);}return reader;};
@@ -86,11 +86,11 @@ export function createCityRoutes(db:Database,{userOf=()=>null,file=recordPath(db
     res.json({address,count,counted,events:txs.flatMap(tx=>cityOwn(tx,address)??[]),...(since===undefined?{}:{away:counted?awayOf(address,Number(since),counted):null})} satisfies CityHome);
   });
   /** The building of a searched address. Everybody may ask, so it says nothing about who does, and the address is not written down. */
-  router.get('/building',(req:Request,res:Response)=>{
+  router.get('/building',async(req:Request,res:Response)=>{
     res.set('Cache-Control','no-store');res.set('X-Robots-Tag','noindex, nofollow');
     const asked=Object.keys(req.query),value=req.query.address;
     if(asked.length!==1||typeof value!=='string'||!/^0x[0-9a-f]{40}$/i.test(value))return void res.status(400).json({error:'Şehir isteği okunamadı.',code:'invalid_query'});
-    const address=value.toLowerCase();res.json({address,...nameFor(db,address),...countFor(address)} satisfies CityGuest);
+    const address=value.toLowerCase(),total=totalOf&&address in PROJECTS?await totalOf(address).catch(()=>null):undefined;res.json({address,...nameFor(db,address),...countFor(address),...(total===undefined?{}:{total})} satisfies CityGuest);
   });
   return {router,refresh:()=>places.refresh().catch(error=>{failed(error);return false;})};
 }

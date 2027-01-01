@@ -3,7 +3,7 @@ import {GUEST,HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEve
 import {markOwn} from '../src/city/traffic';
 import {cardOf} from '../src/city/card';
 import {ownLabel,signOf} from '../src/city/signs';
-import {awayLine,awayWords,changeRows,grownLine,houseLine,nameOf,period,place,sentence,words} from '../src/city/words';
+import {awayLine,awayWords,changeRows,grownLine,guestLine,houseLine,nameOf,period,place,sentence,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
@@ -118,4 +118,13 @@ test('the house tells whoever comes back what came, and never adds two coins up'
   const one=both(away({since:NOW-20*3600,in:{count:1,usdc:0,eurc:2.5e6},newest:[row(1,60,2.5e6)]}));expect(one.map(item=>[item.head,item.sum,item.when])).toEqual([['Sen yokken 1 ödeme geldi','2,5 EURC','Son bakışın dün 22.00'],['1 payment came while you were away','2.5 EURC','You last looked yesterday at 22:00']]);
   // Money that only left, or nothing at all, is no reason to speak.
   expect(awayWords(away({in:none,out:{count:1,usdc:1e6,eurc:0},newest:[]}),counted,'tr')).toBeNull();for(const nothing of [null,undefined])expect(awayWords(nothing,counted,'tr')).toBeNull();expect(awayWords(away({}),null,'tr')).toBeNull();
+});
+
+test('a quiet building tells all its transactions, not a bare zero',()=>{
+  const line=(count:number|null,total:number|null|undefined)=>(['tr','en'] as const).map(language=>guestLine({count,total,counted:count===null?null:{from:1000,to:87_400}},language));
+  expect(line(0,49)).toEqual(['Toplam 49 işlem, son 24 saatte yok','49 transactions in total, none in the last 24 hours']);expect(line(0,1)).toEqual(['Toplam 1 işlem, son 24 saatte yok','1 transaction in total, none in the last 24 hours']);
+  expect(line(5,1071)).toEqual(['Son 24 saatte 5 işlem, toplam 1.071','5 transactions in the last 24 hours, 1,071 in total']);expect(line(1,105)[1]).toBe('1 transaction in the last 24 hours, 105 in total');
+  // A total that is not known, or that is older than the count beside it, is not told.
+  for(const total of [null,undefined,0,3])expect(line(5,total)).toEqual(['Son 24 saatte 5 işlem','5 transactions in the last 24 hours']);
+  expect(line(0,0)[1]).toBe('0 transactions in the last 24 hours');expect(line(null,49)).toEqual([null,null]);
 });

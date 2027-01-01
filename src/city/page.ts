@@ -4,7 +4,7 @@ import type {CityLanguage} from './language';
 import {credits} from './credits';
 import {cityPath,type Guest} from './guest';
 import {counters,type Counters} from './traffic';
-import {awayLine,awayWords,changeRows,countLine,dayOf,grownLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
+import {awayLine,awayWords,changeRows,countLine,dayOf,grownLine,guestLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
 type Asking='busy'|'followFull'|'followFailed';
@@ -39,7 +39,7 @@ export function createPage(start:CityLanguage,act:Actions){
     if(choice&&'slot' in choice){
       const {slot}=choice;if(slot===HOUSE){if(!home?.address)return leave();return caption(w.house,[short(home.address),state?.mode==='recording'?null:houseLine(home,language),w.houseOnly],[link(w.open,`/arc/addresses/${home.address}`),back()]);}
       if(slot===GUEST&&guest){
-        const mine=followed.has(guest.address),asked=asking?.address===guest.address?asking.state:null;return caption(nameOf({...guest,slot},language),[mine?make('p',w.mine,{role:'status'}):null,...(guest.unread?[w.unread]:[state?.mode==='recording'?null:houseLine(guest,language),w[guest.level],mine?null:w.found]),mine||!asked||asked==='busy'?null:make('p',w[asked],{role:'alert'})],[...(mine?[]:[make('button',w.followIt,{type:'button',className:'go',disabled:asked==='busy',onclick:()=>act.follow(guest!.address)})]),...(guest.source?[link(w.source,guest.source)]:[]),link(w.open,`/arc/addresses/${guest.address}`),back()]);
+        const mine=followed.has(guest.address),asked=asking?.address===guest.address?asking.state:null;return caption(nameOf({...guest,slot},language),[mine?make('p',w.mine,{role:'status'}):null,...(guest.unread?[w.unread]:[state?.mode==='recording'?null:guestLine(guest,language),w[guest.level],mine?null:w.found]),mine||!asked||asked==='busy'?null:make('p',w[asked],{role:'alert'})],[...(mine?[]:[make('button',w.followIt,{type:'button',className:'go',disabled:asked==='busy',onclick:()=>act.follow(guest!.address)})]),...(guest.source?[link(w.source,guest.source)]:[]),link(w.open,`/arc/addresses/${guest.address}`),back()]);
       }
       const building=buildings().find(item=>item.slot===slot);if(!building)return leave();
       caption(nameOf(building,language),[follows(building)?w.mine:null,countLine(building,state!.counted,language),grownLine(building,changedNow(),language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>act.share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);

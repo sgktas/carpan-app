@@ -1,4 +1,4 @@
-import {type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityHome,type CitySum,type Counted} from './contract';
+import {type CityAway,type CityBuilding,type CityChange,type CityEvent,type CityGuest,type CityHome,type CitySum,type Counted} from './contract';
 import type {CityLanguage} from './language';
 
 const en={
@@ -128,6 +128,12 @@ function within({from,to}:Counted,language:CityLanguage):string{
 export function houseLine({count,counted}:Pick<CityHome,'count'|'counted'>,language:CityLanguage):string|null{
   if(count===null||!counted)return null;const w=words(language),span=within(counted,language),told=`${number(count,language)} ${count===1?w.one:w.transactions}`;
   return language==='tr'?`${span} ${told}`:`${told} ${span}`;
+}
+/** The line above and all transactions there ever were, so that a quiet building does not tell a bare zero. */
+export function guestLine(guest:Pick<CityGuest,'count'|'counted'|'total'>,language:CityLanguage):string|null{
+  const {count,counted,total}=guest,line=houseLine(guest,language);if(!line||!total||total<=count!)return line;const w=words(language),all=number(total,language),span=within(counted!,language);
+  if(language==='tr')return count?`${line}, toplam ${all}`:`Toplam ${all} ${w.transactions}, s${span.slice(1)} yok`;
+  return count?`${line}, ${all} in total`:`${all} ${total===1?w.one:w.transactions} in total, none ${span}`;
 }
 
 /** USDC and EURC stand side by side and are never one number. */

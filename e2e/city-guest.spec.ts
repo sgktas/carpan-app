@@ -191,3 +191,9 @@ test('a followed address that got a building of the day is not listed twice whil
   await openCity(page,()=>{const next=now();return fresh?{...next,buildings:next.buildings.map(building=>building.slot===12?{...building,address:X,name:'Orden',level:'verified',source:null}:building)}:next;},{flat:true,followed:()=>({addresses:[X,Y]}),more:{[ASK]:async(call:{path:string})=>{if(call.path.includes(Y))await held;return answer(call);}}});
   await expect.poll(listed).toContain(SHORT);fresh=true;await expect.poll(listed,{intervals:[50],timeout:25_000}).toContain('Orden');expect(await listed()).not.toContain(SHORT);ready();await expect.poll(listed).toContain('0xb318…b318');
 });
+
+for(const language of ['tr','en'] as const)test(`the owner of a quiet project finds its name and all its transactions (${language})`,async({page})=>{
+  await openCity(page,live(),{language,path:`/city?building=${X}`,more:told({name:'SocialPay',level:'verified',source:'https://github.com/example/contracts',count:0,total:49})});await expect(say(page)).toHaveText('SocialPay');
+  await expect(rows(page)).toHaveText(language==='tr'?['Toplam 49 işlem, son 24 saatte yok','Bu ad resmi kaynakta yazıyor.','Bu bina, aradığın için burada. Takip edersen her gelişinde burada durur.']:['49 transactions in total, none in the last 24 hours','The name is written in an official source.','This building is here because you searched for it. Follow it and it stays here every time you come back.']);
+  await expect(page.locator('#acts a').first()).toHaveAttribute('href','https://github.com/example/contracts');
+});

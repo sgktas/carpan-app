@@ -22,11 +22,22 @@ export const CONTRACT_NAMES:Readonly<Record<string,string>>={
   '0x4445aacacc2de174b77b37eb27529ce0b36bc580':'PerpSettlement',
 };
 
+/** Projects without a place of their own in the city; whoever opens the building of one finds its name there. Each address stands word for word on the page given as its source, looked at on 1 January 2027. */
+export const PROJECTS:Readonly<Record<string,{name:string;source:string}>>={
+  '0x3b61fc789342b02ae9da3bcece910afaad40bf54':{name:'SocialPay',source:'https://github.com/Optimusjishu5/Arcsocialpay'},
+  '0xa207bb7c8550311a5d255eb6f78207935f2e7523':{name:'Ordenfi',source:'https://ordenfi.xyz/docs/contracts'},
+  '0x053bd67670f6c85facbdff65721ecfb5a3ef50a6':{name:'FlowFi',source:'https://github.com/sekuler/flowfi/blob/main/site-docs/technical/contract-addresses.md'},
+  '0xb3401af65d38cc51caec2dac2d75cbc33525023d':{name:'Peach',source:'https://docs.peach.ag/documentation/arc/aggregator/contract-address'},
+  '0xc78789b1c32df7dc2d92ce5795777ac5f3e0c1cb':{name:'AchSwap',source:'https://docs.achswap.app/technical/contract-addresses/'},
+  '0x6fd8351b9596c1f0b2f2479bfa6a171cb3d0f410':{name:'UnitFlow',source:'https://docs.unitflow.finance/docs/dev/contracts'},
+};
+
 /** A name needs a source. An address that several projects claim stays without one. */
 export function nameFor(db:Database,address:string):Pick<CityBuilding,'name'|'level'|'source'>{
   const fixed=FIXED.find(item=>item.address===address);if(fixed)return {name:fixed.name,level:'verified',source:fixed.source};
   const projects=relatedProjects(db,address,false) as {name:string;sourceUrl:string}[];
   if(projects.length===1)return {name:projects[0].name,level:'verified',source:projects[0].sourceUrl};
+  const known=projects.length?undefined:PROJECTS[address];if(known)return {name:known.name,level:'verified',source:known.source};
   const own=projects.length?undefined:CONTRACT_NAMES[address];
   return own?{name:own,level:'contract',source:null}:{name:null,level:'address',source:null};
 }

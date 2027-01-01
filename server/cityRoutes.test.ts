@@ -13,6 +13,7 @@ import {initMethodNames} from './arcMethodNames';
 import {openRecord,openRecordReader,type RecordReader} from './arcRecord';
 import {createArcRecordRoutes} from './arcRecordRoutes';
 import {createPublicLiveGuard} from './arcWalletRateLimit';
+import {PROJECTS} from './cityNames';
 import {cityOpens,createCityRoutes} from './cityRoutes';
 import live from './fixtures/arc-live-20261222.json';
 import {initProjectAddresses} from './projectAddresses';
@@ -22,13 +23,13 @@ afterAll(async()=>{for(const close of closing)await close();rmSync(folder,{recur
 const START=Date.UTC(2026,11,29,10)/1000,A='0x'+'a1'.repeat(20),B='0x'+'b2'.repeat(20),hash=(n:number)=>'0x'+n.toString(16).padStart(64,'0');
 const sent=(n:number)=>({hash:hash(n),from:A,to:B,created:null,ok:true,selector:null,value:(BigInt(n)*10n**18n).toString(),gasUsed:'1',gasLimit:'1',gasPrice:'1',nonce:n,movements:[]});
 
-async function city(options:{limit?:number;break?:(reader:RecordReader)=>RecordReader}={}){
+async function city(options:{limit?:number;break?:(reader:RecordReader)=>RecordReader;totalOf?:(address:string)=>Promise<number|null>}={}){
   const file=join(folder,`c${files++}.sqlite`),db=new Database(':memory:');initProjectAddresses(db);initArcMovements(db);initMethodNames(db);
   db.run('CREATE TABLE projects(id TEXT,name TEXT,official_domain TEXT,status TEXT,is_demo INTEGER)');
   db.run('CREATE TABLE users(id TEXT,wallet_address TEXT,wallet_verified_at TEXT)');
   db.run('CREATE TABLE arc_contract_watches(user_id TEXT,chain_id INTEGER,contract_address TEXT,followed_at TEXT)');
   let now=START*1000,summaries=0,counts=0;
-  const own=createCityRoutes(db,{file,clock:()=>now,userOf:req=>String(req.get('x-user')||'')||null,read:path=>{const real=openRecordReader(path);if(!real)return null;const counted:RecordReader={...real,recent:(...args)=>{summaries++;return real.recent(...args);},countOf:address=>{counts++;return real.countOf(address);}};return options.break?options.break(counted):counted;}});
+  const own=createCityRoutes(db,{file,clock:()=>now,...(options.totalOf?{totalOf:options.totalOf}:{}),userOf:req=>String(req.get('x-user')||'')||null,read:path=>{const real=openRecordReader(path);if(!real)return null;const counted:RecordReader={...real,recent:(...args)=>{summaries++;return real.recent(...args);},countOf:address=>{counts++;return real.countOf(address);}};return options.break?options.break(counted):counted;}});
   const app=express();app.set('trust proxy',true);app.use(createPublicLiveGuard({limit:options.limit||1000}));app.use('/arc/city',own.router);app.use('/arc/transactions',createArcRecordRoutes(db,{file,clock:()=>now,userOf:()=>null,rpc:async()=>[]}));
   const server=await new Promise<Server>(done=>{const item=app.listen(0,'127.0.0.1',()=>done(item));}),base=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
   const get=async(query='',headers:Record<string,string>={},method='GET')=>{const response=await fetch(`${base}/arc/city${query}`,{method,headers:{'x-forwarded-for':'10.0.0.1',...headers}}),text=await response.text();return {status:response.status,headers:response.headers,body:(text?JSON.parse(text):null) as CityAnswer&{code?:string}};};
@@ -206,3 +207,11 @@ test('anything but one whole address is refused',async()=>{
   expect(one.counts()).toBe(0);
 });
 test('the live guard covers the question about a building',async()=>{const one=await city({limit:1});expect((await one.building(`?address=${B}`)).status).toBe(200);expect(await one.building(`?address=${B}`)).toMatchObject({status:429,body:{code:'live_rate_limited'}});});
+
+test('the building of a known project has its name, its source and all its transactions',async()=>{
+  const asked:string[]=[],one=await city({totalOf:async address=>{asked.push(address);return 49;}}),store=recorded(one.file);store.add({number:10,at:START-3,txs:[sent(1)]},{});
+  const [address,{name,source}]=Object.entries(PROJECTS)[0],{body}=await one.building(`?address=0x${address.slice(2).toUpperCase()}`);
+  expect(body).toMatchObject({address,name,source,level:'verified',count:0,total:49});expect(asked).toEqual([address]);
+  // What a reader searches for is told to nobody else.
+  const other=(await one.building(`?address=${B}`)).body;expect(other).toMatchObject({address:B,name:null,level:'address',count:1});expect(other).not.toHaveProperty('total');expect(asked).toEqual([address]);
+});

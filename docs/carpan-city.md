@@ -126,7 +126,7 @@ Kanıt: `server/cityRoutes.test.ts`, `server/cityEvents.test.ts`, `server/cityWo
 
 - Boşluk, büyük harf ve gezgin bağlantısı içindeki değer okunur. Adda Türkçe klavyenin "ı" ve "İ" harfleri "i" sayılır.
 - Bina listesi gelmeden arama yapılırsa en çok 4 saniye beklenir ("Aranıyor…"), sonra adres Terminal'de açılır. Kutuya yazmak, Escape ya da başka bir seçim bekleyen aramayı iptal eder.
-- Şehirde yeri olmayan bir adres sunucuya sorulur (`GET /arc/city/building?address=0x…`): adı ve son 24 saatteki işlem sayısı döner. İstek kimlik taşımaz ve ücretli okuma yapmaz; adres yalnız olağan sunucu istek kaydında geçer. Aranan ad ya da başka bir metin gönderilmez.
+- Şehirde yeri olmayan bir adres sunucuya sorulur (`GET /arc/city/building?address=0x…`): adı ve son 24 saatteki işlem sayısı döner. Şehrin adıyla tanıdığı projelerde (`PROJECTS`, `server/cityNames.ts`) bütün zamanların işlem sayısı da gelir: bu sayı gezginin günlük hakkından, adres başına en çok saatte bir okunur; 1,5 saniyede gelmezse kart onsuz açılır. Başka hiçbir adres gezgine sorulmaz, onlar için ücretli okuma yapılmaz. İstek kimlik taşımaz; adres yalnız olağan sunucu istek kaydında geçer. Aranan ad ya da başka bir metin gönderilmez.
 - "Canlı, yaklaşık 20 saniye geriden" yazısı son işlemin altındadır. Veri eskiyse ya da kayıt oynuyorsa, kart ve "Dünden beri" açıkken de yazar.
 - 1000 pikselin altında kutu ikinci satırdır (yan çevrilmiş telefonda şerit tek satırdır), 1280 pikselin altında menü bağlantıları gizlenir.
 
