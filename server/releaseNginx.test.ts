@@ -72,8 +72,8 @@ test('the plain address opens the city, a link with a task opens the Terminal',(
   for(const source of [https,http]){
     const home=homeOf(source);
     // Social sites and campaigns add their own words to a link; those are not a task.
-    for(const args of ['','utm_source=x','utm_source=x&utm_medium=y','fbclid=1','gclid=1','twclid=1','igshid=1','lang=tr','lang=en&utm_campaign=a'])expect([args,home(args)]).toEqual([args,'/welcome.html']);
-    for(const args of ['login=1','login=1&next=%2Ffinance','projectId=p1&linkId=l1','to=0x1&amount=5','utm_source=x&login=1','login=1&lang=en','view=bridge','error=oauth_failed','building=0x1','tx=0x1','x'])expect([args,home(args)]).toEqual([args,'/index.html']);
+    for(const args of ['','utm_source=x','utm_source=x&utm_medium=y','fbclid=1','gclid=1','twclid=1','igshid=1','gad_source=1&gclid=2','gbraid=1','wbraid=1','msclkid=1','ref=producthunt','lang=tr','lang=en&utm_campaign=a'])expect([args,home(args)]).toEqual([args,'/welcome.html']);
+    for(const args of ['login=1','login=1&next=%2Ffinance','projectId=p1&linkId=l1','to=0x1&amount=5','utm_source=x&login=1','login=1&lang=en','view=bridge','error=oauth_failed','building=0x1','tx=0x1','ref=x&login=1','x'])expect([args,home(args)]).toEqual([args,'/index.html']);
   }
 });
 test('the home page sets no cookie and keeps the shared headers',()=>{

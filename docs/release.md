@@ -110,7 +110,7 @@ nginx dosyası yüklenene kadar Terminal'deki "Şehir olarak izle" bağlantısı
 
 ### Ana sayfa (`/`)
 
-nginx, `/` adresinde herkese şehri (`welcome.html`) verir. Giriş, davet ve ödeme gibi iş taşıyan sorgularda Terminal açılır; reklam ve paylaşım sitelerinin eklediği kelimeler (`utm_*`, `fbclid`, `gclid`, `twclid`, `igshid`, `lang`) iş sayılmaz. Çerez konmaz.
+nginx, `/` adresinde herkese şehri (`welcome.html`) verir. Giriş, davet ve ödeme gibi iş taşıyan sorgularda Terminal açılır; reklam ve paylaşım sitelerinin eklediği kelimeler (`utm_*`, `ref`, `fbclid`, `gclid`, `gad_source`, `gbraid`, `wbraid`, `msclkid`, `twclid`, `igshid`, `lang`) iş sayılmaz. Çerez konmaz.
 
 Sıra yine önce sürüm, sonra nginx dosyasıdır: girişten sonra Terminal'e (`/arc`) dönmeyi yeni sürüm sağlar. nginx dosyası yüklenene kadar `/` Terminal'i açar. Denetim:
 

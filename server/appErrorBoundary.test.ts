@@ -24,3 +24,8 @@ test('Arc Studio preview instrumentation is not part of the client source',()=>{
   expect(files.length).toBeGreaterThan(50);
   for(const file of files){const source=readFileSync(`src/${file}`,'utf8');expect(/studio-trace|studio-console|__studio|registerChain|['"]\.\/(tracing|console-capture)['"]/.test(source)?file:null).toBeNull();}
 });
+
+// The plain address is the city, a page outside this app.
+test('the way out of a crashed page leads to the Terminal',()=>{
+  const source=readFileSync('src/components/PageErrorBoundary.tsx','utf8');expect(source).toContain('<Link to="/arc"');expect(source).toContain('<a href="/arc">');expect(source).not.toMatch(/(?:to|href)="\/"/);
+});

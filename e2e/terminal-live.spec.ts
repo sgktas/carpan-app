@@ -293,7 +293,7 @@ test('the daily chart can be read with the keyboard and as a table',async({page}
 
 test('the Terminal lives at its own address and leaves the introduction to the city',async({page})=>{
   await mockApi(page);await openAs(page,'/');await expect(page.locator('.tl-block').first()).toBeVisible();await expect(page).toHaveURL(/\/arc$/);await expect(page.locator('.tl-site')).toHaveCount(0);
-  await page.goto('/ecosystem');await page.locator('.sh-brand').click();await expect(page).toHaveURL(/\/arc$/);await expect(page.locator('.tl-block').first()).toBeVisible();
+  await page.goto('/ecosystem');await expect(page.locator('.sh-brand')).toHaveAttribute('href','/arc');await page.locator('.sh-brand').click();await expect(page).toHaveURL(/\/arc$/);await expect(page.locator('.tl-block').first()).toBeVisible();
 });
 
 test('on a phone the side sections become tabs',async({page})=>{
