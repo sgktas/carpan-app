@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ListFilter,Pause,Play} from 'lucide-react';
-import {Link,useLocation} from 'react-router-dom';
+import {Link} from 'react-router-dom';
 import {t,getLocale} from '../../../i18n/index';
 import {useLiveHistory} from '../../../hooks/useLiveHistory';
 import type {LiveBlock} from '../../../live-history';
@@ -21,7 +21,6 @@ import {LiveTabs,readTab,saveTab,type LiveTab} from './LiveTabs';
 import {MostCalled} from './MostCalled';
 import {NetworkStrip} from './NetworkStrip';
 import {Sheet} from './Sheet';
-import {SiteLine} from './SiteLine';
 import {TokensPanel} from './TokensPanel';
 import {TransactionTable} from './TransactionTable';
 import {ViewBar} from './ViewBar';
@@ -40,7 +39,7 @@ const ignore=()=>{};
 
 /** The home of the Terminal: what is happening on Arc right now, block by block. */
 export function TerminalLive(lists:ContractLists){
-  const {history,head,snapshot,error,loading,paused,setPaused,reload}=useLiveHistory(),{days,failed}=useDailyTransactions(),phone=useMedia(PHONE),{pathname}=useLocation(),tabs=phone?PHONE_TABS:TABS;
+  const {history,head,snapshot,error,loading,paused,setPaused,reload}=useLiveHistory(),{days,failed}=useDailyTransactions(),phone=useMedia(PHONE),tabs=phone?PHONE_TABS:TABS;
   const [stored,setStored]=useState<LiveTab>(readTab),tab=tabs.includes(stored)?stored:'tx';
   const picked=useBlockTransactions(history,snapshot),watching=useWatching(),[query,setQuery]=useState(''),[together,setTogether]=useState(true);
   const open=useCallback((next:LiveTab)=>{setStored(next);saveTab(next);},[]);
@@ -110,7 +109,6 @@ export function TerminalLive(lists:ContractLists){
         {active&&<button type="button" className="tf-link" onClick={()=>void copyLink(filtering.link())}>{t('Bağlantıyı kopyala')}</button>}
         <button type="button" className="tl-button is-main" onClick={()=>setPanel(false)}>{active&&!need&&source!=='waiting'?t('{0} işlemi göster',[countText(filtering.matched)]):t('Kapat')}</button></>}>
         <div role="group" aria-label={t('Liste')}><span className="tf-label">{t('Liste')}</span><div>{toggle}</div></div></FilterPanel></Sheet>}
-      {pathname==='/'&&<SiteLine/>}
     </main>
   </>;
 }

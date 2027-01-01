@@ -178,9 +178,6 @@
 .tm .tl-table :is(th,td){padding:5px 0;border-bottom:1px solid var(--tm-ln);font-weight:400;text-align:left}
 .tm .tl-table thead th{position:sticky;top:0;background:var(--tm-bg);font-size:12px;color:var(--tm-mu)}
 .tm .tl-table :is(td,th:last-child){text-align:right}
-.tm .tl-site{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:14px 20px;font-size:13px;color:var(--tm-mu)}
-.tm .tl-site p{margin-right:auto}
-.tm .tl .tl-site a{color:var(--tm-ink);font-weight:500}
 
 /* Transfers and bridge keep their own parts from the older screen; here they take this screen's colours and type. */
 .tm .tl .tl-older{--at-ink:var(--tm-ink);--at-secondary:var(--tm-mu);--at-border:var(--tm-ln);--at-subtle:var(--tm-s1);--at-surface:var(--tm-bg);--at-accent:var(--tm-ac);--surface-muted:var(--tm-s1)}
@@ -253,8 +250,6 @@
   .tm .tl .tl-mini a{padding:10px 16px}
   .tm .tl-contracts .tl-bar{padding-right:16px}
   .tm .tl-contracts .tl-tabs{flex:1 1 0}
-  .tm .tl-site{padding:14px 16px}
-  .tm .tl .tl-site a{padding:10px 0}
   .tm .tl-bar{flex-wrap:wrap;gap:0;padding:0 6px}
   .tm .tl-tabs{flex:1 0 100%}
   .tm .tl .tl-tabs button{min-height:44px}

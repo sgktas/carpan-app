@@ -14,3 +14,8 @@ export function entryRedirect(search: string, hash: string, signedIn: boolean): 
   const referral = signedIn ? parseReferralIntent(search) : null;
   return referral ? referralIntentPath(referral) : null;
 }
+
+/** The plain address is the city. The Terminal has its own, so a refresh or a copied link stays in the Terminal. */
+export function plainHome(pathname: string, search: string, hash: string): string | null {
+  return pathname === '/' && !search && !hash ? '/arc' : null;
+}

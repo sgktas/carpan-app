@@ -16,7 +16,7 @@ import './pages/carpan-home-editorial.css';
 import './pages/carpan-landing-light.css';
 import './pages/carpan-react-bits-revision.css';
 import './pages/carpan-home-surface-finish.css';
-import { entryRedirect } from './home-entry';
+import { entryRedirect, plainHome } from './home-entry';
 import { parseReferralIntent, rememberReferralIntent } from './referral-intent';
 import {CarpanLoadingOverlay, CarpanPageLoading} from './components/CarpanLoadingOverlay';
 import {withPageLoading} from './hooks/usePageLoading';
@@ -53,7 +53,7 @@ function TerminalEntryRoute() {
   const { user } = React.useContext(AuthContext)!;
   const referral = parseReferralIntent(location.search);
   React.useEffect(() => { rememberReferralIntent(referral); }, [referral?.projectId, referral?.linkId]);
-  const target = entryRedirect(location.search, location.hash, Boolean(user));
+  const target = entryRedirect(location.search, location.hash, Boolean(user)) ?? plainHome(location.pathname, location.search, location.hash);
   return target ? <Navigate to={target} replace /> : <ArcRadarPage />;
 }
 

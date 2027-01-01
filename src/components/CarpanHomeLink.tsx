@@ -31,17 +31,17 @@ function scrollToHomeTop(onComplete: () => void) {
   return stop;
 }
 
-/** Re-selecting Home also returns to the top of an already open homepage. */
+/** The home of the app is the Terminal; the plain address is the city, a page of its own. Chosen again it returns to the top. */
 export function CarpanHomeLink({onClick,...props}:Omit<LinkProps,'to'>){
-  const {pathname}=useLocation();
+  const {pathname,search}=useLocation();
   const navigate=useNavigate();
   const cancel=useRef<(() => void)|null>(null);
   useEffect(()=>()=>{cancel.current?.();},[pathname]);
-  return <Link {...props} to="/" onClick={event=>{
+  return <Link {...props} to="/arc" onClick={event=>{
     onClick?.(event);
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||props.target&&props.target!=='_self')return;
     event.preventDefault();
     cancel.current?.();
-    cancel.current=scrollToHomeTop(()=>{if(pathname!=='/')navigate('/');});
+    cancel.current=scrollToHomeTop(()=>{if(pathname+search!=='/arc')navigate('/arc');});
   }}/>;
 }

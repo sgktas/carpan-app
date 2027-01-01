@@ -291,10 +291,9 @@ test('the daily chart can be read with the keyboard and as a table',async({page}
   await panel.getByRole('button',{name:'Tablo'}).click();await expect(panel.getByRole('row')).toHaveCount(32);
 });
 
-test('the front page says in one line what Carpan is; /arc does not repeat it',async({page})=>{
-  await openLive(page);const line=page.locator('.tl-site');
-  await expect(line).toContainText('Arc zincir verisini araştırır');await expect(line.getByRole('link',{name:'Hakkında'})).toHaveAttribute('href','/about');await expect(line.getByRole('link',{name:'Gizlilik'})).toHaveAttribute('href','/privacy');
-  await page.getByRole('link',{name:'Canlı',exact:true}).click();await page.goto('/arc');await expect(page.locator('.tl-block').first()).toBeVisible();await expect(page.locator('.tl-site')).toHaveCount(0);
+test('the Terminal lives at its own address and leaves the introduction to the city',async({page})=>{
+  await mockApi(page);await openAs(page,'/');await expect(page.locator('.tl-block').first()).toBeVisible();await expect(page).toHaveURL(/\/arc$/);await expect(page.locator('.tl-site')).toHaveCount(0);
+  await page.goto('/ecosystem');await page.locator('.sh-brand').click();await expect(page).toHaveURL(/\/arc$/);await expect(page.locator('.tl-block').first()).toBeVisible();
 });
 
 test('on a phone the side sections become tabs',async({page})=>{

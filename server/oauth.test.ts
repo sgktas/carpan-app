@@ -73,8 +73,11 @@ describe('X OAuth 2.0 PKCE authentication', () => {
   test('uses X endpoints, binds and consumes state, stores identity and issues an HttpOnly session', async () => {
     expect(oauth.X_OAUTH_SCOPES).toEqual(['users.read']);
     expect(oauth.normalizePostLoginPath('/dashboard?next=https://evil.example')).toBe('/dashboard');
-    expect(oauth.normalizePostLoginPath('//evil.example')).toBe('/');
-    expect(oauth.normalizePostLoginPath('/\\\\evil.example')).toBe('/');
+    expect(oauth.normalizePostLoginPath('//evil.example')).toBe('/arc');
+    expect(oauth.normalizePostLoginPath('/\\\\evil.example')).toBe('/arc');
+    // The plain address is the city; whoever signed in without a destination reaches the Terminal.
+    for (const value of ['/', undefined, '/?login=1']) expect(oauth.normalizePostLoginPath(value)).toBe('/arc');
+    expect(oauth.normalizePostLoginPath(`/city?building=0x${'a2'.repeat(20)}`)).toBe(`/city?building=0x${'a2'.repeat(20)}`);
     expect(oauth.oauthErrorCode('access_denied')).toBe('access_denied');
     expect(oauth.oauthErrorCode('https://evil.example')).toBe('oauth_failed');
     expect(proof.paidReferralFlowEnabled(false, 'admin_review')).toBe(false);
@@ -288,7 +291,7 @@ describe('X OAuth 2.0 PKCE authentication', () => {
     const secondCallback = await originalFetch(`${baseUrl}/auth/x/callback?code=code-2&state=${secondState}`, {
       redirect: 'manual', headers: { cookie: `refbridge_oauth_state=${secondStateCookie}` },
     });
-    expect(secondCallback.headers.get('location')).toBe('/');
+    expect(secondCallback.headers.get('location')).toBe('/arc');
     expect(db.query('SELECT COUNT(*) AS count FROM users WHERE x_id=?').get('123456789')).toMatchObject({ count: 1 });
     // X sign-in refreshes the profile but never writes the stored role.
     expect(db.query('SELECT x_handle,role FROM users WHERE x_id=?').get('123456789')).toEqual({ x_handle: 'renamed_x_handle', role: 'legacy-marker' });

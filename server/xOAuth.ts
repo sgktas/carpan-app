@@ -25,7 +25,9 @@ export function createXAuthorizationUrl(input: {
 }
 
 export function normalizePostLoginPath(value: unknown): string {
-  return normalizeLoginReturn(value);
+  // The plain address is the city; whoever signed in without a destination reaches the Terminal.
+  const path = normalizeLoginReturn(value);
+  return path === '/' ? '/arc' : path;
 }
 
 export function parseCookieHeader(header: string | undefined, name: string): string | null {
