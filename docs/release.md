@@ -83,7 +83,7 @@ Denetim:
 
 ```bash
 curl -sI https://carpan.app/arc | grep -iE 'content-security|frame|strict|cache|referrer'
-curl -sI -H 'Accept-Encoding: gzip' "https://carpan.app$(curl -s https://carpan.app/ | grep -oE '/assets/[^"]+\.js' | head -1)" | grep -iE 'encoding|vary|cache'
+curl -sI -H 'Accept-Encoding: gzip' "https://carpan.app$(curl -s https://carpan.app/arc | grep -oE '/assets/[^"]+\.js' | head -1)" | grep -iE 'encoding|vary|cache'
 ```
 
 - **HSTS** (tarayıcıya "yalnız HTTPS kullan" talimatı) bir gündür. Sorun çıkmazsa süre `carpan.https.nginx.conf` içindeki tek satırdan bir yıla çıkarılır.
@@ -100,7 +100,7 @@ curl -sI -H 'Accept-Encoding: gzip' "https://carpan.app$(curl -s https://carpan.
 
 ```bash
 curl -s https://carpan.app/city | grep -o '<title>[^<]*'
-curl -s https://carpan.app/ | grep -o '<title>[^<]*'
+curl -s https://carpan.app/arc | grep -o '<title>[^<]*'
 curl -s https://carpan.app/api/arc/city | head -c 200
 ```
 
@@ -108,9 +108,21 @@ nginx dosyası yüklenene kadar Terminal'deki "Şehir olarak izle" bağlantısı
 
 **Geri dönüş ters sıradadır:** önce nginx yedeğini geri koy ve yeniden yükle, sonra eski sürüme dön. Şehrin tabloları (`city_list`, `city_opens`) yalnız ekleme olduğu için kalabilir.
 
-### Karşılama sayfası
+### Ana sayfa (`/`)
 
-`welcome.html` pakette durur ama nginx onu vermez; `/` herkese Terminal'i açar. Yeniden açmak ayrı bir karar ve ayrı bir nginx değişikliğidir.
+nginx, `/` adresinde herkese şehri (`welcome.html`) verir. Giriş, davet ve ödeme gibi iş taşıyan sorgularda Terminal açılır; reklam ve paylaşım sitelerinin eklediği kelimeler (`utm_*`, `fbclid`, `gclid`, `twclid`, `igshid`, `lang`) iş sayılmaz. Çerez konmaz.
+
+Sıra yine önce sürüm, sonra nginx dosyasıdır: girişten sonra Terminal'e (`/arc`) dönmeyi yeni sürüm sağlar. nginx dosyası yüklenene kadar `/` Terminal'i açar. Denetim:
+
+```bash
+curl -s https://carpan.app/ | grep -o '<html[^>]*>'                   # class="welcome"
+curl -s 'https://carpan.app/?utm_source=x' | grep -o '<html[^>]*>'    # class="welcome"
+curl -s 'https://carpan.app/?login=1' | grep -o '<html[^>]*>'         # welcome yok
+curl -s https://carpan.app/arc | grep -o '<html[^>]*>'                # welcome yok
+curl -sI https://carpan.app/ | grep -iE 'set-cookie|cache-control'    # yalnız no-cache
+```
+
+Geri dönüş: önce nginx yedeği, sonra (gerekirse) eski sürüm. Yalnız nginx yedeği dönerse `/` yine Terminal'i açar, yeni sürüm olduğu gibi çalışır.
 
 ## 3. İzleme ve uyarı e-postası
 

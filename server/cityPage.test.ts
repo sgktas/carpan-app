@@ -41,13 +41,14 @@ test('city.html carries its own share card and no inline script',()=>{
   expect(html).not.toMatch(/\son[a-z]+="|https:\/\/fonts\./);
 });
 
-test('the welcome page is the city with the head of the home page',()=>{
+test('the welcome page is the city with the name of the home page, and is shared as the city',()=>{
   const page=read('welcome.html'),city=read('city.html'),index=read('index.html'),body=(html:string)=>/<body>[\s\S]*<\/body>/.exec(html)?.[0],title=(html:string)=>/<title>([^<]+)/.exec(html)?.[1],meta=(html:string,name:string)=>new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`).exec(html)?.[1];
   expect(body(page)).toBeTruthy();expect(body(page)).toBe(body(city));expect(page).toContain('<html lang="en" class="welcome">');expect(city).not.toContain('class="welcome"');
-  expect(title(page)).toBe(title(index)!);for(const name of ['description','og:title','og:description','og:image','og:image:alt','twitter:card','twitter:image'])expect([name,meta(page,name)]).toEqual([name,meta(index,name)!]);
+  expect(title(page)).toBe(title(index)!);expect(meta(page,'description')).toBe(meta(index,'description')!);
+  for(const name of ['og:title','og:description','og:image','og:image:width','og:image:height','og:image:alt','twitter:card','twitter:image','twitter:image:alt'])expect([name,meta(page,name)]).toEqual([name,meta(city,name)!]);expect(meta(page,'og:url')).toBe('https://carpan.app/');
   const icons=(html:string)=>html.match(/<link rel="(?:icon|apple-touch-icon)"[^>]+>/g);expect(icons(page)).toEqual(icons(index));
   expect(page).toContain('<link rel="canonical" href="https://carpan.app/" />');expect(page).not.toMatch(/<script>|\son[a-z]+="|https:\/\/fonts\./);
-  for(const word of ['ask','about','enter','explore','signIn'] as const)expect(city).toContain(`data-word="${word}">${words('en')[word]}<`);
+  for(const word of ['ask','about','enter','explore','signIn','aboutUs','privacy','terms'] as const)expect(city).toContain(`data-word="${word}">${words('en')[word]}<`);
 });
 
 test('each still picture stays under 120 KB',()=>{for(const name of ['still-wide.webp','still-phone.webp'])expect(statSync(join(root,'src/city/assets',name)).size).toBeLessThanOrEqual(120*1024);});

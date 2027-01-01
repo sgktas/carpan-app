@@ -63,8 +63,26 @@ test('the city opens its own page, uncached, with the shared headers',()=>{
   expect(location(app(https),'= /city')).toContain(REPORT);
 });
 
-test('the plain address opens the Terminal: the welcome page is ready but switched off',()=>{
-  for(const source of [https,http])for(const word of ['welcome.html','Set-Cookie'])expect([word,source.includes(word)]).toEqual([word,false]);
+/** What nginx does with the query of the plain address. */
+const homeOf=(source:string)=>{
+  const map=blocks(source,'map').find(item=>item.name==='$args $carpan_home')!.body,other=/default\s+([^;]+);/.exec(map)![1],plain=/""\s+([^;]+);/.exec(map)![1],[,pattern,shared]=/"~([^"]+)"\s+([^;]+);/.exec(map)!;
+  return (args:string)=>args===''?plain:new RegExp(pattern).test(args)?shared:other;
+};
+test('the plain address opens the city, a link with a task opens the Terminal',()=>{
+  for(const source of [https,http]){
+    const home=homeOf(source);
+    // Social sites and campaigns add their own words to a link; those are not a task.
+    for(const args of ['','utm_source=x','utm_source=x&utm_medium=y','fbclid=1','gclid=1','twclid=1','igshid=1','lang=tr','lang=en&utm_campaign=a'])expect([args,home(args)]).toEqual([args,'/welcome.html']);
+    for(const args of ['login=1','login=1&next=%2Ffinance','projectId=p1&linkId=l1','to=0x1&amount=5','utm_source=x&login=1','login=1&lang=en','view=bridge','error=oauth_failed','building=0x1','tx=0x1','x'])expect([args,home(args)]).toEqual([args,'/index.html']);
+  }
+});
+test('the home page sets no cookie and keeps the shared headers',()=>{
+  for(const source of [https,http]){
+    // An older release has no welcome page; the Terminal opens then.
+    const page=location(app(source),'= /');expect(page).toContain('try_files $carpan_home /index.html;');expect(page).toContain(HEADERS);expect(page).toContain('add_header Cache-Control "no-cache";');
+    expect(source).not.toContain('Set-Cookie');expect(source).not.toContain('$cookie_');
+  }
+  expect(location(app(https),'= /')).toContain(REPORT);
 });
 
 test('only sign-in requests share the per-address limit, whatever their letter case',()=>{

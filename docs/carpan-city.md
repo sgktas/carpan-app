@@ -165,9 +165,11 @@ Testler: `server/authReturn.test.ts`, `e2e/city-follow.spec.ts`.
 
 ## Karşılama sayfası
 
-**Kapalı.** 29 Aralık 2026'da kısa süre yayında kaldı, aynı gün ana sayfadan kaldırıldı; `/` herkese Terminal'i açar. Sayfa şehri, başlığı ve "Terminal'i aç" düğmesini gösterir. Tasarım: [2026-12-29-carpan-welcome-design.md](superpowers/specs/2026-12-29-carpan-welcome-design.md).
+`carpan.app` adresinin sayfasıdır: `/` herkese bunu açar, Terminal `/arc` adresindedir. 29 Aralık 2026'da kısa süre yayında kalmış, aynı gün kaldırılmıştı; 1 Ocak 2027'de ana sayfa olmak üzere yeniden hazırlandı. Yayına nginx dosyasıyla girer ([release.md](release.md)). Sayfa şehri, başlığı ve "Terminal'i aç" düğmesini gösterir. Tasarım: [2026-12-29-carpan-welcome-design.md](superpowers/specs/2026-12-29-carpan-welcome-design.md).
 
-- Açık olduğunda hangi sayfanın geleceğini nginx seçer; bugünkü ayar yalnız Terminal'i verir (`server/releaseNginx.test.ts`).
+- Hangi sayfanın geleceğini nginx seçer: giriş, davet ya da ödeme gibi iş taşıyan sorguda Terminal, diğerlerinde bu sayfa (`server/releaseNginx.test.ts`). Çerez konmaz.
+- Alt satırdaki Hakkında, Gizlilik ve Şartlar bağlantıları yalnız burada görünür; Google'ın giriş incelemesi ana sayfada gizlilik bağlantısı ister.
+- Dil: seçilmiş dil, yoksa tarayıcının dili. Terminal seçim yoksa İngilizce açılır.
 - `welcome.html` gövdesi `city.html` ile aynı kalmalıdır; `server/cityPage.test.ts` bunu denetler.
 - **Telefonda açılış:** 3B kodu ve modeller sayfanın başında haber verilir (`vite.config.ts`, `announceCity`). iPhone 15 boyutunda, saniyede 15 megabit ve yarı hızda işlemciyle altışar açılışta ortanca değer yaklaşık 3,4 saniyeden 3,3 saniyeye indi. Kazanç küçüktür: dosyalar 1,3 saniyede iner, kalan süre şehrin telefonda kurulmasıdır. Bu yüzden HTTP/2 açılmadı.
 - **Yeniden geliş:** bir bina takip eden kişi açıklama yerine o binanın satırını görür: ad ya da kısa adres, altında "Takip ediyorsun" ve işlem sayısı. En son takip edilen adres gösterilir. Misafir için sayı son 24 saatindir, 21 binadan biri için dünündür; satır hangisi olduğunu yazar. Satıra basınca bina kartıyla açılır, geri düğmesi karşılamaya döner.

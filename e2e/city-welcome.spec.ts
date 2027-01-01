@@ -5,7 +5,7 @@ import {MEMBER,Refusal,mockApi,openAs,type Call} from './support/api';
 import {laterFiles} from './support/built';
 import {RECORDED,T,live,openCity,type Hook as CityHook} from './support/city';
 
-// nginx gives this file for the plain address on a first visit (server/releaseNginx.test.ts); here it is opened by its own name.
+// nginx gives this file for the plain address (server/releaseNginx.test.ts); here it is opened by its own name.
 const HOME='/welcome.html',NOW=1_798_470_000,ANSWER={buildings:[],counted:null,head:{block:1,at:NOW},age:0,events:[{hash:'0x'+'a'.repeat(64),at:NOW-21,block:1,say:'sent',coin:'USDC',units:5_000_000_000,to:null}]};
 const hero=(page:Page)=>page.locator('#hero'),asks=(page:Page)=>{const list:string[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/arc/city')list.push(url.search);});return list;};
 const hold=async(page:Page)=>{const held=laterFiles('city.html').filter(name=>name.endsWith('.js'));await page.route(url=>held.some(name=>url.pathname.endsWith(name)),()=>{});};
@@ -15,6 +15,8 @@ test('a first visitor reads what this is and can go on before the 3D code came',
   await expect(page.getByRole('heading',{level:1})).toHaveCount(1);await expect(page.getByRole('heading',{level:1})).toHaveText(/Arc ağında\sşu\san ne\soluyor\?/);await expect(page).toHaveTitle('Carpan — Arc Finance, Terminal & Ecosystem');
   await expect(page.getByRole('link',{name:'Terminal’i aç'})).toHaveAttribute('href','/arc');await expect(page.getByRole('link',{name:'Giriş yap'})).toHaveAttribute('href','/?login=1');
   await expect(page.getByText("Çarpan'ın bağımsız projesidir. Arc ya da Circle'ın resmi ürünü değildir.")).toBeVisible();await expect(page.locator('#pace')).toHaveText('Canlı, yaklaşık 20 saniye geriden');
+  // Google's review of the sign-in asks for the privacy page on the home page.
+  for(const [name,path] of [['Hakkında','/about'],['Gizlilik','/privacy'],['Şartlar','/terms']])await expect(page.locator('#links').getByRole('link',{name})).toHaveAttribute('href',path);
   await expect(page.locator('#changes')).toBeHidden();
   for(const hidden of ['#legend','#all','#time','#latest'])await expect(page.locator(hidden)).toBeHidden();
   await page.getByRole('button',{name:'EN'}).click();await expect(page.getByRole('heading',{level:1})).toHaveText('What is happening on Arc right now?');await expect(page.getByRole('link',{name:'Open the Terminal'})).toBeVisible();
@@ -31,7 +33,7 @@ test('exploring keeps the page, counts one opening and the back button returns',
 });
 
 test('the city page itself has no welcome and counts its opening at once',async({page})=>{
-  await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});await expect.poll(()=>list[0]).toBe('?open=1');await expect(hero(page)).toBeHidden();await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+  await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});await expect.poll(()=>list[0]).toBe('?open=1');await expect(hero(page)).toBeHidden();await expect(page.locator('#links')).toBeHidden();await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
 });
 
 test('an old link with a # goes to the Terminal',async({page})=>{
