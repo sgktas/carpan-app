@@ -36,6 +36,16 @@ test('the city page itself has no welcome and counts its opening at once',async(
   await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});await expect.poll(()=>list[0]).toBe('?open=1');await expect(hero(page)).toBeHidden();await expect(page.locator('#links')).toBeHidden();await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
 });
 
+test('whoever gives up signing in returns to the page they came from, and it is not remembered',async({page})=>{
+  // What nginx does: the plain address is this page, one with a task is the app.
+  await hold(page);await mockApi(page,{'/arc/city':ANSWER});await page.route(url=>url.pathname==='/'&&!url.search,route=>route.fulfill({path:'.local/e2e-dist/welcome.html',contentType:'text/html'}));
+  await openAs(page,'/',{language:'tr'});await page.getByRole('link',{name:'Giriş yap'}).click();await page.waitForURL(url=>url.pathname==='/login');await page.getByRole('button',{name:'Ana sayfa'}).click();await expect(hero(page)).toBeVisible();expect(new URL(page.url()).pathname).toBe('/');
+  await page.getByRole('link',{name:'Giriş yap'}).click();await page.waitForURL(url=>url.pathname==='/login');await page.keyboard.press('Escape');await expect(hero(page)).toBeVisible();
+  // From inside the app the same button leads to the Terminal, and the next sign-in does not end on the page that was given up.
+  await page.goto('/projects');await page.waitForURL(url=>url.pathname==='/login'&&url.search==='?next=%2Fprojects');await page.getByRole('button',{name:'Ana sayfa'}).click();await page.waitForURL(url=>url.pathname==='/arc');
+  await page.goto('/?login=1');await page.waitForURL(url=>url.pathname==='/login');expect(new URL(page.url()).search).toBe('?next=%2F');
+});
+
 test('an old link with a # goes to the Terminal',async({page})=>{
   await mockApi(page);await openAs(page,`${HOME}#account`,{language:'en'});await page.waitForURL(url=>url.pathname==='/arc'&&url.hash==='#account');
 });

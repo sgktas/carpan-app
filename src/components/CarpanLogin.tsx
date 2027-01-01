@@ -43,9 +43,10 @@ export function CarpanLoginProvider({children}:{children:ReactNode}){
   function openRegister(next?:string){openAuth('register',next);}
   function openAuth(mode:'login'|'register',next?:string){setError('');setEmailSent(false);rememberReturn(next||(authPage?returnTo.current||'/':location.pathname+location.search+location.hash));navigate(`/${mode}?next=${encodeURIComponent(returnTo.current||'/')}`);}
   function go(path:string,replace=false){if(!leavesApp(path))navigate(path,{replace});else if(replace)window.location.replace(path);else window.location.assign(path);}
-  /** Whoever came from the city goes back to it. */
-  function close(){const from=returnTo.current;dialog.current?.close();go(from&&leavesApp(from)?from:'/');}
-  function finish(){const next=postLoginPath();clearReferralIntent();returnTo.current=null;try{sessionStorage.removeItem('carpan-login-return');}catch{/* Private browsing */}dialog.current?.close();go(next);}
+  function forgetReturn(){returnTo.current=null;try{sessionStorage.removeItem('carpan-login-return');}catch{/* Private browsing */}}
+  /** Whoever came from the city goes back to it. The plain address is the city as well, so it is loaded and not routed. */
+  function close(){const from=returnTo.current;forgetReturn();dialog.current?.close();if(from==='/')window.location.assign('/');else go(from&&leavesApp(from)?from:'/');}
+  function finish(){const next=postLoginPath();clearReferralIntent();forgetReturn();dialog.current?.close();go(next);}
   useEffect(()=>{
     const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
     const updatePreference=()=>setReducedMotion(preference.matches),updateVisibility=()=>setPageHidden(document.hidden);
