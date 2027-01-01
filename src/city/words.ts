@@ -7,7 +7,8 @@ const en={
   tagline:'The Arc network, live as a city',
   home:'Carpan — Arc Finance, Terminal & Ecosystem',
   ask:'What is happening on Arc right now?',
-  about:'Every vehicle in this city is a real transaction. Search for your address or contract and see its building. No account needed to look.',
+  about:'Search for your address or contract and see its building. No account needed.',
+  news:'Yesterday’s largest transfer',newsOpen:'See it in the Terminal',
   enter:'Open the Terminal',explore:'Explore the city',signIn:'Sign in',account:'Account',aboutUs:'About',privacy:'Privacy',terms:'Terms',finance:'Finance',bridge:'Bridge',
   searchBox:'Address or transaction',search:'Search',searching:'Searching…',searchHelp:'Type the whole address or transaction hash (it starts with 0x). You can also search by building name.',
   every:'Every vehicle is a real Arc transaction',
@@ -25,13 +26,15 @@ const en={
   share:'Share card',save:'Download the picture',close:'Close',models:'3D models, modified:',cars:'cars',vans:'vans',trees:'trees',
 };
 export type CityWords=Record<keyof typeof en,string>;
+const AWAY='Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör';
 const tr:CityWords={
-  name:'Carpan City',
+  name:en.name,
   title:'Carpan City — Arc ağı, canlı bir şehir olarak',
   tagline:'Arc ağı, canlı bir şehir olarak',
-  home:'Carpan — Arc Finance, Terminal & Ecosystem',
+  home:en.home,
   ask:'Arc ağında şu\u00a0an ne\u00a0oluyor?',
-  about:'Bu şehirdeki her araç gerçek bir işlem. Adresini ya da kontratını ara, şehirdeki binasını gör. Bakmak için üyelik gerekmez.',
+  about:'Adresini ya da kontratını ara, şehirdeki binasını gör. Üyelik gerekmez.',
+  news:'Dünün en büyük transferi',newsOpen:'Terminal’de gör',
   enter:'Terminal’i aç',explore:'Şehirde gez',signIn:'Giriş yap',account:'Hesabım',aboutUs:'Hakkında',privacy:'Gizlilik',terms:'Şartlar',finance:'Finans',bridge:'Köprü',
   searchBox:'Adres, kontrat veya işlem ara',search:'Ara',searching:'Aranıyor…',searchHelp:'Adresin ya da işlemin tamamını yaz (0x ile başlar). Bina adıyla da arayabilirsin.',
   every:'Her araç gerçek bir Arc işlemi',
@@ -44,7 +47,7 @@ const tr:CityWords={
   verified:'Bu ad resmi kaynakta yazıyor.',contract:'Kontratın adı. Projesi doğrulanmadı.',address:'Bu binanın sahibi bilinmiyor.',transactions:'işlem',one:'işlem',counts:'İşlem sayısı',earlier:'önceki yönlendirici',
   changes:'Dünden beri ne değişti',fresh:'Yeni bina',grown:'En çok büyüyen',paid:'En büyük transfer',before:'önceki gün {n}',more:'Önceki güne göre {n} işlem fazla',compared:'{day} (UTC), bir önceki günle karşılaştırıldı.',
   found:'Bu bina, aradığın için burada. Takip edersen her gelişinde burada durur.',unread:'Bu adresin bilgisi şu an alınamadı.',followIt:'Takip et',followFull:"Takip listen dolu. Yeni bir bina için Terminal'den birini çıkar.",followFailed:'Takip edilemedi. Biraz sonra yeniden dene.',
-  mine:'Takip ediyorsun',greeting:'Takip ediyorsun',mineList:'Takip ettiklerin',away:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',awayOne:'Takip ettiğin {n} adresin şehirde binası yok. Terminal’de gör',
+  mine:'Takip ediyorsun',greeting:'Takip ediyorsun',mineList:'Takip ettiklerin',away:AWAY,awayOne:AWAY,
   house:'Evin',houseOnly:'Bu evi yalnız sen görüyorsun.',invite:'Şehirde senin de evin olsun',inviteText:'Cüzdanını hesabına bağla, evin sahil yolunda belirsin. Evini yalnız sen görürsün.',link:'Cüzdanını bağla',yours:'Senin işlemin',sender:'Gönderen',receiver:'Alan',recordStart:'Kayıtta daha eskisi yok.',
   share:'Paylaşım kartı',save:'Resmi indir',close:'Kapat',models:'3B modeller, değiştirildi:',cars:'araba',vans:'minibüs',trees:'ağaç',
 };
@@ -92,7 +95,8 @@ export function place(event:Pick<CityEvent,'to'|'at'|'own'>,buildings:readonly C
   if(own?.other)return `${own.way==='in'?w.sender:w.receiver} ${short(own.other)}, ${time}`;
   const where=to?`${building?nameOf(building,language):short(to)}, ${time}`:time;return own?.way==='act'?`${w.yours}, ${where}`:where;
 }
-export const dayOf=(at:number,language:CityLanguage)=>new Date(at*1000).toLocaleDateString(locale(language),{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const dateOf=(at:number,language:CityLanguage,year?:'numeric')=>new Date(at*1000).toLocaleDateString(locale(language),{day:'numeric',month:'long',year,timeZone:'UTC'});
+export const dayOf=(at:number,language:CityLanguage)=>dateOf(at,language,'numeric');
 /** The day that was counted, or the hours of it. A record may start up to two minutes after midnight and still cover the day. */
 export function period(counted:Counted|null,language:CityLanguage):string{
   if(!counted)return '';const {from,to}=counted,DAY=86400,start=Math.floor(from/DAY)*DAY,end=(Math.ceil(to/DAY)-1)*DAY,minute=(at:number)=>clock(at,language,'UTC',false),day=(at:number)=>dayOf(at,language);
@@ -105,15 +109,19 @@ export function countLine(building:CityBuilding,counted:Counted|null,language:Ci
   if(building.count===null||!counted)return null;const w=words(language);return `${number(building.count,language)} ${building.count===1?w.one:w.transactions}, ${period(counted,language)}`;
 }
 export type ChangeRow={title:string;text:string}&({slot:number;hash?:undefined}|{hash:string;slot?:undefined});
+/** The largest payment of the last whole day; the home page tells it without the year. Null when there is none. */
+export function newsOf(changed:CityChange|null,language:CityLanguage,year?:'numeric'):{hash:string;sum:string;when:string}|null{
+  const paid=changed?.paid,sum=paid&&amount({...paid,say:'sent'},language);return sum?{hash:paid.hash,sum,when:`${dateOf(paid.at,language,year)}, ${clock(paid.at,language,'UTC',false)} UTC`}:null;
+}
 /** The new building, the one that grew most and the largest payment of the last whole day. */
 export function changeRows(changed:CityChange|null,buildings:readonly CityBuilding[],language:CityLanguage):ChangeRow[]{
-  if(!changed)return [];const w=words(language),{fresh,grown,paid}=changed,rows:ChangeRow[]=[];
+  if(!changed)return [];const w=words(language),{fresh,grown}=changed,rows:ChangeRow[]=[];
   for(const [title,item] of [[w.fresh,fresh],[w.grown,grown]] as const){
     const building=item&&buildings.find(one=>one.slot===item.slot);if(!building||building.count===null)continue;
     const told=[`${number(building.count,language)} ${building.count===1?w.one:w.transactions}`,...(item.was===null?[]:[w.before.replace('{n}',number(item.was,language))])].join(', ');
     rows.push({slot:building.slot,title:`${title}: ${nameOf(building,language)}`,text:building.level==='contract'?`${told}. ${w.contract}`:told});
   }
-  const sum=paid&&amount({...paid,say:'sent'},language);if(sum)rows.push({hash:paid.hash,title:`${w.paid}: ${sum}`,text:`${dayOf(paid.at,language)}, ${clock(paid.at,language,'UTC',false)} UTC`});
+  const told=newsOf(changed,language,'numeric');if(told)rows.push({hash:told.hash,title:`${w.paid}: ${told.sum}`,text:told.when});
   return rows;
 }
 /** "18,289 transactions more than the day before", for the building that grew most. */

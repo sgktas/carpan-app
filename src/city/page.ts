@@ -4,7 +4,7 @@ import type {CityLanguage} from './language';
 import {credits} from './credits';
 import {cityPath,type Guest} from './guest';
 import {counters,type Counters} from './traffic';
-import {awayLine,awayWords,changeRows,countLine,dayOf,grownLine,guestLine,houseLine,nameOf,number,period,place,sentence,short,timeOf,words} from './words';
+import {awayLine,awayWords,changeRows,countLine,dayOf,grownLine,guestLine,houseLine,nameOf,newsOf,number,period,place,sentence,short,timeOf,words} from './words';
 
 export type Choice={slot:number}|{event:CityEvent}|null;
 type Asking='busy'|'followFull'|'followFailed';
@@ -12,12 +12,13 @@ type Actions={/** The reader wants to follow the guest. */follow(address:string)
 const $=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T,KINDS=['car','van','truck','failed','train'] as const,NEWEST=10;
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',more:Partial<HTMLElementTagNameMap[K]>={})=>Object.assign(document.createElement(tag),{textContent:text},more);
 const link=(text:string,href:string)=>make('a',text,{href,target:'_blank',rel:'noreferrer'});
+const txPath=(hash:string)=>`/arc/tx/${hash}`,addressPath=(address:string|null)=>`/arc/addresses/${address}`;
 const big=(event:CityEvent)=>event.units>=1e9||['in','out','bridge'].includes(event.say);
 
 /** All words on the page. It works the same with and without the 3D view. */
 export function createPage(start:CityLanguage,act:Actions){
   let language=start,state:FeedState|null=null,choice:Choice=null,latest:CityEvent|null=null,newest:CityEvent[]=[],counts:Counters|null=null,told=-Infinity,listed=-Infinity,/** What the keyboard returns to. */from:'list'|'changes'|'away'|'find'|null=null,/** The day whose changes were closed. */closed:number|null=null,/** Addresses in small letters. */followed:ReadonlySet<string>=new Set(),/** Null until it is known whose house it is. */home:CityHome|null=null,/** The building of an address without a place in the list. */guest:Guest|null=null,/** What became of the wish to follow an address. */asking:{address:string;state:Asking|null}|null=null,/** What came to the house before this look, with the time that the record covered then. */away:(CityAway&Pick<CityHome,'counted'>)|null=null,/** The house has told it. */heard=false,/** The words of the caption, as they stand. */written='',/** What stands under the box. */hint:'searchHelp'|'searching'|null=null,member=false;
-  const root=document.documentElement,list=$('buildings'),mine=$('mine'),own=$('own'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),balloon=$<HTMLButtonElement>('away'),greeting=$<HTMLAnchorElement>('back'),time=$<HTMLInputElement>('time'),find=$<HTMLFormElement>('find'),asked=find.querySelector('input')!,numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** With the guest, for whatever names a building. */standing=():readonly CityBuilding[]=>guest?[...buildings(),{...guest,slot:GUEST}]:buildings(),/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null,awayNow=()=>state?.mode==='recording'?null:awayWords(away,away?.counted??null,language),small=()=>matchMedia('(max-width:759px)').matches;
+  const root=document.documentElement,list=$('buildings'),mine=$('mine'),own=$('own'),dialog=$<HTMLDialogElement>('share'),all=$<HTMLButtonElement>('all'),changes=$('changes'),balloon=$<HTMLButtonElement>('away'),greeting=$<HTMLAnchorElement>('back'),news=$<HTMLAnchorElement>('news'),time=$<HTMLInputElement>('time'),find=$<HTMLFormElement>('find'),asked=find.querySelector('input')!,numbers=new Map<string,HTMLElement>(),W=()=>words(language),buildings=():readonly CityBuilding[]=>state?.buildings??[],/** With the guest, for whatever names a building. */standing=():readonly CityBuilding[]=>guest?[...buildings(),{...guest,slot:GUEST}]:buildings(),/** An outage tells nothing about yesterday. */changedNow=()=>state&&state.mode!=='recording'?state.changed:null,awayNow=()=>state?.mode==='recording'?null:awayWords(away,away?.counted??null,language),small=()=>matchMedia('(max-width:759px)').matches;
 
   /** Whether the card of a building is open. */
   const shows=(slot:number)=>!!choice&&'slot' in choice&&choice.slot===slot;
@@ -30,20 +31,20 @@ export function createPage(start:CityLanguage,act:Actions){
   const back=()=>make('button',W().back,{type:'button',onclick:leave});
   /** The payments that came, one by one, in the place of the usual words about the house. */
   function awayCard({head,sum,when,rows,more,out}:NonNullable<ReturnType<typeof awayWords>>){
-    const w=W(),list=make('ol'),address=`/arc/addresses/${home!.address}`,last=make('p'),only=make('p',w.houseOnly,{className:'only'});
-    list.append(...rows.map(row=>{const item=make('li');item.append(link(row.sum,`/arc/tx/${row.hash}`),' ',make('span',row.text));return item;}));if(more)last.append(link(more,address));
+    const w=W(),list=make('ol'),address=addressPath(home!.address),last=make('p'),only=make('p',w.houseOnly,{className:'only'});
+    list.append(...rows.map(row=>{const item=make('li');item.append(link(row.sum,txPath(row.hash)),' ',make('span',row.text));return item;}));if(more)last.append(link(more,address));
     caption(head,[/[.]$/.test(when)?`${sum}. ${when}`:`${sum}. ${when}.`,list,more?last:null,out&&`${out}.`,only],[link(w.open,address),back()]);
   }
   function write(){
     const w=W(),told=shows(HOUSE)&&home?.address?awayNow():null;root.classList.toggle('held',!!choice);root.classList.toggle('heard',!!told);root.classList.toggle('found',shows(GUEST));if(told)return awayCard(told);
     if(choice&&'slot' in choice){
-      const {slot}=choice;if(slot===HOUSE){if(!home?.address)return leave();return caption(w.house,[short(home.address),state?.mode==='recording'?null:houseLine(home,language),w.houseOnly],[link(w.open,`/arc/addresses/${home.address}`),back()]);}
+      const {slot}=choice;if(slot===HOUSE){if(!home?.address)return leave();return caption(w.house,[short(home.address),state?.mode==='recording'?null:houseLine(home,language),w.houseOnly],[link(w.open,addressPath(home.address)),back()]);}
       if(slot===GUEST&&guest){
-        const mine=followed.has(guest.address),asked=asking?.address===guest.address?asking.state:null;return caption(nameOf({...guest,slot},language),[mine?make('p',w.mine,{role:'status'}):null,...(guest.unread?[w.unread]:[state?.mode==='recording'?null:guestLine(guest,language),w[guest.level],mine?null:w.found]),mine||!asked||asked==='busy'?null:make('p',w[asked],{role:'alert'})],[...(mine?[]:[make('button',w.followIt,{type:'button',className:'go',disabled:asked==='busy',onclick:()=>act.follow(guest!.address)})]),...(guest.source?[link(w.source,guest.source)]:[]),link(w.open,`/arc/addresses/${guest.address}`),back()]);
+        const mine=followed.has(guest.address),asked=asking?.address===guest.address?asking.state:null;return caption(nameOf({...guest,slot},language),[mine?make('p',w.mine,{role:'status'}):null,...(guest.unread?[w.unread]:[state?.mode==='recording'?null:guestLine(guest,language),w[guest.level],mine?null:w.found]),mine||!asked||asked==='busy'?null:make('p',w[asked],{role:'alert'})],[...(mine?[]:[make('button',w.followIt,{type:'button',className:'go',disabled:asked==='busy',onclick:()=>act.follow(guest!.address)})]),...(guest.source?[link(w.source,guest.source)]:[]),link(w.open,addressPath(guest.address)),back()]);
       }
       const building=buildings().find(item=>item.slot===slot);if(!building)return leave();
-      caption(nameOf(building,language),[follows(building)?w.mine:null,countLine(building,state!.counted,language),grownLine(building,changedNow(),language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>act.share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,`/arc/addresses/${building.address}`),back()]);
-    }else if(choice)caption(sentence(choice.event,language),[place(choice.event,standing(),language),w.follow],[link(w.open,`/arc/tx/${choice.event.hash}`),back()]);
+      caption(nameOf(building,language),[follows(building)?w.mine:null,countLine(building,state!.counted,language),grownLine(building,changedNow(),language),w[building.level]],[...(root.classList.contains('moving')?[make('button',w.share,{type:'button',onclick:()=>act.share(building)})]:[]),...(building.source?[link(w.source,building.source)]:[]),link(w.open,addressPath(building.address)),back()]);
+    }else if(choice)caption(sentence(choice.event,language),[place(choice.event,standing(),language),w.follow],[link(w.open,txPath(choice.event.hash)),back()]);
     else if(latest)caption(sentence(latest,language),[place(latest,standing(),language)],[]);
     else caption(w.every,[],[]);
   }
@@ -66,11 +67,18 @@ export function createPage(start:CityLanguage,act:Actions){
     list.querySelector(':scope>ol')!.replaceChildren(...sorted.filter(building=>!follows(building)).map(row));mine.querySelector('ol')!.replaceChildren(...own.map(row));
     const more=mine.querySelector('a')!,line=awayLine(followed.size-own.length-Number(followed.has(home?.address??'')),language);more.hidden=!line;more.textContent=line;mine.hidden=!own.length&&!line||!sorted.length;writeGreeting();
   }
+  /** Their own house is no news to them. */
+  const firstFollowed=()=>[...followed].find(address=>address!==home?.address);
   /** Whoever comes back reads about the building that they followed last. */
   function writeGreeting(){
-    const first=[...followed].find(address=>address!==home?.address),building=root.classList.contains('welcome')?standing().find(item=>item.address.toLowerCase()===first):undefined;greeting.hidden=!building;act.greet(building?.slot??null);if(!building)return;
+    const first=firstFollowed(),building=root.classList.contains('welcome')?standing().find(item=>item.address.toLowerCase()===first):undefined;greeting.hidden=!building;act.greet(building?.slot??null);if(!building)return;
     greeting.href=cityPath(location.search,first!);greeting.querySelector('b')!.textContent=nameOf(building,language);
     greeting.querySelector('small')!.textContent=[W().greeting,state!.mode==='recording'?null:building.slot===GUEST?houseLine(guest!,language):countLine(building,state!.counted,language)].filter(Boolean).join('. ');
+  }
+  /** Keeps its place, unseen, until the first answer tells whether there is any: the words above it must not jump. */
+  function writeNews(){
+    const told=newsOf(changedNow(),language),[,sum,when]=news.children;news.hidden=!!state&&!told;if(!told)return news.removeAttribute('href');
+    news.href=txPath(told.hash);sum.textContent=told.sum;when.textContent=`${told.when}. ${W().newsOpen}`;
   }
   /** The reader's house leads the list; without a wallet an invitation stands there. */
   function writeHouse(){
@@ -88,14 +96,14 @@ export function createPage(start:CityLanguage,act:Actions){
     const changed=changedNow(),rows=changeRows(changed,buildings(),language),focused=changes.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.slot:undefined;changes.hidden=!rows.length||changed!.day===closed||!balloon.hidden&&small();
     changes.querySelector('p')!.textContent=changed?W().compared.replace('{day}',dayOf(changed.day,language)):'';
     changes.querySelector('ol')!.replaceChildren(...rows.map(row=>{
-      const item=make('li'),lead=row.hash===undefined?make('button','',{type:'button',onclick:()=>visit(row.slot,'changes')}):link('',`/arc/tx/${row.hash}`);
+      const item=make('li'),lead=row.hash===undefined?make('button','',{type:'button',onclick:()=>visit(row.slot,'changes')}):link('',txPath(row.hash));
       if(row.hash===undefined)lead.dataset.slot=String(row.slot);lead.append(make('b',row.title),' ',make('span',row.text));item.append(lead);return item;}));
     if(focused)changes.querySelector<HTMLElement>(`[data-slot="${focused}"]`)?.focus();
   }
   /** Shown only where the city cannot be. */
   function writeNewest(){
     if(!root.classList.contains('still'))return;
-    $('latest').querySelector('ol')!.replaceChildren(...newest.map(event=>{const item=make('li'),a=link('',`/arc/tx/${event.hash}`);a.append(make('b',sentence(event,language)),make('span',place(event,standing(),language)));item.append(a);return item;}));
+    $('latest').querySelector('ol')!.replaceChildren(...newest.map(event=>{const item=make('li'),a=link('',txPath(event.hash));a.append(make('b',sentence(event,language)),make('span',place(event,standing(),language)));item.append(a);return item;}));
   }
   function writeStatus(){
     const w=W(),text=!state?'':state.mode==='live'?w.live.replace('{n}',String(state.behind)):state.mode==='late'?`${w.late} ${timeOf(state.at!,language)}`:state.at===null?w.none:`${w.none} ${w.replay.replace('{day}',dayOf(state.at,language))}`;
@@ -104,7 +112,7 @@ export function createPage(start:CityLanguage,act:Actions){
   function writeHint(next:typeof hint){hint=next;const text=next?W()[next]:'';if($('hint').textContent!==text)$('hint').textContent=text;}
   function writeAccount(){const enter=$<HTMLAnchorElement>('enter');enter.textContent=W()[member?'account':'signIn'];enter.href=member?'/settings':'/?login=1';}
   /** The box belongs to the welcome, and to the bar above the city. */
-  function placeFind(){const hero=$('hero');if(root.classList.contains('welcome'))hero.insertBefore(find,greeting);else $('site').after(find);}
+  function placeFind(){if(root.classList.contains('welcome'))$('hero').lastElementChild!.before(find);else $('site').after(find);}
   function writeCounts(){if(counts)for(const kind of KINDS)numbers.get(kind)!.textContent=number(counts[kind],language);}
   /** The welcome page keeps the title of the home address. */
   function writeTitle(){document.title=W()[root.classList.contains('welcome')?'home':'title'];}
@@ -113,13 +121,13 @@ export function createPage(start:CityLanguage,act:Actions){
     for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===language));
     asked.placeholder=w.searchBox;asked.setAttribute('aria-label',w.searchBox);writeHint(hint);writeAccount();time.setAttribute('aria-label',w.time);dialog.setAttribute('aria-label',w.share);$('credits').replaceChildren(...credits(language).map(({text,href})=>href?link(text,href):document.createTextNode(text)));const narrow=small();
     $('legend').replaceChildren(...KINDS.map((kind,k)=>{const item=make('li'),picture=make('i'),n=make('b');picture.style.backgroundPosition=`${-48*k}px 0`;numbers.set(kind,n);item.append(picture,make('span',narrow?w[`${kind}Short`]:w[kind]),n);return item;}),make('li',w.minute,{className:'foot'}));
-    writeCounts();writeStatus();writeHouse();writeList();writeAway();writeNewest();write();
+    writeCounts();writeStatus();writeNews();writeHouse();writeList();writeAway();writeNewest();write();
   }
 
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-language]'))button.onclick=()=>{language=button.dataset.language as CityLanguage;act.language(language);writeAll();};
   time.oninput=()=>{root.dataset.time=+time.value<.6?'day':'dark';act.hour(+time.value);};all.onclick=()=>unfold(list.hidden);dialog.querySelector('button')!.onclick=()=>dialog.close();
   changes.querySelector<HTMLButtonElement>(':scope>button')!.onclick=()=>{closed=state?.changed?.day??null;writeChanges();$('caption').focus();};
-  balloon.onclick=()=>visit(HOUSE,'away');greeting.onclick=event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();act.open([...followed].find(address=>address!==home?.address)!);};
+  balloon.onclick=()=>visit(HOUSE,'away');greeting.onclick=event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();act.open(firstFollowed()!);};
   find.onsubmit=event=>{event.preventDefault();writeHint(null);act.search(asked.value);};asked.oninput=calm;find.querySelector('svg')!.onclick=()=>find.requestSubmit();
   addEventListener('keydown',event=>{if(event.key!=='Escape'||dialog.open)return;calm();if(!list.hidden){unfold(false);all.focus();}else leave();});
   addEventListener('pointerdown',event=>{if(!(event.target as Element).closest('#find,.langs')&&hint==='searchHelp')writeHint(null);if(!list.hidden&&!(event.target as Element).closest('#buildings,#all'))unfold(false);});
@@ -142,7 +150,7 @@ export function createPage(start:CityLanguage,act:Actions){
     choose(next:Choice){if(!choice&&!next)return;from=null;asked.value='';choose(next);},
     /** The building whose card is open. */
     slot:()=>choice&&'slot' in choice?choice.slot:null,
-    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=told(next)!==told(state);state=next;writeStatus();if(changed){writeList();writeAway();if(choice)write();}},
+    state(next:FeedState){const told=(item:FeedState|null)=>JSON.stringify([item?.buildings,item?.counted,item?.changed,item?.mode==='recording']),changed=!state||told(next)!==told(state);state=next;writeStatus();if(changed){writeNews();writeList();writeAway();if(choice)write();}},
     /** The addresses that the reader follows. */
     follows(next:ReadonlySet<string>){followed=next;writeList();if(choice)write();},
     /** Where the wish to follow stands. */

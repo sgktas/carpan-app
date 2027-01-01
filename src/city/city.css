@@ -168,6 +168,14 @@ dialog :is(a,button){padding:6px 0;text-decoration:underline;text-underline-offs
 #back b{display:block;font-size:18px;line-height:1.3;font-weight:650;overflow-wrap:anywhere;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px;text-decoration-color:rgba(255,255,255,.5)}
 #back:hover b{text-decoration-color:#fff}
 #back small{display:block;margin-top:3px;font-size:15px;line-height:1.35;color:rgba(255,255,255,.88)}
+/* Without an address it only keeps its place. */
+#news{display:block;margin-top:20px;text-decoration:none}
+#news small{display:block;font-size:16px;line-height:1.35;color:rgba(255,255,255,.88)}
+#news b{display:block;margin:2px 0 8px;font-size:34px;line-height:1.15;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:7px;text-decoration-color:rgba(255,255,255,.5)}
+#news:hover b{text-decoration-color:#fff}
+#news b+small{font-size:15px}
+#news:not([href]){visibility:hidden}
+#news[hidden]{display:none}
 #back[hidden],#hero:has(#back:not([hidden]))>p{display:none}
 .welcome #hero:has(#back:not([hidden])) h1{font-size:clamp(34px,3.9vw,56px)}
 #hero #find{position:relative;left:auto;right:auto;top:auto;width:min(560px,100%);max-width:none;margin-top:26px;padding:6px 6px 6px 18px}
@@ -251,18 +259,27 @@ dialog :is(a,button){padding:6px 0;text-decoration:underline;text-underline-offs
   #hero div{margin-top:8px;gap:4px 22px}
   .welcome #hero:has(#back:not([hidden])) h1{font-size:clamp(30px,10vw,40px)}
   #back{margin-top:10px}
+  #news{margin-top:12px}
+  #news small{font-size:14.5px}
+  #news b{margin-bottom:6px;font-size:27px;text-underline-offset:5px}
+  #news b+small{font-size:13.5px}
+  #hero:has(#back:not([hidden])) #news b{font-size:21px}
   .welcome :is(#caption,aside){text-align:left}
   .welcome #caption{margin-top:14px}
   .welcome #say{font-size:15px}
-  .welcome #pace{margin:0;font-size:13px}
+  .welcome #pace{min-height:1.45em;margin:0;font-size:13px}
   .welcome #notes{margin:6px 0 0;font-size:11px}
 }
-/* A greeted building needs the room above the words. */
+@media(max-width:340px){#news b+small{font-size:12.5px}}
+/* A greeted building needs the room above the words, and a screen on its side has little: the news is one line there. */
+@media(max-width:759px) and (max-height:740px){#back{margin-top:6px;padding:4px 0}#hero:has(#back:not([hidden])) #find{margin-top:12px}#hero:has(#back:not([hidden])) #news{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:4px}#hero:has(#back:not([hidden])) #news b{margin:0;font-size:15px;text-underline-offset:4px}#hero:has(#back:not([hidden])) #news b+small{display:none}#hero:has(#back:not([hidden])) #news[hidden]{display:none}}
+/* Where even that line would push the words into the bar or over the building, the followed building goes first. */
+@media(max-height:500px),(max-width:759px) and (max-height:620px){#hero:has(#back:not([hidden])) #news{display:none}}
 @media(max-width:759px) and (max-height:620px){.welcome #hero:has(#back:not([hidden])) h1{font-size:27px}#hero:has(#back:not([hidden])) #find{margin-top:12px}#back{margin-top:6px;padding:4px 0}#back:not([hidden])+div{margin-top:2px}.welcome #hero:has(#back:not([hidden]))~#caption{margin-top:6px}}
 /* The bar keeps its place on a low screen: the oldest rows go. */
 @media(max-width:759px) and (max-height:700px){.still #latest li:nth-child(n+8){display:none}}
 @media(max-width:759px) and (max-height:600px){.still #latest li:nth-child(n+4),.still #away:not([hidden])~main #latest li:nth-child(n+2){display:none}}
-@media(max-height:500px){#hero p:not(#hint){display:none}.welcome #hero h1{font-size:30px}#hero #find{margin-top:14px}#hero div{margin-top:6px}}
+@media(max-height:500px){#hero #news:not([hidden]){display:flex;align-items:baseline;gap:0 8px;margin-top:8px}#hero #news b{margin:0;font-size:17px;text-underline-offset:4px}#news b+small{display:none}#hero p:not(#hint){display:none}.welcome #hero h1{font-size:30px}#hero #find{margin-top:14px}#hero div{margin-top:6px}}
 /* A phone on its side: one row for the bar, and fewer rows below it. */
 @media(max-width:999px) and (max-height:500px){
   :root:not(.welcome) #site .logo{font-size:0;gap:0;margin:0}

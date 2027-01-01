@@ -3,7 +3,7 @@ import {GUEST,HOUSE,type CityAway,type CityBuilding,type CityChange,type CityEve
 import {markOwn} from '../src/city/traffic';
 import {cardOf} from '../src/city/card';
 import {ownLabel,signOf} from '../src/city/signs';
-import {awayLine,awayWords,changeRows,grownLine,guestLine,houseLine,nameOf,period,place,sentence,words} from '../src/city/words';
+import {awayLine,awayWords,changeRows,grownLine,guestLine,houseLine,nameOf,newsOf,period,place,sentence,words} from '../src/city/words';
 import {FIXED} from './cityNames';
 
 const BASE:CityEvent={hash:`0x${'a'.repeat(64)}`,block:1,at:Date.UTC(2026,11,28,14,32,5)/1000,say:'app',coin:null,units:0,to:'0x77777777dcc4d5a8b6e418fd04d8997ef11000ee'};
@@ -69,6 +69,13 @@ test('what changed is told in three short rows, and the roofs carry the same mar
   // From nothing there is no percentage; the building is still marked.
   expect(signOf(one,'tr',{...changed,grown:{slot:10,was:0}})!.note).toBe('En çok büyüyen');
   expect([grownLine(one,changed,'tr'),grownLine(one,changed,'en'),grownLine(two,changed,'tr'),grownLine(one,null,'tr')]).toEqual(['Önceki güne göre 18.289 işlem fazla','18,289 transactions more than the day before',null,null]);
+});
+
+test('the news of the home page is the largest payment of yesterday, with its moment',()=>{
+  const day=Date.UTC(2026,11,31)/1000,paid={hash:BASE.hash,at:day+13*3600+23*60+12,coin:'USDC' as const,units:56_270_000_000_000},changed:CityChange={day,fresh:null,grown:null,paid};
+  expect(newsOf(changed,'tr')).toEqual({hash:BASE.hash,sum:'56.270.000 USDC',when:'31 Aralık, 13.23 UTC'});expect(newsOf(changed,'en')).toEqual({hash:BASE.hash,sum:'56,270,000 USDC',when:'December 31, 13:23 UTC'});
+  expect([newsOf(null,'tr'),newsOf({...changed,paid:null},'tr'),newsOf({...changed,paid:{...paid,units:0}},'tr')]).toEqual([null,null,null]);
+  expect([words('tr').news,words('en').news]).toEqual(['Dünün en büyük transferi','Yesterday’s largest transfer']);
 });
 
 test('a followed building says so on its roof, before everything else, and never on its share card',()=>{
