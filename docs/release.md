@@ -106,7 +106,7 @@ curl -s https://carpan.app/api/arc/city | head -c 200
 
 nginx dosyası yüklenene kadar Terminal'deki "Şehir olarak izle" bağlantısı ana sayfayı açar; ikinci adımı bekletme.
 
-**Geri dönüş ters sıradadır:** önce nginx yedeğini geri koy ve yeniden yükle, sonra eski sürüme dön. Şehrin tabloları (`city_list`, `city_opens`) yalnız ekleme olduğu için kalabilir.
+**Geri dönüş ters sıradadır:** önce nginx yedeğini geri koy ve yeniden yükle, sonra eski sürüme dön. Şehrin tabloları (`city_list`, `city_opens`, `city_home_opens`) yalnız ekleme olduğu için kalabilir.
 
 ### Ana sayfa (`/`)
 

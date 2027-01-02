@@ -60,9 +60,9 @@ test('crawler cookies, polling, status and automatic personal initialization nev
 test('the usage report lists the daily city openings', () => {
   const { db, usage } = fixture();
   try {
-    expect(usage.summary(7).cityOpens).toHaveLength(7); expect(usage.summary(7).cityOpens.every(row => row.opens === 0)).toBe(true);
-    db.run("INSERT INTO city_opens VALUES('2026-10-01',9),('2026-10-10',4),('2026-10-12',12)");
-    expect(usage.summary(7).cityOpens.filter(row => row.opens)).toEqual([{ day: '2026-10-10', opens: 4 }, { day: '2026-10-12', opens: 12 }]);
+    expect(usage.summary(7).cityOpens).toHaveLength(7); expect(usage.summary(7).cityOpens.every(row => row.opens === 0 && row.home === 0)).toBe(true);
+    db.run("INSERT INTO city_opens VALUES('2026-10-01',9),('2026-10-10',4),('2026-10-12',12)"); db.run("INSERT INTO city_home_opens VALUES('2026-10-11',30),('2026-10-12',40)");
+    expect(usage.summary(7).cityOpens.filter(row => row.opens || row.home)).toEqual([{ day: '2026-10-10', opens: 4, home: 0 }, { day: '2026-10-11', opens: 0, home: 30 }, { day: '2026-10-12', opens: 12, home: 40 }]);
     const month = usage.summary(30); expect(month.cityOpens.map(row => row.day)).toEqual(month.days.map(row => row.day)); expect(month.cityOpens.reduce((sum, row) => sum + row.opens, 0)).toBe(25);
     expect(month.totals.activeAccounts).toBe(0);
   } finally { db.close(); }
@@ -71,7 +71,7 @@ test('the usage report lists the daily city openings', () => {
 test('polling the city is not product usage', () => {
   const { db, usage, observe } = fixture();
   try {
-    for (const url of ['/arc/city', '/api/arc/city?open=1', '/arc/city/', '/arc/city/following', '/api/arc/city/following', '/arc/city/home', '/api/arc/city/home', '/api/arc/city/home?since=1798000000', '/arc/city/building', `/api/arc/city/building?address=0x${'a1'.repeat(20)}`]) observe(url);
+    for (const url of ['/arc/city', '/api/arc/city?open=1', '/api/arc/city?open=0', '/arc/city/', '/arc/city/following', '/api/arc/city/following', '/arc/city/home', '/api/arc/city/home', '/api/arc/city/home?since=1798000000', '/arc/city/building', `/api/arc/city/building?address=0x${'a1'.repeat(20)}`]) observe(url);
     expect(db.query('SELECT count(*) AS n FROM product_usage_traffic').get()).toEqual({ n: 0 });
     observe('/arc/citytour'); expect(usage.summary(7).totals.unclassifiedRequests).toBe(1);
   } finally { db.close(); }

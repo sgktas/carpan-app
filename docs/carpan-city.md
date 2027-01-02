@@ -183,4 +183,4 @@ Testler: `server/authReturn.test.ts`, `e2e/city-follow.spec.ts`.
 - **Kesinti kaydı:** `bun scripts/city-recording.ts DOSYA` kaydı yeniden üretir. Kaydın tarihi ekranda yazar.
 - **Bina adları:** `server/cityNames.ts`. Yeni bir ad ancak projenin kendi belgesinde birebir yazan adresle eklenir. Tek istisna Wirex: belgesi Arc'taki adres defterini (`ContractRegistry`) verir, binaların adresi o defterin `contractByName(ad)` cevabıdır. Aynı şirketin iki binası, defterdeki adla ayrılır: "Wirex (AnimusSettler)", "Wirex (FundsManagement)".
 - **Modeller ve resimler:** kaynak ve lisans listesi [SOURCES.json](../src/city/assets/SOURCES.json).
-- **Açılış sayısı:** yönetici ekranındaki "Carpan City açılışları". Yalnız günlük sayı tutulur.
+- **Açılış sayısı:** yönetici ekranındaki "Ana sayfa ve Carpan City". İki ayrı günlük sayı tutulur: ana sayfa (`?open=0`, `city_home_opens`) ve şehir (`?open=1`, `city_opens`). Ana sayfadan şehre geçen ikisinde de birer kez sayılır, doğrudan `/city` açan yalnız şehirde. Kimin açtığı, geri gelip gelmediği ve nereden geldiği tutulmaz; kendini tanıtan botlar sayılmaz. 90 günden eski sayılar silinir.

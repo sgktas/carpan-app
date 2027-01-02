@@ -92,17 +92,28 @@ test('the list of the day reaches the answer',async()=>{
 
 test('only the first request of a page counts as an opening',async()=>{
   const one=await city(),today='2026-12-29';
-  await one.get('?open=1');expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1}]);
-  await one.get();await one.get('?open=1',{'user-agent':'Googlebot/2.1'});await one.get('?open=1',{},'HEAD');expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1}]);
+  await one.get('?open=1');expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1,home:0}]);
+  await one.get();await one.get('?open=1',{'user-agent':'Googlebot/2.1'});await one.get('?open=1',{},'HEAD');expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1,home:0}]);
   expect((one.db.query('PRAGMA table_info(city_opens)').all() as {name:string}[]).map(item=>item.name)).toEqual(['day','opens']);
   one.db.run("INSERT INTO city_opens VALUES('2026-09-30',7),('2026-10-01',8)");await one.get('?open=1');
   expect(one.db.query('SELECT day,opens FROM city_opens ORDER BY day').all()).toEqual([{day:'2026-10-01',opens:8},{day:today,opens:2}]);
-  expect(cityOpens(one.db,3,START*1000)).toEqual([{day:'2026-12-27',opens:0},{day:'2026-12-28',opens:0},{day:today,opens:2}]);
+  expect(cityOpens(one.db,3,START*1000)).toEqual([{day:'2026-12-27',opens:0,home:0},{day:'2026-12-28',opens:0,home:0},{day:today,opens:2,home:0}]);
+});
+
+test('the home page has a count of its own',async()=>{
+  const one=await city(),today='2026-12-29',table="SELECT day,opens FROM city_home_opens ORDER BY day";
+  await one.get('?open=0');await one.get('?open=0');await one.get('?open=1');await one.get();
+  await one.get('?open=0',{'user-agent':'Googlebot/2.1'});await one.get('?open=0',{},'HEAD');
+  expect(cityOpens(one.db,1,START*1000)).toEqual([{day:today,opens:1,home:2}]);
+  // A number for a day, and nothing about who came.
+  expect((one.db.query('PRAGMA table_info(city_home_opens)').all() as {name:string}[]).map(item=>item.name)).toEqual(['day','opens']);
+  one.db.run("INSERT INTO city_home_opens VALUES('2026-09-30',7),('2026-10-01',8)");await one.get('?open=0');
+  expect(one.db.query(table).all()).toEqual([{day:'2026-10-01',opens:8},{day:today,opens:3}]);
 });
 
 test('an unknown query is refused',async()=>{
-  const one=await city();for(const query of ['?open=2','?x=1','?open=1&x=1','?open=1&open=1'])expect((await one.get(query)).status).toBe(400);
-  expect(cityOpens(one.db,1,START*1000)[0].opens).toBe(0);
+  const one=await city();for(const query of ['?open=2','?open=','?x=1','?open=1&x=1','?open=0&x=1','?open=1&open=1','?open=0&open=1'])expect((await one.get(query)).status).toBe(400);
+  expect(cityOpens(one.db,1,START*1000)[0]).toMatchObject({opens:0,home:0});
 });
 
 test('the live guard covers the city',async()=>{

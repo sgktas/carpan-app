@@ -23,17 +23,17 @@ test('a first visitor reads what this is and can go on before the 3D code came',
 });
 
 test('exploring keeps the page, counts one opening and the back button returns',async({page})=>{
-  await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,HOME,{language:'en'});await expect.poll(()=>list.length).toBeGreaterThan(0);expect(list).not.toContain('?open=1');
+  await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,HOME,{language:'en'});await expect.poll(()=>list[0]).toBe('?open=0');expect(list).not.toContain('?open=1');
   await page.evaluate(()=>{(window as unknown as {same:boolean}).same=true;});const link=page.getByRole('link',{name:'Explore the city'});await link.focus();await page.keyboard.press('Enter');
   await expect(hero(page)).toBeHidden();await expect(page.getByRole('heading',{level:1,name:'Carpan City'})).toBeVisible();await expect(page.locator('#legend')).toBeVisible();await expect(page.locator('#pace')).toBeVisible();await expect(page.locator('#caption')).toBeFocused();
   expect(new URL(page.url()).pathname).toBe('/city');await expect(page).toHaveTitle('Carpan City — The Arc network, live as a city');await expect.poll(()=>list.filter(search=>search==='?open=1').length,{timeout:3000}).toBe(1);
   await page.goBack();await expect(hero(page)).toBeVisible();await expect(link).toBeFocused();await expect(page).toHaveTitle('Carpan — Arc Finance, Terminal & Ecosystem');expect(await page.evaluate(()=>(window as unknown as {same?:boolean}).same)).toBe(true);
   // Forward again, and exploring once more, is the same visitor.
-  await page.goForward();await expect(hero(page)).toBeHidden();await page.goBack();const before=list.length;await link.click();await expect(hero(page)).toBeHidden();await expect.poll(()=>list.length,{timeout:15_000}).toBeGreaterThan(before);expect(list.filter(search=>search==='?open=1')).toHaveLength(1);
+  await page.goForward();await expect(hero(page)).toBeHidden();await page.goBack();const before=list.length;await link.click();await expect(hero(page)).toBeHidden();await expect.poll(()=>list.length,{timeout:15_000}).toBeGreaterThan(before);expect(list.filter(search=>search==='?open=1')).toHaveLength(1);expect(list.filter(search=>search==='?open=0')).toHaveLength(1);
 });
 
 test('the city page itself has no welcome and counts its opening at once',async({page})=>{
-  await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});await expect.poll(()=>list[0]).toBe('?open=1');await expect(hero(page)).toBeHidden();await expect(page.locator('#links')).toBeHidden();await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+  await hold(page);const list=asks(page);await mockApi(page,{'/arc/city':ANSWER});await openAs(page,'/city',{language:'en'});await expect.poll(()=>list[0]).toBe('?open=1');await expect(hero(page)).toBeHidden();await expect(page.locator('#links')).toBeHidden();await expect(page.getByRole('heading',{level:1})).toHaveCount(1);expect(list).not.toContain('?open=0');
 });
 
 test('whoever gives up signing in returns to the page they came from, and it is not remembered',async({page})=>{

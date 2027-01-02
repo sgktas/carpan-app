@@ -33,9 +33,9 @@ void document.querySelector<HTMLImageElement>('#still img')!.decode().catch(()=>
 const read=async(url:string)=>{const reply=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(8000)});if(!reply.ok)throw Object.assign(Error(String(reply.status)),{status:reply.status});return await reply.json() as CityAnswer;};
 /** What belongs to the reader; everything else is asked without saying who asks. */
 const ofReader=(url:string,more?:RequestInit)=>fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(8000),...more});
-/** The welcome page is not an opening of the city; exploring from there is, once. */
+/** The welcome page is counted apart (`open=0`); exploring from there opens the city, once (`open=1`). */
 let opened=!root.classList.contains('welcome');
-const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open&&opened?'?open=1':''}`),recording:()=>read(recordingUrl)});
+const feed=createFeed({now:()=>performance.now(),ask:open=>read(`/api/arc/city${open?'?open='+ +opened:''}`),recording:()=>read(recordingUrl)});
 
 /* ---------- The buildings that the reader follows ---------- */
 let followed:ReadonlySet<string>=new Set(),turn=0;const follows=(building:CityBuilding)=>followed.has(building.address.toLowerCase());
